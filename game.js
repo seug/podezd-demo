@@ -562,9 +562,15 @@ function playerAttack(clicked) {
     if (d > 8 && Math.abs(angDiff(p.ang, Math.atan2(o.y - p.y, o.x - p.x))) > 1.1) return -1;
     return los(p.x, p.y, o.x, o.y) ? d : -1;
   };
-  let best = null, bd = 1e9;
-  for (const e of enemies) { if (!e.alive) continue; const d = inArc(e, 0); if (d >= 0 && d < bd) { bd = d; best = e; } }
-  if (best) { if (wp !== 'none' || best.down > 0) hurt(best, p.ang, 'melee', true); else knockDown(best, p.ang); }
+  const inReach = [];
+  for (const e of enemies) { if (!e.alive) continue; const d = inArc(e, 0); if (d >= 0) inReach.push([d, e]); }
+  inReach.sort((a, b) => a[0] - b[0]);
+  const best = inReach.length ? inReach[0][1] : null;
+  if (best) {
+    if (wp !== 'none' || best.down > 0) hurt(best, p.ang, 'melee', true); else knockDown(best, p.ang);
+    // the same swing carries on into everyone else in the arc: 75% each with a weapon
+    if (wp !== 'none') for (let k = 1; k < inReach.length; k++) if (Math.random() < 0.75) hurt(inReach[k][1], p.ang, 'melee', true);
+  }
   else {
     let bn = null; bd = 1e9;
     for (const n of npcs) { if (!n.alive) continue; const d = inArc(n, -2); if (d >= 0 && d < bd) { bd = d; bn = n; } }
@@ -796,7 +802,11 @@ function updateItems(dt) {
       if (opaqueAt(it.x, ny)) { it.vy *= -0.3; it.flying = false; } else it.y = ny;
       if (it.flying) for (const e of enemies) {
         if (!e.alive || e.down > 0 || dist(it.x, it.y, e.x, e.y) > e.r + 3) continue;
-        knockDown(e, Math.atan2(it.vy, it.vx)); it.flying = false; it.vx *= -0.25; it.vy *= -0.25; break;
+        const an = Math.atan2(it.vy, it.vx);
+        // a thrown knife sticks in 50% of the time; anything else (or a miss of the blade) just knocks down
+        if (it.type === 'knife' && Math.random() < 0.5) { hurt(e, an, 'melee', true); if (!e.alive) { it.vx *= 0.15; it.vy *= 0.15; it.flying = false; break; } }
+        else knockDown(e, an);
+        it.flying = false; it.vx *= -0.25; it.vy *= -0.25; break;
       }
     }
     it.rot += it.spin * dt;
