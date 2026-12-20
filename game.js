@@ -76,6 +76,7 @@ const ANIMALS = { cow: { r: 7, speed: 20 }, dog: { r: 3.5, speed: 45 }, cat: { r
 // ---------------------------------------------------------------- state
 let L = null, levelIdx = 0, sectionIdx = 0;
 let map = null, block = null, mw = 0, mh = 0, levelCanvas = null, decal = null, dctx = null;
+let liveProps = [], propGrid = null;
 let player = null, enemies = [], npcs = [], items = [], bullets = [], particles = [], corpses = [], lights = [], tempLights = [], emitters = [], triggers = [], throws = [], fires = [];
 const cam = { x: 0, y: 0 }, view = { x: 0, y: 0 };
 let shake = 0, hitstop = 0, time = 0, fadeIn = 0;
@@ -95,6 +96,9 @@ function loadSection(li, si, carry) {
   L = b; levelIdx = li; sectionIdx = si; mw = b.w; mh = b.h; map = b.g;
   block = new Uint8Array(mw * mh);
   for (const p of b.props) { const P = PROPS[p.type]; if (P.block) for (let j = p.y; j < p.y + P.h; j++) for (let i = p.x; i < p.x + P.w; i++) block[i + j * mw] = Math.max(block[i + j * mw], P.block); }
+  liveProps = b.props.map(p => Object.assign({ hits: 0, broken: false }, p));
+  propGrid = new Int32Array(mw * mh).fill(-1);
+  liveProps.forEach((p, k) => { const P = PROPS[p.type]; if (P.block) for (let j = p.y; j < p.y + P.h; j++) for (let i = p.x; i < p.x + P.w; i++) propGrid[i + j * mw] = k; });
   // drop any enemy the player could never reach (the exit needs everyone dead)
   const reach = new Uint8Array(mw * mh), q = [Math.floor(b.start.x / T) + Math.floor(b.start.y / T) * mw]; reach[q[0]] = 1;
   for (let h = 0; h < q.length; h++) {
@@ -132,7 +136,7 @@ function mkEnemy(s) {
 function mkNpc(s) {
   const an = ANIMALS[s.kind];
   return { kind: s.kind, human: !an, pal: PAL[s.kind] || PAL.buyer, x: s.x, y: s.y, r: an ? an.r : 4.5,
-    speed: an ? an.speed : 28, ang: s.ang ?? Math.random() * TAU, baseAng: s.ang ?? 0, role: s.role || 'wander',
+    speed: an ? an.speed : 28, ang: s.ang ?? Math.random() * TAU, baseAng: s.ang ?? 0, role: s.role || 'wander', act: s.act || null, ft: Math.random(),
     state: 'calm', t: Math.random() * 2, alive: true, walk: 0, homeX: s.x, homeY: s.y, wr: (s.wr || 3) * T, moving: false, fx: 0, fy: 0 };
 }
 const mkItem = (type, x, y, ammo) => ({ type, x, y, ammo, vx: 0, vy: 0, rot: Math.random() * TAU, spin: 0, flying: false, t: 0 });
@@ -319,6 +323,7 @@ function hitsWall(x, y, r) {
   return false;
 }
 function moveActor(a, dx, dy) {
+  if (a.act && hitsWall(a.x, a.y, a.r)) { a.x += dx; a.y += dy; return; }   // getting up off a toilet / chair
   const guard = a !== player && fires.length > 0;
   if (dx) { const d0 = guard ? fireDanger(a.x, a.y) : 0; a.x += dx; if (hitsWall(a.x, a.y, a.r) || (guard && fireDanger(a.x, a.y) > d0 + 1e-3)) a.x -= dx; }
   if (dy) { const d0 = guard ? fireDanger(a.x, a.y) : 0; a.y += dy; if (hitsWall(a.x, a.y, a.r) || (guard && fireDanger(a.x, a.y) > d0 + 1e-3)) a.y -= dy; }
@@ -431,6 +436,7 @@ function scare(x, y, r) {
   let moo = false;
   for (const n of npcs) {
     if (!n.alive || dist(x, y, n.x, n.y) > r) continue;
+    if (n.role === 'act') { n.role = Math.random() < 0.5 ? 'sitter' : 'wander'; n.wr = 3 * T; n.homeX = n.x; n.homeY = n.y; }
     if (n.human && (n.role === 'seller' || n.role === 'sitter' || n.role === 'idle') && Math.random() < 0.6) { n.state = 'cower'; n.t = rand(3, 6); }
     else { n.state = 'flee'; n.fx = x; n.fy = y; n.t = rand(1.5, 3.2); }
     if (n.kind === 'cow') moo = true;
@@ -484,6 +490,93 @@ function dpx(x, y, col, size) {
   if (isWall(Math.floor(x / T), Math.floor(y / T))) return;
   dctx.fillStyle = col; dctx.fillRect(Math.floor(x), Math.floor(y), size, size);
 }
+// ---------------------------------------------------------------- props react to bullets & blasts
+const PROP_FX = {
+  toilet: 'water', sink: 'water', tub: 'water', trough: 'water', aquarium: 'tank', milk: 'milk',
+  bags: 'garbage', chute: 'garbage', mailbox: 'paper', tv: 'elec', tvpile: 'elec', radio: 'elec', elec: 'elec', ufopart: 'elec',
+  fridge: 'metal', stove: 'metal', bike: 'metal', scrap: 'metal', container: 'metal', gatepost: 'metal', cart: 'metal', lift: 'metal', liftopen: 'metal',
+  booth: 'glassbox', sofa: 'stuffing', bed: 'feathers', wardrobe: 'wood', table: 'wood', counter: 'wood', bench: 'wood', fence: 'wood',
+  plant: 'plant', crate: 'produce', sack: 'grain', hay: 'straw', cage: 'cage', carcass: 'meat', butcher: 'meat', tyre: 'rubber',
+  barrel: 'oil', barrelfire: 'embers', crystal: 'crystal', meteor: 'rock', rubble: 'rock', alienjar: 'slime', alienbody: 'slime',
+};
+function propAt(x, y) {
+  const tx = Math.floor(x / T), ty = Math.floor(y / T);
+  if (!propGrid || tx < 0 || ty < 0 || tx >= mw || ty >= mh) return null;
+  const k = propGrid[tx + ty * mw]; return k >= 0 ? liveProps[k] : null;
+}
+function propHit(pr, x, y, ang, big) {
+  const kind = PROP_FX[pr.type]; if (!kind || !dctx) return;
+  pr.hits++;
+  const P = PROPS[pr.type], cx = (pr.x + P.w / 2) * T, cy = (pr.y + P.h / 2) * T, n = big ? 3 : 1, first = !pr.broken;
+  const spray = (cols, cnt, spd, life, decal, size = 1, spread = 1.5) => {
+    for (let k = 0; k < cnt * n; k++) { const a = ang + Math.PI + rand(-spread, spread), v = rand(spd * 0.3, spd);
+      particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(life * 0.5, life), col: cols[randi(0, cols.length - 1)], decal, size }); }
+  };
+  const scatter = (type, cnt, rad, ox = cx, oy = cy) => {
+    for (let k = 0; k < cnt * n; k++) { const a = Math.random() * TAU, d = rad * (0.4 + Math.random() * 0.8);
+      const px = ox + Math.cos(a) * d, py = oy + Math.sin(a) * d; if (!isWall(Math.floor(px / T), Math.floor(py / T)) && !propAt(px, py)) DECOR[type](dctx, px, py, mkRng(Math.random() * 1e9 | 0)); }
+  };
+  const hole = () => { dpx(x, y, '#120e0c', 1); dpx(x + 1, y, 'rgba(0,0,0,0.5)', 1); };
+  const killLight = () => { for (const l of lights) if (dist(l.x, l.y, cx, cy) < 14) { l.i = 0; l.cur = 0; l.flicker = 0; l.pulse = 0; } };
+  const leak = (col, ttl) => { if (first) emitters.push({ type: 'leak', x: cx, y: cy, t: 0, ttl, col, puddle: col === 'oil' ? 'oil' : col === 'milk' ? 'milk' : 'puddle', age: 0 }); };
+  switch (kind) {
+    case 'water': case 'milk': {
+      const cols = kind === 'milk' ? ['#f4f4ee', '#ffffff', '#dcdcd4'] : ['#a8d0ff', '#d8ecff', '#6aa0e0'];
+      spray(cols, 14, 120, 0.45, false); scatter('puddle', 2, 14); hole();
+      if (first && pr.type !== 'trough') AudioSys.sfx('glass');
+      leak(kind === 'milk' ? 'milk' : 'water', pr.type === 'tub' ? 10 : 7);
+      break; }
+    case 'tank':
+      spray(['#a8d0ff', '#d8ecff'], 14, 130, 0.45, false); spray(['#ff9020', '#ffb040', '#e0e040'], 3, 60, 0.9, true, 2);
+      scatter('glass', 4, 12); scatter('puddle', 3, 16); if (first) AudioSys.sfx('glass'); leak('water', 5); break;
+    case 'garbage':
+      spray(['#8a7a5a', '#c8b8a0', '#3a6a3a', '#d0c8b0'], 10, 110, 0.4, true, 2);
+      scatter('trash', 5, 18); scatter('paper', 2, 18); scatter('bottle', 1, 16); scatter('butt', 3, 14); scatter('dirt', 1, 10); break;
+    case 'paper':
+      spray(['#e8e0c8', '#d8d0b8', '#ffffff'], 10, 70, 0.9, true); scatter('paper', 4, 18); hole(); break;
+    case 'elec':
+      spray(['#bfe0ff', '#ffffff', '#ffe080'], 14, 150, 0.25, false); tempLights.push({ x: cx, y: cy, r: 70, i: 1, ttl: 0.1, col: [140, 190, 255] });
+      AudioSys.sfx('zap'); if (pr.type !== 'elec') scatter('glass', 3, 10);
+      if (first) { killLight(); emitters.push({ type: 'spark', x: cx, y: cy, t: 0.3, ttl: 6 }); }
+      break;
+    case 'metal':
+      spray(['#ffe080', '#ffffff'], 5, 140, 0.15, false); hole(); break;
+    case 'glassbox':
+      spray(['#b8d0d8', '#e0f0f8'], 10, 110, 0.3, true); scatter('glass', 4, 18); if (first) { AudioSys.sfx('glass'); killLight(); } break;
+    case 'stuffing':
+      spray(['#e8e4d8', '#c8c4b8', '#f8f8f0'], 10, 60, 1.0, true, 1, 2.5); hole(); break;
+    case 'feathers':
+      spray(['#f0f0f0', '#d8d8d8'], 12, 50, 1.4, true, 1, 3); scatter('feather', 4, 16); break;
+    case 'wood':
+      spray(['#8a5a30', '#6a4020', '#b07a48'], 8, 120, 0.3, true); hole(); break;
+    case 'plant':
+      spray(['#5a8a3a', '#7aa04a', '#4a3a28'], 10, 90, 0.4, true, 2); scatter('leaf', 4, 14); scatter('dirt', 2, 10); break;
+    case 'produce':
+      spray(['#c83020', '#e8a020', '#6a9a30', '#e0d060', '#8a4a8a'], 12, 110, 0.4, true, 2); scatter('leaf', 2, 14); break;
+    case 'grain':
+      spray(['#d8c890', '#b8a870'], 14, 80, 0.5, true); scatter('seeds', 4, 14); leak('grain', 4); break;
+    case 'straw':
+      spray(['#d8b850', '#c8a040'], 12, 80, 0.7, true, 1, 2.5); scatter('straw', 5, 18); break;
+    case 'cage':
+      spray(['#f0f0f0', '#e8d040', '#40a060'], 10, 60, 1.2, true, 1, 3); scatter('feather', 5, 18); AudioSys.sfx('glass'); break;
+    case 'meat':
+      spray(['#8a1010', '#5a0c0c', '#c84040'], 14, 120, 0.4, true, 2); scatter('blood', 3, 14); break;
+    case 'rubber':
+      spray(['#1a1a1a', '#2a2a2a'], 8, 100, 0.3, true); break;
+    case 'oil':
+      spray(['#ffe080', '#ffffff'], 4, 140, 0.12, false); spray(['#0a0a10', '#1a1a22'], 8, 90, 0.4, true, 2); scatter('oil', 1, 6); hole(); leak('oil', 9); break;
+    case 'embers':
+      spray(['#ffd040', '#ff8a20', '#e04010'], 18, 140, 0.6, false); tempLights.push({ x: cx, y: cy, r: 80, i: 1, ttl: 0.12, col: [255, 150, 50] }); scatter('ash', 2, 14); break;
+    case 'crystal':
+      spray(['#80ffff', '#c0ffff', '#40c0ff'], 16, 120, 0.5, true); tempLights.push({ x: cx, y: cy, r: 60, i: 1, ttl: 0.15, col: [80, 255, 255] }); scatter('glass', 3, 14); AudioSys.sfx('glass'); break;
+    case 'rock':
+      spray(['#7a7a74', '#5a5a54', '#9a948a'], 10, 110, 0.3, true, 2); scatter('rubble', 1, 10); break;
+    case 'slime':
+      spray(['#60e080', '#b0ffc8', '#7a3a90'], 14, 90, 0.6, true, 2); scatter('slime', 4, 16); if (pr.type === 'alienbody') scatter('tentacle', 1, 10); else { scatter('glass', 3, 12); AudioSys.sfx('glass'); } leak('slime', 5); break;
+  }
+  pr.broken = true;
+}
+
 function kill(e, ang, how, byPlayer) {
   if (!e.alive) return;
   e.alive = false; e.down = 0;
@@ -543,6 +636,7 @@ function explode(x, y, byPlayer) {
   for (const n of npcs) if (hit(n)) killNpc(n, Math.atan2(n.y - y, n.x - x), byPlayer);
   if (hit(player)) killPlayer(Math.atan2(player.y - y, player.x - x));
   dctx && DECOR.scorch(dctx, x, y, mkRng(x * 7 + y * 13));
+  for (const pr of liveProps) { const P = PROPS[pr.type], px = (pr.x + P.w / 2) * T, py = (pr.y + P.h / 2) * T; if (dist(x, y, px, py) < R + 10) propHit(pr, px, py, Math.atan2(y - py, x - px), true); }
   for (let k = 0; k < 40; k++) { const a = Math.random() * TAU, s = rand(30, 200); particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.1, 0.5), col: ['#ffd040', '#ff8a20', '#e04010', '#555'][k % 4], size: k % 3 ? 1 : 2 }); }
   tempLights.push({ x, y, r: 150, i: 1, ttl: 0.18, col: [255, 160, 60] });
   AudioSys.sfx('boom'); shake = Math.max(shake, 8); hitstop = Math.max(hitstop, 0.08);
@@ -754,6 +848,11 @@ function updateNpcs(dt) {
       continue;
     }
     if (n.state === 'cower') { if (n.t <= 0) n.state = 'calm'; continue; }
+    if (n.role === 'act') {
+      n.ang = n.baseAng + Math.sin(time * 0.4 + n.homeX) * 0.12;
+      n.ft -= dt; if (n.ft <= 0) actFx(n);
+      continue;
+    }
     if (n.role !== 'wander') { n.ang = n.baseAng + Math.sin(time * 0.5 + n.homeX) * 0.5; continue; }
     if (n.t <= 0) {
       n.moving = !n.moving || Math.random() < 0.3; n.t = n.moving ? rand(0.6, 2) : rand(0.8, 3);
@@ -762,17 +861,40 @@ function updateNpcs(dt) {
     if (n.moving) { if (!tryMove(n, n.ang, n.speed * dt)) n.ang += rand(1, 2.5); n.walk += n.speed * dt * 0.16; }
   }
 }
+function actFx(n) {
+  const c = Math.cos(n.ang), sn = Math.sin(n.ang), at = (f, sd) => [n.x + c * f - sn * sd, n.y + sn * f + c * sd];
+  if (n.act === 'smoke') {
+    n.ft = rand(0.35, 0.9); const [x, y] = at(5, 4);
+    particles.push({ x, y, vx: rand(-4, 4), vy: rand(-14, -6), life: rand(0.8, 1.6), col: ['rgba(200,200,200,0.35)', 'rgba(170,170,170,0.3)'][randi(0, 1)], size: 2 });
+  } else if (n.act === 'cook') {
+    n.ft = rand(0.15, 0.35); const [x, y] = at(13, 0);
+    particles.push({ x: x + rand(-3, 3), y, vx: rand(-4, 4), vy: rand(-18, -8), life: rand(0.6, 1.2), col: 'rgba(230,230,235,0.3)', size: 2 });
+  } else if (n.act === 'wash') {
+    n.ft = rand(0.05, 0.15); const [x, y] = at(11, 0);
+    particles.push({ x: x + rand(-2, 2), y: y + rand(-2, 2), vx: rand(-15, 15), vy: rand(-15, 15), life: rand(0.1, 0.25), col: ['#a8d0ff', '#d8ecff'][randi(0, 1)], size: 1 });
+  } else if (n.act === 'fix') {
+    n.ft = rand(1.2, 3.5); const [x, y] = at(11, 0);
+    for (let k = 0; k < 6; k++) particles.push({ x, y, vx: rand(-70, 70), vy: rand(-70, 70), life: rand(0.05, 0.18), col: Math.random() < 0.5 ? '#bfe0ff' : '#fff', size: 1 });
+    tempLights.push({ x, y, r: 40, i: 0.8, ttl: 0.07, col: [140, 190, 255] });
+  } else n.ft = 1;
+}
 function updateBullets(dt) {
   for (const b of bullets) {
     b.px = b.x; b.py = b.y; b.life -= dt;
     const steps = Math.ceil(Math.hypot(b.vx, b.vy) * dt / 3);
     for (let s = 0; s < steps && b.life > 0; s++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
+      const tix = Math.floor(b.x / T) + Math.floor(b.y / T) * mw;
       if (opaqueAt(b.x, b.y)) {
+        const pr = propAt(b.x, b.y); if (pr) propHit(pr, b.x, b.y, Math.atan2(b.vy, b.vx), false);
         for (let k = 0; k < 5; k++) particles.push({ x: b.x - b.vx * 0.005, y: b.y - b.vy * 0.005, vx: rand(-60, 60), vy: rand(-60, 60), life: rand(0.05, 0.15), col: '#ffd080', size: 1 });
         b.life = 0; break;
       }
       const ang = Math.atan2(b.vy, b.vx);
+      if (tix !== b.lt) {   // crossing a low prop: half the time the bullet clips it (and flies on)
+        b.lt = tix; const pr = propAt(b.x, b.y);
+        if (pr && PROPS[pr.type].block === 1 && Math.random() < 0.5) propHit(pr, b.x, b.y, ang, false);
+      }
       for (const e of enemies) if (e.alive && e !== b.shooter && dist(b.x, b.y, e.x, e.y) < e.r + 1) { hurt(e, ang, 'gun', b.isPlayer); b.life = 0; break; }
       if (b.life > 0 && !b.isPlayer && player.alive && dist(b.x, b.y, player.x, player.y) < player.r) { killPlayer(ang); b.life = 0; }
       if (b.life > 0) for (const n of npcs) if (n.alive && dist(b.x, b.y, n.x, n.y) < n.r + 0.5) { killNpc(n, ang, b.isPlayer); b.life = 0; break; }
@@ -854,6 +976,26 @@ function updateWorldFx(dt) {
   tempLights = tempLights.filter(t => t.ttl > 0);
   for (const e of emitters) {
     e.t -= dt;
+    if (e.ttl !== undefined) { e.ttl -= dt; if (e.ttl <= 0) { e.dead = true; continue; } }
+    if (e.type === 'leak') {   // broken pipe / barrel: a jet plus a slowly spreading pool
+      e.age += dt;
+      if (e.t <= 0) {
+        e.t = e.col === 'oil' || e.col === 'grain' ? 0.12 : 0.04;
+        const cols = { water: ['#a8d0ff', '#d8ecff'], milk: ['#f4f4ee', '#ffffff'], oil: ['#0a0a10', '#22222a'], grain: ['#d8c890', '#b8a870'], slime: ['#60e080', '#b0ffc8'] }[e.col];
+        const a = rand(0, TAU), v = rand(20, e.col === 'water' || e.col === 'milk' ? 90 : 35);
+        particles.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: rand(0.2, 0.5), col: cols[randi(0, 1)], decal: e.col !== 'water' && e.col !== 'milk', size: 1 });
+        if (Math.random() < 0.35 && dctx) {
+          const rr = Math.min(44, 6 + e.age * 4.5), a2 = Math.random() * TAU, d = Math.sqrt(Math.random()) * rr;
+          const px = e.x + Math.cos(a2) * d, py = e.y + Math.sin(a2) * d;
+          if (!isWall(Math.floor(px / T), Math.floor(py / T)) && !propAt(px, py)) {
+            const fn = e.col === 'oil' ? 'oil' : e.col === 'slime' ? 'slime' : e.col === 'grain' ? 'seeds' : 'puddle';
+            if (e.col === 'milk') { dctx.fillStyle = 'rgba(240,240,230,0.5)'; dctx.fillRect(px - 3 | 0, py - 1 | 0, 6, 3); }
+            else DECOR[fn](dctx, px, py, mkRng(Math.random() * 1e9 | 0));
+          }
+        }
+      }
+      continue;
+    }
     if (Math.abs(e.x - cam.x) > W || Math.abs(e.y - cam.y) > H) continue;
     if (e.type === 'spark' && e.t <= 0) {
       e.t = rand(1.2, 4);
@@ -865,6 +1007,7 @@ function updateWorldFx(dt) {
       particles.push({ x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), vx: rand(-8, 8), vy: rand(-30, -14), life: rand(0.3, 0.7), col: Math.random() < 0.5 ? '#ff8a20' : '#ffd040', size: 1 });
     }
   }
+  if (emitters.some(e => e.dead)) emitters = emitters.filter(e => !e.dead);
 }
 
 function zoneAt(x) {
@@ -1010,7 +1153,26 @@ function drawNpc(n) {
     ctx.save(); ctx.translate(Math.round(n.x + Math.sin(time * 50) * 0.6), Math.round(n.y)); ctx.rotate(n.ang);
     ctx.drawImage(getSprite(n.pal, 'tied'), -16, -16); ctx.restore(); return;
   }
-  drawActor(n, n.pal, 'none', n.role === 'sitter' && n.state !== 'flee');
+  const seated = (n.role === 'sitter' && n.state !== 'flee') || (n.role === 'act' && /^(tv|eat|toilet|drink)$/.test(n.act));
+  drawActor(n, n.pal, 'none', seated);
+  if (n.role === 'act') drawAct(n);
+}
+// what a busy resident holds / does, drawn in their own rotated frame
+function drawAct(n) {
+  ctx.save(); ctx.translate(Math.round(n.x), Math.round(n.y)); ctx.rotate(n.ang);
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  const ph = time + n.homeX * 0.37;
+  switch (n.act) {
+    case 'smoke': { const up = Math.sin(ph * 0.9) > 0.7; R(up ? 3 : 5, up ? 0 : 4, 2, 1, '#e8e0c8'); R(up ? 5 : 7, up ? 0 : 4, 1, 1, Math.sin(ph * 9) > 0 ? '#ff8a20' : '#ffd040'); break; }
+    case 'drink': { const up = Math.sin(ph * 0.7) > 0.75; R(up ? 3 : 5, up ? -1 : 3, 4, 2, '#3a6a3a'); R(up ? 7 : 9, up ? -1 : 3, 1, 2, '#c8d8e0'); break; }
+    case 'eat': { R(10, -2, 5, 5, '#e8e6dc'); R(11, -1, 3, 3, '#c89040'); const up = Math.sin(ph * 2.2) > 0.4; R(up ? 3 : 7, up ? 0 : 3, 2, 1, '#c8c8d0'); break; }
+    case 'toilet': R(5, -4, 4, 9, '#d8d0b8'); R(6, -3, 2, 1, '#6a6458'); R(6, -1, 2, 1, '#6a6458'); R(6, 1, 2, 1, '#6a6458'); break;
+    case 'wash': { const s = Math.round(Math.sin(ph * 8) * 1.5); R(6, -3 + s, 2, 2, n.pal.skin); R(6, 2 - s, 2, 2, n.pal.skin); R(8, -1, 2, 2, '#e8e870'); break; }
+    case 'cook': { const s = Math.round(Math.sin(ph * 3) * 1.5); R(5, 3 + s, 6, 1, '#8a6a40'); break; }
+    case 'fix': R(6, 3, 4, 1, '#9a9aa0'); R(9, 2, 1, 3, '#9a9aa0'); break;
+    case 'tv': if (Math.sin(ph * 6) > 0.3) R(3, -1, 2, 3, 'rgba(150,190,255,0.35)'); break;
+  }
+  ctx.restore();
 }
 function drawWeaponShape(type) {
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
@@ -1156,7 +1318,7 @@ loadSection(0, 0, { weapon: 'knife', ammo: 0 }); phase = 'title'; hideMsg(); $('
 requestAnimationFrame(frame);
 
 window.__game = {
-  get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires }; },
+  get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires, liveProps, emitters }; },
   goto(li, si) { tiedDone = true; loadSection(li, si, { weapon: 'knife', ammo: 0 }); },
   step(n, input) { for (let i = 0; i < n; i++) { if (input) input(i); if (hitstop > 0) hitstop -= 1 / 60; else update(1 / 60); } render(); updateHud(); },
   give(w, ammo) { player.weapon = w; player.ammo = ammo; },

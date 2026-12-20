@@ -78,6 +78,14 @@ function furnish(m, f, rng, lit) {
   const Pp = (type, lx, ly, v) => { const P = PROPS[type]; const [x, y] = f.T(lx, ly, P.w, P.h); return m.prop(type, x, y, v); };
   const Dc = (type, lx, ly, n = 1) => { for (let k = 0; k < n; k++) { const [x, y] = f.T(lx, ly); m.deco(type, x * 16 + 2 + rng() * 12, y * 16 + 2 + rng() * 12); } };
   const s = f.style;
+  // activity spots for residents: [act, local x, local y, facing dx, dy]
+  f.acts = [];
+  const S = (act, lx, ly, dx, dy) => { const [x, y] = f.T(lx, ly); f.acts.push({ act, x, y, ang: Math.atan2(f.my ? -dy : dy, f.mx ? -dx : dx) }); };
+  if (s === 'living') { S('tv', 2, 7, 0, 1); S('eat', 2, 4, 1, 0); S('eat', 4, 4, -1, 0); }
+  else if (s === 'bedroom') S('eat', 4, 9, 1, 0);
+  else if (s === 'trashed') S('drink', 3, 3, 1, 0);
+  else { S('tv', 6, 7, 0, 1); S('eat', 2, 5, 1, 0); }
+  S('cook', 8, 1, 0, -1); S('wash', 9, 1, 0, -1); S('eat', 10, 2, 1, 0); S('toilet', 8, 4, 1, 0); S('wash', 10, 5, 1, 0); S('smoke', 4, -2, 0, -1);
   if (s === 'living') { Pp('sofa', 1, 0); Pp('wardrobe', 5, 0); Pp('wardrobe', 6, 0); Pp('table', 3, 4); Pp('chair', 2, 4); Pp('chair', 4, 4); Pp('tv', 2, 9); Pp('plant', 6, 9); Dc('paper', 4, 7); }
   else if (s === 'bedroom') { Pp('bed', 0, 0); Pp('bed', 2, 0); Pp('wardrobe', 6, 3); Pp('wardrobe', 6, 4); Pp('table', 5, 9); Pp('chair', 4, 9); Dc('clothes', 3, 5, 2); Dc('clothes', 1, 3); Dc('shoes', 1, 8); }
   else if (s === 'trashed') {
@@ -168,12 +176,19 @@ function buildKhrushchevka(si) {
   };
   if (ar.type === 'tied') m.enemies[0].kind = 'thug';
   for (const [kind, cnt] of Object.entries(KH_EN[n])) for (let k = 0; k < cnt; k++) placeOne(kind);
-  // neutral residents
-  for (let k = 0; k < CIV_N[n]; k++) {
-    const kind = pick(rng, ['babka', 'babka', 'drunk', 'worker', 'cat', 'buyer']);
-    if (kind === 'worker' || kind === 'drunk') { const s = m.freeSpot(1, 14, 64, 17, rng, avoid); if (s) m.npc(kind, s.x, s.y, { role: kind === 'drunk' ? 'sitter' : 'idle', ang: rng() * 6.28 }); continue; }
-    const s = flatSpot(pick(rng, okFlats)); if (s) m.npc(kind, s.x, s.y, { role: kind === 'babka' && rng() < 0.5 ? 'sitter' : 'wander', wr: 3 });
+  // neutral residents, each busy with something: TV, cooking, washing, eating, on the toilet, smoking, drinking
+  const LIKES = { babka: ['tv', 'cook', 'wash', 'eat', 'tv'], drunk: ['drink', 'toilet', 'smoke', 'tv'], worker: ['smoke', 'eat', 'toilet', 'wash'], buyer: ['tv', 'eat', 'toilet', 'smoke', 'cook'] };
+  const spots = []; for (const fi of okFlats) for (const a of flats[fi].acts) if (Math.hypot(a.x - sx, a.y - sy) > 6) spots.push(a);
+  for (let k = 0; k < CIV_N[n] + 3; k++) {
+    const kind = pick(rng, ['babka', 'babka', 'drunk', 'worker', 'cat', 'buyer', 'buyer']);
+    if (kind === 'cat') { const s = flatSpot(pick(rng, okFlats)); if (s) m.npc('cat', s.x, s.y, { role: 'wander', wr: 3 }); continue; }
+    const ok = spots.filter(a => LIKES[kind].includes(a.act));
+    if (!ok.length) continue;
+    const a = pick(rng, ok); spots.splice(spots.indexOf(a), 1);
+    m.npc(kind, a.x, a.y, { role: 'act', act: a.act, ang: a.ang });
   }
+  // somebody fixing the wiring in the corridor
+  if (rng() < 0.7) { const ex = m.props.filter(p => p.type === 'elec' && p.y === 14); if (ex.length) { const p = pick(rng, ex); if (m.canStand(p.x, 15)) m.npc('worker', p.x, 15, { role: 'act', act: 'fix', ang: -Math.PI / 2 }); } }
   return m;
 }
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -245,7 +260,7 @@ const FILL = {
   junk(m, x0, r) {
     interior(m, x0, r, ['tyre', 'scrap', 'tvpile', 'bags', 'barrel', 'scrap'], 22);
     aisleProps(m, x0, r, ['barrelfire'], 1); aisleProps(m, x0, r, ['tyre', 'bags', 'scrap'], 3);
-    for (let k = 0; k < 2; k++) { const s = m.freeSpot(x0, 9, x0 + 17, 13, r); if (s) m.npc('drunk', s.x, s.y, { role: 'sitter', ang: r() * 6.28 }); }
+    for (let k = 0; k < 2; k++) { const s = m.freeSpot(x0, 9, x0 + 17, 13, r); if (s) m.npc('drunk', s.x, s.y, { role: 'act', act: 'drink', ang: r() * 6.28 }); }
     for (let k = 0; k < 6; k++) m.deco('cable', (x0 + r() * 18) * 16, (2 + r() * 18) * 16);
     scatterZone(m, x0, r, ['puddle', 'oil', 'trash', 'glass', 'bottle', 'dirt'], 50);
   },
@@ -320,7 +335,7 @@ function buildMarket(si) {
       m.enemy(kind, s.x, s.y, null, o);
     }
     const shoppers = z.dark < 0.45 ? 3 : z.dark < 0.7 ? 1 : 0;
-    for (let k = 0; k < shoppers; k++) { const s = m.freeSpot(x0 + 1, 9, x0 + 17, 13, rng); if (s) m.npc(rng() < 0.3 ? 'worker' : 'buyer', s.x, s.y, { role: 'wander', wr: 5 }); }
+    for (let k = 0; k < shoppers; k++) { const s = m.freeSpot(x0 + 1, 9, x0 + 17, 13, rng); if (!s) continue; if (rng() < 0.3) m.npc('worker', s.x, s.y, { role: 'act', act: 'smoke', ang: rng() * 6.28 }); else m.npc('buyer', s.x, s.y, { role: 'wander', wr: 5 }); }
   });
   // the way out of this part
   for (let y = 0; y < H; y++) for (let x = 35; x < W; x++) if (m.occ[x + y * W] === 1) m.occ[x + y * W] = 0;
