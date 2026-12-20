@@ -122,6 +122,7 @@ function loadSection(li, si, carry) {
   phase = 'play'; phaseTimer = 0; combo = 0; comboTimer = 0; flow = null; flowTimer = 0; zoneIdx = -1; fadeIn = 0.35; cleared = false;
   hideMsg();
   if (si === 0) banner(def.name, b.zones ? def.sub : `${b.label} · ${def.sub}`); else banner(b.label, '');
+  if (saveOn) writeSave(li, si, carry);
 }
 
 function mkEnemy(s) {
@@ -292,7 +293,7 @@ addEventListener('mousemove', e => {
 });
 addEventListener('mousedown', e => {
   AudioSys.init();
-  if (phase === 'title') { startGame(); return; }
+  if (phase === 'title') { startGame(menuHit(e)); return; }
   if (e.button === 0) { mouse.down = true; clickQ = true; }
   if (e.button === 2) rightQ = true;
 });
@@ -300,10 +301,40 @@ addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
 
-function startGame() {
+// ---------------------------------------------------------------- save (localStorage)
+const SAVE_KEY = 'podezd.save.v1';
+let saveOn = false;
+function readSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || null; } catch (e) { return null; } }
+function writeSave(li, si, carry) {
+  try {
+    const old = readSave() || {};
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ li, si, weapon: carry.weapon || 'knife', ammo: carry.ammo || 0, unlocked: Math.max(old.unlocked || 0, li) }));
+  } catch (e) { /* private mode etc. */ }
+}
+function sectionLabel(li, si) { return li === 0 ? `${9 - si}. sprat` : LEVELS[li].build(si).label; }
+// title menu: CONTINUE (if there's progress) + every level reached so far
+function buildMenu() {
+  const sv = readSave(), m = $('menu'); m.innerHTML = '';
+  const add = (cls, text, go) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; if (go) d.dataset.go = go; m.appendChild(d); return d; };
+  if (sv && (sv.li > 0 || sv.si > 0)) add('go', `▶ CONTINUE · ${LEVELS[sv.li].name} · ${sectionLabel(sv.li, sv.si)}`, 'c');
+  LEVELS.forEach((L, i) => { const open = i === 0 || (sv && sv.unlocked >= i); add('lv' + (open ? ' hot' : ' locked'), `${i + 1}. ${L.name}`, open ? 'L' + i : null); });
+  if (!(sv && (sv.li > 0 || sv.si > 0))) add('go', '▶ CLICK TO START', 'L0');
+}
+function menuHit(e) {
+  for (const el of $('menu').querySelectorAll('[data-go]')) {
+    const r = el.getBoundingClientRect();
+    if (e.clientX >= r.left - 12 && e.clientX <= r.right + 12 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4) return el.dataset.go;
+  }
+  return null;
+}
+function startGame(go) {
+  const sv = readSave();
+  if (!go) go = sv && (sv.li > 0 || sv.si > 0) ? 'c' : 'L0';
   $('title').style.display = 'none';
   AudioSys.startMusic();
-  score = 0; tiedDone = false; loadSection(0, 0, { weapon: 'knife', ammo: 0 });
+  score = 0; saveOn = true;
+  if (go === 'c' && sv) { tiedDone = true; loadSection(sv.li, sv.si, { weapon: sv.weapon, ammo: sv.ammo }); }
+  else { const li = +go.slice(1) || 0; tiedDone = li > 0; loadSection(li, 0, { weapon: 'knife', ammo: 0 }); }
 }
 function restart() {
   if (phase === 'title' || phase === 'trans') return;
@@ -1314,7 +1345,7 @@ function frame(now) {
   try { if (hitstop > 0) hitstop -= dt; else update(dt); render(); updateHud(); }
   catch (err) { console.error(err); }
 }
-loadSection(0, 0, { weapon: 'knife', ammo: 0 }); phase = 'title'; hideMsg(); $('banner').classList.remove('on');
+loadSection(0, 0, { weapon: 'knife', ammo: 0 }); phase = 'title'; hideMsg(); $('banner').classList.remove('on'); buildMenu();
 requestAnimationFrame(frame);
 
 window.__game = {
