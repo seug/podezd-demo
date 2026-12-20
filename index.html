@@ -40,6 +40,13 @@
   #menu .lv.hot{color:#ffd860;opacity:1}
   #menu .lv.locked{opacity:.28}
   #menu .go{margin-top:.2em}
+  #pause{left:0;right:0;top:0;bottom:0;background:rgba(5,4,8,.72);display:none;flex-direction:column;align-items:center;justify-content:center}
+  #pause.on{display:flex}
+  #pause .name{font-size:2.6em;color:#fff;letter-spacing:.3em;margin-bottom:.9em}
+  #pmenu{display:flex;flex-direction:column;align-items:center;gap:.6em}
+  #pmenu div{opacity:.7}
+  #pmenu div.sel{opacity:1;color:#ffd860}
+  #pmenu div.sel::before{content:'▶ ';color:#ff3040}
 </style>
 </head>
 <body>
@@ -53,6 +60,7 @@
   <div class="hud" id="rec"><b>●</b> REC <span id="clock"></span></div>
   <div class="hud" id="banner"><div class="t"></div><div class="s"></div></div>
   <div class="hud" id="msg"><div class="t"></div><div class="s"></div></div>
+  <div class="hud" id="pause"><div class="name">PAUSE</div><div id="pmenu"></div></div>
   <div class="hud" id="title">
     <div class="name">ПОДЪЕЗД</div>
     <div class="sub">grad N. · jesen 1997</div>
@@ -64,9 +72,9 @@
     <div id="menu"></div>
   </div>
 </div>
-<script src="audio.js?v=7"></script>
-<script src="props.js?v=7"></script>
-<script src="levels.js?v=7"></script>
-<script src="game.js?v=7"></script>
+<script src="audio.js?v=8"></script>
+<script src="props.js?v=8"></script>
+<script src="levels.js?v=8"></script>
+<script src="game.js?v=8"></script>
 </body>
 </html>

@@ -276,7 +276,42 @@ function animalSprite(kind) {
 
 // ---------------------------------------------------------------- input
 const keys = {}; const mouse = { x: W / 2, y: H / 2, down: false };
+// ---------------------------------------------------------------- Esc menu
+let paused = false, pauseSel = 0;
+const PAUSE_ITEMS = [
+  ['RESUME', () => setPause(false)],
+  ['RESTART', () => { setPause(false); restart(); }],
+  [() => 'MUSIC: ' + (AudioSys.musicOn ? 'ON' : 'OFF'), () => { AudioSys.toggleMusic(); drawPause(); }],
+  ['MAIN MENU', () => { setPause(false); toTitle(); }],
+];
+function drawPause() {
+  const m = $('pmenu'); m.innerHTML = '';
+  PAUSE_ITEMS.forEach(([t], i) => { const d = document.createElement('div'); d.textContent = typeof t === 'function' ? t() : t; if (i === pauseSel) d.className = 'sel'; m.appendChild(d); });
+}
+function setPause(on) {
+  if (on && (phase === 'title' || phase === 'trans')) return;
+  paused = on; pauseSel = 0; $('pause').classList.toggle('on', on);
+  for (const k in keys) keys[k] = false; mouse.down = false; clickQ = rightQ = swapQ = false;
+  if (on) drawPause();
+}
+function pauseHit(e) {
+  const els = $('pmenu').children;
+  for (let i = 0; i < els.length; i++) { const r = els[i].getBoundingClientRect(); if (e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4 && e.clientX >= r.left - 30 && e.clientX <= r.right + 30) return i; }
+  return -1;
+}
+function toTitle() {
+  phase = 'title'; hideMsg(); $('banner').classList.remove('on');
+  $('title').style.display = ''; buildMenu();
+}
+
 addEventListener('keydown', e => {
+  if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) setPause(!paused); return; }
+  if (paused) {
+    if (e.code === 'KeyW' || e.code === 'ArrowUp') { pauseSel = (pauseSel + PAUSE_ITEMS.length - 1) % PAUSE_ITEMS.length; drawPause(); }
+    if (e.code === 'KeyS' || e.code === 'ArrowDown') { pauseSel = (pauseSel + 1) % PAUSE_ITEMS.length; drawPause(); }
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); PAUSE_ITEMS[pauseSel][1](); }
+    return;
+  }
   keys[e.code] = true;
   if (e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
@@ -287,19 +322,21 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('mousemove', e => {
+  if (paused) { const i = pauseHit(e); if (i >= 0 && i !== pauseSel) { pauseSel = i; drawPause(); } }
   const r = cvs.getBoundingClientRect();
   mouse.x = clamp((e.clientX - r.left) / r.width * W, 0, W - 1);
   mouse.y = clamp((e.clientY - r.top) / r.height * H, 0, H - 1);
 });
 addEventListener('mousedown', e => {
   AudioSys.init();
+  if (paused) { const i = pauseHit(e); if (i >= 0 && e.button === 0) PAUSE_ITEMS[i][1](); return; }
   if (phase === 'title') { startGame(menuHit(e)); return; }
   if (e.button === 0) { mouse.down = true; clickQ = true; }
   if (e.button === 2) rightQ = true;
 });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; if (phase === 'play' && !paused) setPause(true); });
 
 // ---------------------------------------------------------------- save (localStorage)
 const SAVE_KEY = 'podezd.save.v1';
@@ -1342,7 +1379,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000); last = now;
   requestAnimationFrame(frame);   // schedule first: one bad frame must never freeze the game
-  try { if (hitstop > 0) hitstop -= dt; else update(dt); render(); updateHud(); }
+  try { if (!paused) { if (hitstop > 0) hitstop -= dt; else update(dt); } render(); updateHud(); }
   catch (err) { console.error(err); }
 }
 loadSection(0, 0, { weapon: 'knife', ammo: 0 }); phase = 'title'; hideMsg(); $('banner').classList.remove('on'); buildMenu();
