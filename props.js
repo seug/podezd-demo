@@ -228,6 +228,28 @@ add('ufopart', 2, 2, 1, (g, X, Y) => {
   ln(g, X + 6, Y + 22, X + 14, Y + 28, '#2a2a30'); ln(g, X + 7, Y + 21, X + 12, Y + 29, '#2a2a30');
 }, { light: { r: 64, col: [80, 255, 255], i: 0.6, pulse: 1 } });
 
+// ------------------------------------------------------------ market passages
+add('gatepost', 1, 1, 2, (g, X, Y) => {
+  R(g, X + 4, Y + 2, 8, 12, '#3a3c40'); R(g, X + 5, Y + 3, 6, 10, '#5a5e64'); R(g, X + 5, Y + 3, 6, 1, '#7a7e84');
+  R(g, X + 6, Y + 6, 4, 1, '#a03020'); R(g, X + 6, Y + 9, 4, 1, '#a03020');
+});
+add('gate', 1, 1, 0, (g, X, Y) => {   // swung-open iron gate leaf lying against the post
+  for (let k = 0; k < 4; k++) R(g, X + 1 + k * 4, Y + 1, 1, 14, '#4a4c50');
+  R(g, X, Y + 2, 16, 1, '#5a5c60'); R(g, X, Y + 13, 16, 1, '#5a5c60'); ln(g, X, Y + 13, X + 15, Y + 2, '#5a5c60');
+});
+add('boom', 1, 1, 0, (g, X, Y) => {   // raised border barrier seen from above
+  R(g, X + 6, Y, 4, 16, '#e8e4d8'); for (let k = 0; k < 4; k++) R(g, X + 6, Y + k * 4, 4, 2, '#c02020');
+});
+add('booth', 2, 2, 2, (g, X, Y) => {
+  R(g, X + 1, Y + 1, 30, 30, '#2a3a2a'); R(g, X + 3, Y + 3, 26, 26, '#4a5e48'); R(g, X + 3, Y + 3, 26, 2, '#6a8066');
+  R(g, X + 6, Y + 8, 20, 8, '#8ab0c0'); R(g, X + 7, Y + 9, 18, 6, '#a8d0e0'); R(g, X + 12, Y + 20, 8, 4, '#c8b030');
+}, { light: { r: 60, col: [180, 230, 255], i: 0.7, flicker: 2 } });
+add('container', 2, 2, 2, (g, X, Y, r, v) => {
+  const c = v || pick(r, ['#6a2a1e', '#1e3a6a', '#2a5a2a']);
+  R(g, X, Y, 32, 32, shade(c, -30)); for (let k = 0; k < 8; k++) R(g, X + 1 + k * 4, Y + 1, 2, 30, c);
+  R(g, X, Y, 32, 1, shade(c, 30)); R(g, X + 3, Y + 12, 6, 3, '#e8e0c8');
+});
+
 // ------------------------------------------------------------ decor (walk-through, baked into floor)
 const dec = (name, fn) => { DECOR[name] = fn; };
 dec('trash', (g, x, y, r) => R(g, x, y, 2 + (r() * 3 | 0), 1 + (r() * 2 | 0), pick(r, ['#d0c8b0', '#e8e0d0', '#a8a090', '#c8b8a0'])));

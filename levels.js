@@ -180,10 +180,10 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ======================================================================= Level 2: РЫНОК
 const MZ = [
-  { name: 'Povrće', dark: 0.05, open: true, fill: 'veg', en: [['thug', 2], ['gopnik', 1]] },
+  { name: 'Povrće', dark: 0.05, open: true, fill: 'veg', en: [['thug', 3], ['gopnik', 1], ['gunman', 1]] },
   { name: 'Životinje', dark: 0.12, open: true, fill: 'pets', en: [['thug', 2], ['dog', 2], ['gopnik', 1]] },
-  { name: 'Ptice', dark: 0.2, open: true, fill: 'birds', en: [['thug', 2], ['gunman', 1], ['dog', 1]] },
-  { name: 'Meso', dark: 0.3, open: true, fill: 'meat', floor: ';', en: [['thug', 2], ['gunman', 1], ['bratok', 1]] },
+  { name: 'Ptice', dark: 0.2, open: true, fill: 'birds', en: [['thug', 3], ['gunman', 1], ['dog', 1], ['gopnik', 1]] },
+  { name: 'Meso', dark: 0.3, open: true, fill: 'meat', floor: ';', en: [['thug', 3], ['gunman', 1], ['bratok', 1]] },
   { name: 'Stoka', dark: 0.4, open: true, fill: 'cows', floor: '%', aisle: '%', en: [['cop', 2], ['omon', 1], ['thug', 2], ['gunman', 1]] },
   { name: 'Blato', dark: 0.52, open: false, fill: 'junk', floor: '%', aisle: '%', en: [['gopnik', 2], ['brute', 1], ['grenadier', 1], ['dog', 1]] },
   { name: 'Buvljak', dark: 0.62, open: false, fill: 'weird', en: [['rifleman', 1], ['gunman', 2], ['thug', 2], ['brute', 1]] },
@@ -276,42 +276,86 @@ const FILL = {
   },
 };
 
-function buildMarket() {
-  const rng = mkRng(4242), ZW = 19, W = MZ.length * ZW + 2, H = 22;
+// Pijaca is 9 parts. Each part = two halves of one zone (~2.5 screens); clear it, then leave through
+// a different kind of passage every time.
+const PIJ = [
+  { z: [0, 0], exit: 'gate' },       // open market → iron gate in the fence
+  { z: [1, 1], exit: 'door' },       // pets → door into the covered hall
+  { z: [2, 2], exit: 'north' },      // bird hall → back door, north
+  { z: [3, 3], exit: 'south' },      // meat → cold-store corridor, south
+  { z: [4, 4], exit: 'hole' },       // livestock → hole in the fence
+  { z: [5, 5], exit: 'tunnel' },     // mud → underpass stairs
+  { z: [6, 6], exit: 'border' },     // flea market → border checkpoint
+  { z: [7, 7], exit: 'container' },  // meteorites → through a shipping container
+  { z: [8, 9], exit: 'final' },      // not from here → end of the line
+];
+function buildMarket(si) {
+  const P = PIJ[si], rng = mkRng(4242 + si * 977), W = 43, H = 22;
+  const zA = MZ[P.z[0]], zB = MZ[P.z[1]];
   const m = new MB(W, H);
-  m.label = 'Pijaca';
-  m.zones = MZ.map((z, i) => ({ name: z.name, dark: z.dark, x0: (1 + i * ZW) * 16 }));
+  m.label = `${si + 1}. ${zA.name}`;
+  m.ambient = (zA.dark + zB.dark) / 2;
   m.start = { x: 2 * 16 + 8, y: 11 * 16 + 8, ang: 0 };
-  MZ.forEach((z, i) => {
-    const x0 = 1 + i * ZW, fl = z.floor || ',', af = z.aisle || ',';
-    m.carve(x0, 9, ZW, 5, af); m.carve(x0, 1, 18, 7, fl); m.carve(x0, 15, 18, 6, fl);
+  [zA, zB].forEach((z, h) => {
+    const x0 = 1 + h * 19, fl = z.floor || ',', af = z.aisle || ',';
+    m.carve(x0, 9, 19, 5, af); m.carve(x0, 1, 18, 7, fl); m.carve(x0, 15, 18, 6, fl);
     if (z.open) { m.carve(x0, 8, 18, 1, af); m.carve(x0, 14, 18, 1, af); }
     else { for (const dx of [3, 4, 13, 14]) m.door(x0 + dx, 8, fl, true); for (const dx of [5, 6, 11, 12]) m.door(x0 + dx, 14, fl, true); }
-    for (let y = 9; y <= 13; y++) m.res(x0, y); // keep aisle start of each zone clear
+    for (let y = 9; y <= 13; y++) { m.res(x0, y); m.res(x0 + 1, y); }
     for (const dx of [4, 13]) {
       if (z.dark > 0.75 && rng() < 0.4) continue;
       m.light((x0 + dx + 0.5) * 16, 11.5 * 16, 85, [255, 200, 130], 0.85, z.dark > 0.45 && rng() < 0.7 ? 1 : 0);
       m.deco('bulb', (x0 + dx + 0.5) * 16, 11.5 * 16); m.occ[(x0 + dx) + 11 * W] = 2;
     }
     if (z.dark < 0.45) for (const [dx, y] of [[8, 4], [8, 18]]) m.light((x0 + dx) * 16, y * 16, 80, [255, 220, 170], 0.6, 0);
+    // exit area must stay clear of stalls
+    if (h === 1) for (let y = 0; y < H; y++) for (let x = 36; x < W; x++) m.res(x, y);
     FILL[z.fill](m, x0, rng, z);
     for (const [kind, cnt] of z.en) for (let k = 0; k < cnt; k++) {
-      const xa = x0 + (i === 0 ? 9 : 0), inAisle = rng() < 0.5;
+      const xa = x0 + (h === 0 ? 13 : 0), inAisle = rng() < 0.5;
       const s = inAisle ? m.freeSpot(xa, 9, x0 + 17, 13, rng) : (rng() < 0.5 ? m.freeSpot(xa, 1, x0 + 17, 6, rng) : m.freeSpot(xa, 16, x0 + 17, 20, rng));
       if (!s) continue;
-      const w = null;
       const o = { ang: rng() * 6.28 };
-      if (inAisle && rng() < 0.6) o.patrol = { x: Math.min(W - 3, s.x + 4 + (rng() * 5 | 0)), y: s.y };
-      m.enemy(kind, s.x, s.y, w, o);
+      if (inAisle && rng() < 0.6) o.patrol = { x: Math.min(36, s.x + 4 + (rng() * 5 | 0)), y: s.y };
+      m.enemy(kind, s.x, s.y, null, o);
     }
     const shoppers = z.dark < 0.45 ? 3 : z.dark < 0.7 ? 1 : 0;
     for (let k = 0; k < shoppers; k++) { const s = m.freeSpot(x0 + 1, 9, x0 + 17, 13, rng); if (s) m.npc(rng() < 0.3 ? 'worker' : 'buyer', s.x, s.y, { role: 'wander', wr: 5 }); }
   });
-  m.trigger(W - 3, 9, 2, 5, 'next'); m.light((W - 2) * 16, 11.5 * 16, 70, [255, 200, 120], 0.7, 0);
+  // the way out of this part
+  for (let y = 0; y < H; y++) for (let x = 35; x < W; x++) if (m.occ[x + y * W] === 1) m.occ[x + y * W] = 0;
+  const ex = 39, warm = [255, 200, 120];
+  const lit = (x, y, col, i) => m.light(x * 16, y * 16, 70, col || warm, i || 0.8, 0);
+  switch (P.exit) {
+    case 'gate':
+      m.carve(ex, 9, 4, 5, ','); m.prop('gatepost', ex + 1, 9); m.prop('gatepost', ex + 1, 13); m.prop('gate', ex + 2, 9);
+      m.trigger(ex + 2, 10, 2, 3, 'next'); lit(ex + 2, 11.5); break;
+    case 'door':
+      m.carve(ex, 9, 2, 5, ','); m.carve(ex + 2, 10, 2, 2, '.'); m.trigger(ex + 2, 10, 2, 2, 'next'); lit(ex + 2.5, 11, [255, 230, 180]); break;
+    case 'north':
+      m.carve(ex, 1, 2, 13, ';'); m.carve(ex, 0, 2, 1, '.'); m.trigger(ex, 0, 2, 1, 'next'); lit(ex + 1, 1.5, [200, 220, 255]); break;
+    case 'south':
+      m.carve(ex, 9, 2, 13, ';'); m.trigger(ex, 21, 2, 1, 'next'); lit(ex + 1, 20.5, [170, 220, 255], 0.9);
+      m.prop('carcass', ex - 0, 17); m.prop('carcass', ex + 1, 15); break;
+    case 'hole':
+      m.carve(ex, 9, 4, 5, '%'); for (const y of [9, 10, 12, 13]) m.prop('fence', ex + 1, y);
+      m.deco('rubble', (ex + 1.5) * 16, 11.5 * 16); m.trigger(ex + 2, 11, 2, 1, 'next'); lit(ex + 2, 11.5, [255, 180, 100], 0.5); break;
+    case 'tunnel':
+      m.carve(ex, 9, 2, 5, '%'); m.carve(ex + 2, 9, 2, 5, '~'); m.trigger(ex + 2, 9, 2, 5, 'next'); lit(ex + 2, 11.5, [255, 160, 90], 0.6); break;
+    case 'border':
+      m.carve(ex - 3, 5, 3, 4, ','); m.prop('booth', ex - 2, 6);
+      m.carve(ex, 9, 4, 5, ','); for (let y = 9; y <= 13; y++) m.prop('boom', ex + 1, y);
+      m.trigger(ex + 2, 9, 2, 5, 'next'); lit(ex + 2, 11.5, [255, 255, 220], 0.9); break;
+    case 'container':
+      m.carve(ex - 2, 4, 6, 14, ';'); m.prop('container', ex, 5); m.prop('container', ex, 15);
+      m.carve(ex + 2, 10, 2, 3, ';'); m.trigger(ex + 2, 10, 2, 3, 'next'); lit(ex + 2, 11.5, [120, 255, 170], 0.7); break;
+    case 'final':
+      m.carve(ex, 9, 4, 5, ','); m.trigger(ex + 2, 9, 2, 5, 'next'); m.light((ex + 3) * 16, 11.5 * 16, 110, [230, 255, 255], 1, 0); break;
+  }
   return m;
 }
 
 const LEVELS = [
   { name: 'Mrtva devetina', sub: 'hruščovka · jesen 1997', sections: 9, build: buildKhrushchevka },
-  { name: 'Pijaca', sub: 'od povrća do onoga čega nema', sections: 1, build: buildMarket },
+  { name: 'Pijaca', sub: 'od povrća do onoga čega nema', sections: 9, build: buildMarket },
 ];

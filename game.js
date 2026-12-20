@@ -616,7 +616,7 @@ function updatePlayer(dt) {
 
 function seesPlayer(e, d, toP) {
   if (!player.alive || phaseTimer < 1.2 || player.tied) return false;
-  if (d > (e.dog ? 230 : 180)) return false;
+  if (d > (e.dog && e.state !== 'idle' ? 230 : 180)) return false;
   // close range: footsteps / breathing — noticed from any side. Dogs sense you much further and see all around.
   const near = e.dog ? (player.moving ? 120 : 70) : (player.moving ? 42 : 24);
   if (d > near && !e.dog) {
@@ -748,7 +748,7 @@ function updateBullets(dt) {
         b.life = 0; break;
       }
       const ang = Math.atan2(b.vy, b.vx);
-      for (const e of enemies) if (e.alive && e !== b.shooter && (b.isPlayer || e.faction !== b.shooter.faction) && dist(b.x, b.y, e.x, e.y) < e.r + 1) { hurt(e, ang, 'gun', b.isPlayer); b.life = 0; break; }
+      for (const e of enemies) if (e.alive && e !== b.shooter && dist(b.x, b.y, e.x, e.y) < e.r + 1) { hurt(e, ang, 'gun', b.isPlayer); b.life = 0; break; }
       if (b.life > 0 && !b.isPlayer && player.alive && dist(b.x, b.y, player.x, player.y) < player.r) { killPlayer(ang); b.life = 0; }
       if (b.life > 0) for (const n of npcs) if (n.alive && dist(b.x, b.y, n.x, n.y) < n.r + 0.5) { killNpc(n, ang, b.isPlayer); b.life = 0; break; }
     }
