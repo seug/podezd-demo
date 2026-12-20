@@ -540,6 +540,7 @@ function updatePlayer(dt) {
   if (keys.KeyW || keys.ArrowUp) my--; if (keys.KeyS || keys.ArrowDown) my++;
   if (keys.KeyA || keys.ArrowLeft) mx--; if (keys.KeyD || keys.ArrowRight) mx++;
   const len = Math.hypot(mx, my), sp = 100;
+  p.moving = !!len;
   if (len) { moveActor(p, mx / len * sp * dt, my / len * sp * dt); p.walk += sp * dt * 0.16; }
   p.ang = Math.atan2(mouse.y + view.y - p.y, mouse.x + view.x - p.x);
   p.cd -= dt; p.swing -= dt; p.flash -= dt;
@@ -554,9 +555,14 @@ function updatePlayer(dt) {
 }
 
 function seesPlayer(e, d, toP) {
-  if (!player.alive || d > 180 || phaseTimer < 1.2 || player.tied) return false;
-  const cone = e.state === 'idle' ? 1.15 : 2.2;
-  if (d > 18 && Math.abs(angDiff(e.ang, toP)) > cone) return false;
+  if (!player.alive || phaseTimer < 1.2 || player.tied) return false;
+  if (d > (e.dog ? 230 : 180)) return false;
+  // close range: footsteps / breathing — noticed from any side. Dogs sense you much further and see all around.
+  const near = e.dog ? (player.moving ? 120 : 70) : (player.moving ? 42 : 24);
+  if (d > near && !e.dog) {
+    const cone = e.state === 'idle' ? 1.3 : 2.2;
+    if (Math.abs(angDiff(e.ang, toP)) > cone) return false;
+  }
   return los(e.x, e.y, player.x, player.y);
 }
 function findHostile(e) {
@@ -584,7 +590,8 @@ function updateEnemies(dt) {
     if (seesPlayer(e, dP, toP)) tgt = p;
     else if (e.target && e.target !== p && e.target.alive && e.scan > 0) tgt = e.target;
     else if (e.scan <= 0) { e.scan = 0.25; tgt = findHostile(e); }
-    if (tgt) { if (e.state !== 'alert') { e.state = 'alert'; e.react = rand(0.22, 0.42); } e.target = tgt; }
+    if (!tgt && e.dog && e.state === 'idle' && dP < 140 && p.alive && !p.tied && phaseTimer >= 1.2) e.state = 'hunt';
+    if (tgt) { if (e.state !== 'alert') { e.state = 'alert'; e.react = e.dog ? rand(0.04, 0.1) : rand(0.18, 0.34); } e.target = tgt; }
     else if (e.state === 'alert') { e.state = 'hunt'; e.target = null; }
 
     const tg = e.state === 'alert' ? e.target : p;
@@ -605,7 +612,10 @@ function updateEnemies(dt) {
         const tx = pt.toB ? pt.bx : pt.ax, ty = pt.toB ? pt.by : pt.ay;
         pt.t += dt; e.ang = turnTo(e.ang, Math.atan2(ty - e.y, tx - e.x), dt * 5); stepToward(e, tx, ty, 32 * dt);
         if (dist(e.x, e.y, tx, ty) < 3 || pt.t > 6) { pt.toB = !pt.toB; pt.t = 0; }
-      } else e.ang = e.look + Math.sin(time * 0.7 + e.seed) * 0.6;
+      } else {
+        const back = ((time * 0.2 + e.seed) % 5) < 0.9;
+        e.ang = turnTo(e.ang, e.look + (back ? Math.PI : 0) + Math.sin(time * 0.7 + e.seed) * 0.6, dt * 4);
+      }
       continue;
     }
     if (e.state === 'alert') {
