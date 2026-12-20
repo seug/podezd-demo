@@ -83,7 +83,7 @@ let shake = 0, hitstop = 0, time = 0, fadeIn = 0;
 let score = 0, combo = 0, comboTimer = 0, note = '', noteTimer = 0;
 let phase = 'title', phaseTimer = 0, flow = null, flowTimer = 0, pending = null, zoneIdx = -1, tiedDone = false, cleared = false;
 let sectionStart = { score: 0, weapon: 'knife', ammo: 0 };
-let clickQ = false, rightQ = false, swapQ = false;
+let clickQ = false, rightQ = false, swapQ = false, bashQ = false;
 
 const solid = (tx, ty) => tx < 0 || ty < 0 || tx >= mw || ty >= mh || map[ty][tx] === '#' || block[tx + ty * mw] > 0;
 const opaque = (tx, ty) => tx < 0 || ty < 0 || tx >= mw || ty >= mh || map[ty][tx] === '#' || block[tx + ty * mw] === 2;
@@ -118,7 +118,7 @@ function loadSection(li, si, carry) {
   buildLevelCanvas();
   decal = document.createElement('canvas'); decal.width = mw * T; decal.height = mh * T; dctx = decal.getContext('2d');
   cam.x = player.x; cam.y = player.y;
-  clickQ = rightQ = swapQ = false;
+  clickQ = rightQ = swapQ = bashQ = false;
   phase = 'play'; phaseTimer = 0; combo = 0; comboTimer = 0; flow = null; flowTimer = 0; zoneIdx = -1; fadeIn = 0.35; cleared = false;
   hideMsg();
   if (si === 0) banner(def.name, b.zones ? def.sub : `${b.label} · ${def.sub}`); else banner(b.label, '');
@@ -291,7 +291,7 @@ function drawPause() {
 function setPause(on) {
   if (on && (phase === 'title' || phase === 'trans')) return;
   paused = on; pauseSel = 0; $('pause').classList.toggle('on', on);
-  for (const k in keys) keys[k] = false; mouse.down = false; clickQ = rightQ = swapQ = false;
+  for (const k in keys) keys[k] = false; mouse.down = false; clickQ = rightQ = swapQ = bashQ = false;
   if (on) drawPause();
 }
 function pauseHit(e) {
@@ -318,6 +318,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') restart();
   if (e.code === 'KeyM') AudioSys.toggleMusic();
   if (e.code === 'KeyE') swapQ = true;
+  if (e.code === 'KeyF') bashQ = true;
   if (e.code === 'Space' && player && player.tied) clickQ = true;
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -765,6 +766,21 @@ function nearestItem(p, r) {
   return best;
 }
 function take(p, it) { p.weapon = it.type; p.ammo = it.ammo; items.splice(items.indexOf(it), 1); AudioSys.sfx('pickup'); }
+// F: hit with whatever is in your hands (gun butt, bottle, fists) — knocks down, enemy drops his weapon
+function playerBash() {
+  const p = player; if (p.bashCd > 0 || p.tied) return;
+  p.bashCd = 0.4; p.swing = 0.14; p.bash = 0.14; AudioSys.sfx('swing');
+  let best = null, bd = 1e9;
+  for (const e of enemies) {
+    if (!e.alive || e.down > 0) continue;
+    const d = dist(p.x, p.y, e.x, e.y);
+    if (d > 15 + e.r) continue;
+    if (d > 8 && Math.abs(angDiff(p.ang, Math.atan2(e.y - p.y, e.x - p.x))) > 1.1) continue;
+    if (los(p.x, p.y, e.x, e.y) && d < bd) { bd = d; best = e; }
+  }
+  if (best) knockDown(best, p.ang);
+  makeNoise(p.x, p.y, 40);
+}
 function throwWeapon(p) {
   const it = mkItem(p.weapon, p.x + Math.cos(p.ang) * 5, p.y + Math.sin(p.ang) * 5, p.ammo);
   it.vx = Math.cos(p.ang) * 330; it.vy = Math.sin(p.ang) * 330; it.spin = 28; it.flying = true;
@@ -773,14 +789,14 @@ function throwWeapon(p) {
 
 // ---------------------------------------------------------------- update
 function updatePlayer(dt) {
-  const p = player; if (!p.alive) { clickQ = rightQ = swapQ = false; return; }
+  const p = player; if (!p.alive) { clickQ = rightQ = swapQ = bashQ = false; return; }
   if (p.tied) {
     if (clickQ) {
       p.cuts++; AudioSys.sfx('swing'); shake = Math.max(shake, 1);
       for (let k = 0; k < 4; k++) particles.push({ x: p.x, y: p.y, vx: rand(-50, 50), vy: rand(-50, 50), life: rand(0.2, 0.4), col: '#b8945a', decal: true, size: 1 });
       if (p.cuts >= 6) { p.tied = false; tiedDone = true; AudioSys.sfx('pickup'); phaseTimer = 0; }
     }
-    clickQ = rightQ = swapQ = false;
+    clickQ = rightQ = swapQ = bashQ = false;
     return;
   }
   let mx = 0, my = 0;
@@ -790,11 +806,12 @@ function updatePlayer(dt) {
   p.moving = !!len;
   if (len) { moveActor(p, mx / len * sp * dt, my / len * sp * dt); p.walk += sp * dt * 0.16; }
   p.ang = Math.atan2(mouse.y + view.y - p.y, mouse.x + view.x - p.x);
-  p.cd -= dt; p.swing -= dt; p.flash -= dt;
+  p.cd -= dt; p.swing -= dt; p.flash -= dt; p.bashCd = (p.bashCd || 0) - dt; p.bash = (p.bash || 0) - dt;
   const w = WEAP[p.weapon || 'none'];
   if (w.auto ? (mouse.down || clickQ) : clickQ) playerAttack(clickQ);
   clickQ = false;
   if (rightQ) { rightQ = false; if (p.weapon) throwWeapon(p); else { const it = nearestItem(p, 16); if (it) take(p, it); } }
+  if (bashQ) { bashQ = false; playerBash(); }
   if (swapQ) {
     swapQ = false; const it = nearestItem(p, 16);
     if (it) { if (p.weapon) items.push(mkItem(p.weapon, p.x, p.y, p.ammo)); take(p, it); }
@@ -1201,8 +1218,8 @@ function drawActor(a, pal, wk, dead, scale) {
   if (wk === 'tied') { ctx.fillStyle = '#b8945a'; ctx.fillRect(-2, -7, 1, 15); ctx.fillRect(1, -7, 1, 15); ctx.fillRect(-4, -1, 2, 3); }
   if (a.flash > 0) { const fx = wk === 'ak' || wk === 'rifle' ? 15 : wk === 'shotgun' ? 13 : 10; ctx.fillStyle = '#ffe680'; ctx.fillRect(fx, -1, 3, 3); ctx.fillStyle = '#fff'; ctx.fillRect(fx, 0, 2, 1); }
   ctx.restore();
-  if (!dead && a.swing > 0 && WEAP[wk] && WEAP[wk].melee) {
-    const r = WEAP[wk].reach - 2; ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  if (!dead && a.swing > 0 && WEAP[wk] && (WEAP[wk].melee || a.bash > 0)) {
+    const r = (WEAP[wk].reach || 15) - 2; ctx.fillStyle = 'rgba(255,255,255,0.75)';
     for (let t = -0.9; t <= 0.9; t += 0.11) ctx.fillRect(Math.round(a.x + Math.cos(a.ang + t) * r), Math.round(a.y + Math.sin(a.ang + t) * r), 1, 1);
   }
 }
