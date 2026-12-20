@@ -37,9 +37,12 @@
   @keyframes blink{50%{opacity:0}}
   #menu{margin-top:1.4em;display:flex;flex-direction:column;align-items:center;gap:.45em}
   #menu .lv{font-size:.95em;opacity:.85}
-  #menu .lv.hot{color:#ffd860;opacity:1}
-  #menu .lv.locked{opacity:.28}
-  #menu .go{margin-top:.2em}
+  #menu .hot{color:#ffd860;opacity:1}
+  #menu .locked{opacity:.28}
+  #menu .lv.sel{color:#a8a098}
+  #menu .lv.reset{font-size:.7em;opacity:.5;margin-top:.8em}
+  #menu .go{margin-top:.2em;animation:pulse 1.2s steps(2) infinite}
+  @keyframes pulse{50%{opacity:.45}}
   #pause{left:0;right:0;top:0;bottom:0;background:rgba(5,4,8,.72);display:none;flex-direction:column;align-items:center;justify-content:center}
   #pause.on{display:flex}
   #pause .name{font-size:2.6em;color:#fff;letter-spacing:.3em;margin-bottom:.9em}
@@ -72,9 +75,9 @@
     <div id="menu"></div>
   </div>
 </div>
-<script src="audio.js?v=9"></script>
-<script src="props.js?v=9"></script>
-<script src="levels.js?v=9"></script>
-<script src="game.js?v=9"></script>
+<script src="audio.js?v=10"></script>
+<script src="props.js?v=10"></script>
+<script src="levels.js?v=10"></script>
+<script src="game.js?v=10"></script>
 </body>
 </html>

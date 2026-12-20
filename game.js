@@ -331,7 +331,7 @@ addEventListener('mousemove', e => {
 addEventListener('mousedown', e => {
   AudioSys.init();
   if (paused) { const i = pauseHit(e); if (i >= 0 && e.button === 0) PAUSE_ITEMS[i][1](); return; }
-  if (phase === 'title') { startGame(menuHit(e)); return; }
+  if (phase === 'title') { titleClick(e); return; }
   if (e.button === 0) { mouse.down = true; clickQ = true; }
   if (e.button === 2) rightQ = true;
 });
@@ -351,19 +351,40 @@ function writeSave(li, si, carry) {
 }
 function sectionLabel(li, si) { return li === 0 ? `${9 - si}. sprat` : LEVELS[li].build(si).label; }
 // title menu: CONTINUE (if there's progress) + every level reached so far
+let resetArmed = false;
 function buildMenu() {
   const sv = readSave(), m = $('menu'); m.innerHTML = '';
   const add = (cls, text, go) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; if (go) d.dataset.go = go; m.appendChild(d); return d; };
-  if (sv && (sv.li > 0 || sv.si > 0)) add('go', `▶ CONTINUE · ${LEVELS[sv.li].name} · ${sectionLabel(sv.li, sv.si)}`, 'c');
-  LEVELS.forEach((L, i) => { const open = i === 0 || (sv && sv.unlocked >= i); add('lv' + (open ? ' hot' : ' locked'), `${i + 1}. ${L.name}`, open ? 'L' + i : null); });
-  if (!(sv && (sv.li > 0 || sv.si > 0))) add('go', '▶ CLICK TO START', 'L0');
+  const hasCont = sv && (sv.li > 0 || sv.si > 0);
+  if (hasCont) add('go', `▶ CONTINUE · ${LEVELS[sv.li].name} · ${sectionLabel(sv.li, sv.si)}`, 'c');
+  add(hasCont ? 'lv hot' : 'go', '▶ NEW GAME', 'L0');
+  const row = add('lv sel', 'LEVEL: ');
+  LEVELS.forEach((L, i) => {
+    const open = i === 0 || (sv && sv.unlocked >= i);
+    const sp = document.createElement('span'); sp.className = open ? 'hot' : 'locked'; sp.textContent = `${i + 1}. ${L.name}`;
+    if (open) sp.dataset.go = 'L' + i;
+    if (i) row.appendChild(document.createTextNode('  ·  '));
+    row.appendChild(sp);
+  });
+  if (sv) add('lv reset', resetArmed ? 'RESET PROGRESS? CLICK AGAIN' : 'RESET PROGRESS', 'R');
 }
 function menuHit(e) {
   for (const el of $('menu').querySelectorAll('[data-go]')) {
     const r = el.getBoundingClientRect();
-    if (e.clientX >= r.left - 12 && e.clientX <= r.right + 12 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4) return el.dataset.go;
+    if (e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4) return el.dataset.go;
   }
   return null;
+}
+function titleClick(e) {
+  const go = menuHit(e);
+  if (go === 'R') {
+    if (!resetArmed) { resetArmed = true; buildMenu(); return; }
+    try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
+    resetArmed = false; buildMenu(); return;
+  }
+  if (resetArmed) { resetArmed = false; buildMenu(); }
+  if (go) { startGame(go); return; }
+  if (!readSave()) startGame('L0');   // first time ever: click anywhere starts
 }
 function startGame(go) {
   const sv = readSave();
