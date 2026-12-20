@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ПОДЪЕЗД — прототип</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;user-select:none}
+  #wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:14px}
+  canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+  #crt{position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.25) 3px)}
+  #tracking{position:absolute;left:0;right:0;height:7%;pointer-events:none;
+    background:linear-gradient(transparent,rgba(255,255,255,.06),transparent);animation:track 9s linear infinite}
+  @keyframes track{from{top:-10%}to{top:110%}}
+  .hud{position:absolute;font-family:'Courier New',monospace;font-weight:bold;color:#e8e0d0;
+    text-shadow:.08em 0 rgba(255,40,90,.6),-.08em 0 rgba(40,200,255,.6),0 0 .3em #000;
+    text-transform:uppercase;letter-spacing:.08em;pointer-events:none;white-space:nowrap}
+  #hl{left:2.5%;top:3%}
+  #hs{right:2.5%;top:3%;text-align:right}
+  #hw{left:2.5%;bottom:4%;font-size:1.3em}
+  #hc{right:2.5%;top:9%;color:#ffd060}
+  #rec{right:2.5%;bottom:4%;opacity:.8}
+  #rec b{color:#ff3040}
+  #msg,#banner{left:0;right:0;top:38%;text-align:center;display:none}
+  #msg .t,#banner .t{font-size:2.6em;color:#fff}
+  #msg .s,#banner .s{font-size:1em;margin-top:.5em;opacity:.85}
+  #banner.on{display:block;animation:fade 2.6s forwards}
+  @keyframes fade{0%{opacity:0}10%{opacity:1}75%{opacity:1}100%{opacity:0}}
+  #title{left:0;right:0;top:0;bottom:0;background:rgba(5,4,8,.78);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center}
+  #title .name{font-size:4em;color:#fff;letter-spacing:.2em}
+  #title .sub{opacity:.75;margin:.4em 0 1.6em}
+  #title .ctl{font-size:.85em;line-height:1.7;opacity:.9}
+  #title .go{margin-top:1.6em;color:#ff3040;animation:blink 1s steps(2) infinite}
+  @keyframes blink{50%{opacity:0}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="320" height="180"></canvas>
+  <div id="crt"></div><div id="tracking"></div>
+  <div class="hud" id="hl"></div>
+  <div class="hud" id="hs"></div>
+  <div class="hud" id="hc"></div>
+  <div class="hud" id="hw"></div>
+  <div class="hud" id="rec"><b>●</b> REC <span id="clock"></span></div>
+  <div class="hud" id="banner"><div class="t"></div><div class="s"></div></div>
+  <div class="hud" id="msg"><div class="t"></div><div class="s"></div></div>
+  <div class="hud" id="title">
+    <div class="name">ПОДЪЕЗД</div>
+    <div class="sub">город Н. · осень 1997 · прототип</div>
+    <div class="ctl">
+      WASD — идти &nbsp;·&nbsp; мышь — целиться<br>
+      ЛКМ — удар / выстрел &nbsp;·&nbsp; ПКМ — бросить / подобрать<br>
+      E — поменять оружие &nbsp;·&nbsp; R — заново &nbsp;·&nbsp; M — музыка<br>
+      Кулак сбивает с ног — добей лежачего. Брошенное оружие тоже сбивает.
+    </div>
+    <div class="go">▶ КЛИКНИ, ЧТОБЫ НАЧАТЬ</div>
+  </div>
+</div>
+<script src="audio.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
