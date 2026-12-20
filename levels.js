@@ -326,8 +326,12 @@ function buildMarket(si) {
     // exit area must stay clear of stalls
     if (h === 1) for (let y = 0; y < H; y++) for (let x = 36; x < W; x++) m.res(x, y);
     FILL[z.fill](m, x0, rng, z);
-    for (const [kind, cnt] of z.en) for (let k = 0; k < cnt; k++) {
-      const xa = x0 + (h === 0 ? 13 : 0), inAisle = rng() < 0.5;
+    // first half: just 2 knife/pipe guys, away from the entrance; second half: the zone's crew, max 5
+    const crew = [];
+    if (h === 0) crew.push('thug', 'thug');
+    else { for (const [kind, cnt] of z.en) for (let k = 0; k < cnt; k++) crew.push(kind); while (crew.length > 5) crew.splice(rng() * crew.length | 0, 1); }
+    for (const kind of crew) {
+      const xa = x0 + (h === 0 ? 13 : 0), inAisle = h === 1 && rng() < 0.5;
       const s = inAisle ? m.freeSpot(xa, 9, x0 + 17, 13, rng) : (rng() < 0.5 ? m.freeSpot(xa, 1, x0 + 17, 6, rng) : m.freeSpot(xa, 16, x0 + 17, 20, rng));
       if (!s) continue;
       const o = { ang: rng() * 6.28 };

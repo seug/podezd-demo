@@ -685,7 +685,7 @@ function playerAttack(clicked) {
     if (wp !== 'none') for (let k = 1; k < inReach.length; k++) if (Math.random() < 0.75) hurt(inReach[k][1], p.ang, 'melee', true);
   }
   else {
-    let bn = null; bd = 1e9;
+    let bn = null, bd = 1e9;
     for (const n of npcs) { if (!n.alive) continue; const d = inArc(n, -2); if (d >= 0 && d < bd) { bd = d; bn = n; } }
     if (bn) killNpc(bn, p.ang, true);
   }
@@ -1310,9 +1310,9 @@ addEventListener('resize', fit); fit();
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000); last = now;
-  if (hitstop > 0) hitstop -= dt; else update(dt);
-  render(); updateHud();
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame);   // schedule first: one bad frame must never freeze the game
+  try { if (hitstop > 0) hitstop -= dt; else update(dt); render(); updateHud(); }
+  catch (err) { console.error(err); }
 }
 loadSection(0, 0, { weapon: 'knife', ammo: 0 }); phase = 'title'; hideMsg(); $('banner').classList.remove('on');
 requestAnimationFrame(frame);
