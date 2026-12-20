@@ -209,7 +209,26 @@ function getSprite(pal, wk) {
   if (wk === 'shotgun') { twoHand(); for (let x = 5; x <= 8; x++) px(x, 0, '#5a3a20'); for (let x = 9; x <= 12; x++) { px(x, 0, '#2a2a2a'); px(x, -1, '#3a3a3a'); } }
   if (wk === 'ak') { twoHand(); for (let x = 5; x <= 14; x++) px(x, 0, '#1c1c1c'); px(9, 1, '#2a2a2a'); px(9, 2, '#2a2a2a'); px(10, 2, '#2a2a2a'); px(5, 0, '#6a4020'); px(12, -1, '#1c1c1c'); }
   if (wk === 'rifle') { twoHand(); for (let x = 4; x <= 11; x++) px(x, 0, '#6a4020'); for (let x = 12; x <= 15; x++) px(x, 0, '#2a2a2a'); px(9, -1, '#222'); }
-  if (wk === 'dead') { line(0, -5, -3, -8, arm); px(-4, -9, pal.skin); line(0, 5, 3, 8, arm); px(4, 9, pal.skin); }
+  if (wk.startsWith('dead')) {   // lying flat, full length: legs toward -x, head flung toward +x
+    const v = +wk[4] || 0, legs = pal.legs || '#1d1d22', shoe = '#0c0c0e';
+    const L = [[[-2, -4], [2, 3]], [[-2, -1], [2, 5]], [[-2, -5], [2, 0]]][v];
+    for (const [y0, dy] of L) { line(-3, y0, -11, y0 + dy, legs); line(-3, y0 + 1, -11, y0 + dy + 1, legs); px(-12, y0 + dy, shoe); px(-12, y0 + dy + 1, shoe); }
+    const A = [[[2, -3, 5, -9], [2, 3, 9, 7]], [[2, -3, -1, -8], [2, 3, 7, 8]], [[2, -3, 9, -6], [1, 3, -4, 5]]][v];
+    for (const [x0, y0, x1, y1] of A) { line(x0, y0, x1, y1, arm); line(x0 + 1, y0, x1 + 1, y1, pal.s); px(x1 + (x1 > x0 ? 1 : -1), y1, pal.skin); }
+    const inT = (x, y) => ((x - 1) / 5.2) ** 2 + (y / 3.8) ** 2 <= 1;
+    for (let y = -4; y <= 4; y++) for (let x = -5; x <= 7; x++) {
+      if (!inT(x, y)) continue;
+      const edge = !inT(x - 1, y) || !inT(x + 1, y) || !inT(x, y - 1) || !inT(x, y + 1);
+      px(x, y, edge ? pal.s : pal.j);
+    }
+    if (pal.stripe) for (let x = -3; x <= 5; x++) px(x, 0, pal.stripe);
+    const hy = v === 1 ? 1 : v === 2 ? -1 : 0;
+    for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= 6.5) px(9 + x, hy + y, pal.hair);
+    if (!pal.hat) { px(10, hy - 1, pal.skin); px(10, hy, pal.skin); px(11, hy, pal.skin); px(9, hy + 1, pal.skin); }
+    else { px(12, hy, pal.visor || '#222'); px(12, hy - 1, pal.visor || '#222'); }
+    if (pal.cap) px(9, hy, pal.cap);
+    return (spriteCache[key] = c);
+  }
   if (wk === 'tied') { line(0, -5, -4, -2, arm); px(-5, -1, pal.skin); line(0, 5, -4, 2, arm); px(-5, 1, pal.skin); }
   const inBody = (x, y) => ((x + 1) / 2.7) ** 2 + (y / 6.4) ** 2 <= 1;
   for (let y = -7; y <= 7; y++) for (let x = -5; x <= 3; x++) {
@@ -469,7 +488,7 @@ function kill(e, ang, how, byPlayer) {
   if (!e.alive) return;
   e.alive = false; e.down = 0;
   dropWeapon(e, ang);
-  corpses.push({ x: e.x + Math.cos(ang) * 3, y: e.y + Math.sin(ang) * 3, ang: ang + rand(-0.4, 0.4), pal: PAL[e.kind], animal: e.dog ? 'rott' : null, scale: e.scale, burnt: how === 'fire' });
+  corpses.push({ v: randi(0, 2), x: e.x + Math.cos(ang) * 3, y: e.y + Math.sin(ang) * 3, ang: ang + rand(-0.4, 0.4), pal: PAL[e.kind], animal: e.dog ? 'rott' : null, scale: e.scale, burnt: how === 'fire' });
   bloodSplat(e.x, e.y, ang, how === 'boom' ? 1.6 : how === 'melee' ? 1 : 1.3);
   AudioSys.sfx(how === 'melee' ? 'stab' : 'death'); AudioSys.sfx('death');
   hitstop = Math.max(hitstop, byPlayer ? 0.055 : 0.02); shake = Math.max(shake, byPlayer ? 3 : 1.5);
@@ -489,7 +508,7 @@ function hurt(e, ang, how, byPlayer) {
 function killNpc(n, ang, byPlayer) {
   if (!n.alive) return;
   n.alive = false;
-  corpses.push({ x: n.x, y: n.y, ang: ang + rand(-0.4, 0.4), pal: n.pal, animal: n.human ? null : n.kind });
+  corpses.push({ v: randi(0, 2), x: n.x, y: n.y, ang: ang + rand(-0.4, 0.4), pal: n.pal, animal: n.human ? null : n.kind });
   bloodSplat(n.x, n.y, ang, n.kind === 'cow' ? 1.6 : n.human ? 1 : 0.5);
   AudioSys.sfx(n.kind === 'cow' ? 'moo' : 'death'); shake = Math.max(shake, 1.5);
   if (n.human && byPlayer) { score = Math.max(0, score - 300); note = 'CIVILIAN −300'; noteTimer = 1.8; }
@@ -505,7 +524,7 @@ function knockDown(e, ang) {
 function killPlayer(ang) {
   const p = player; if (!p.alive) return;
   p.alive = false;
-  corpses.push({ x: p.x, y: p.y, ang: ang + rand(-0.4, 0.4), pal: PAL.player });
+  corpses.push({ v: randi(0, 2), x: p.x, y: p.y, ang: ang + rand(-0.4, 0.4), pal: PAL.player });
   bloodSplat(p.x, p.y, ang, 1.2);
   AudioSys.sfx('death'); AudioSys.sfx('die');
   shake = 5; hitstop = 0.1;
@@ -956,6 +975,7 @@ function drawFires() {
     }
   }
 }
+const BURNT = { id: 'burnt', j: '#231a15', s: '#0e0907', hair: '#0a0705', skin: '#3a2218', legs: '#160f0c' };
 function drawActor(a, pal, wk, dead, scale) {
   ctx.save(); ctx.translate(Math.round(a.x), Math.round(a.y));
   let ang = a.ang;
@@ -966,8 +986,7 @@ function drawActor(a, pal, wk, dead, scale) {
     const s = Math.round(Math.sin(a.walk) * 2.5);
     ctx.fillStyle = pal.legs; ctx.fillRect(s - 1, -3, 3, 2); ctx.fillRect(-s - 1, 1, 3, 2);
   }
-  ctx.drawImage(getSprite(pal, wk), -16, -16);
-  if (a.burnt) { ctx.fillStyle = 'rgba(15,10,8,0.7)'; ctx.fillRect(-6, -8, 12, 16); }
+  ctx.drawImage(getSprite(a.burnt ? BURNT : pal, wk), -16, -16);
   if (wk === 'tied') { ctx.fillStyle = '#b8945a'; ctx.fillRect(-2, -7, 1, 15); ctx.fillRect(1, -7, 1, 15); ctx.fillRect(-4, -1, 2, 3); }
   if (a.flash > 0) { const fx = wk === 'ak' || wk === 'rifle' ? 15 : wk === 'shotgun' ? 13 : 10; ctx.fillStyle = '#ffe680'; ctx.fillRect(fx, -1, 3, 3); ctx.fillStyle = '#fff'; ctx.fillRect(fx, 0, 2, 1); }
   ctx.restore();
@@ -1059,7 +1078,7 @@ function render() {
   const bw = Math.min(W + 16, levelCanvas.width - bx), bh = Math.min(H + 16, levelCanvas.height - by);
   if (bw > 0 && bh > 0) { ctx.drawImage(levelCanvas, bx, by, bw, bh, bx, by, bw, bh); ctx.drawImage(decal, bx, by, bw, bh, bx, by, bw, bh); }
   const vis = o => o.x > view.x - 24 && o.x < view.x + W + 24 && o.y > view.y - 24 && o.y < view.y + H + 24;
-  for (const c of corpses) if (vis(c)) { if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, 'dead', true, c.scale); }
+  for (const c of corpses) if (vis(c)) { if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, 'dead' + (c.v || 0), true, c.scale); }
   for (const it of items) if (!it.flying && vis(it)) drawItem(it);
   for (const f of fires) {   // scorched, glowing ground under the blaze
     const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r + 4);
@@ -1069,7 +1088,7 @@ function render() {
   for (const n of npcs) if (n.alive && vis(n)) drawNpc(n);
   for (const e of enemies) if (e.alive && e.down > 0 && vis(e)) {
     if (e.dog) drawAnimal({ kind: 'rott', x: e.x, y: e.y, ang: e.ang, walk: 0 }, true);
-    else drawActor(e, PAL[e.kind], 'dead', true, e.scale);
+    else drawActor(e, PAL[e.kind], 'dead0', true, e.scale);
     ctx.fillStyle = '#ffe060';
     for (let k = 0; k < 2; k++) ctx.fillRect(Math.round(e.x + Math.cos(time * 7 + k * Math.PI) * 5), Math.round(e.y + Math.sin(time * 7 + k * Math.PI) * 3) - 5, 1, 1);
   }
