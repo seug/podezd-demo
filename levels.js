@@ -45,117 +45,151 @@ class MB {
   trigger(x, y, w, h, kind) { this.triggers.push({ x: x * 16, y: y * 16, w: w * 16, h: h * 16, kind }); }
 }
 
-// ======================================================================= Level 1: МЁРТВАЯ ДЕВЯТИНА
-const KH_CFG = {
-  9: { thug: 3, gun: 0, cop: 0, civ: 0 }, 8: { thug: 2, gun: 1, cop: 0, civ: 2 }, 7: { thug: 3, gun: 1, cop: 0, civ: 1 },
-  6: { thug: 1, gun: 1, cop: 0, civ: 4 }, 5: { thug: 2, gun: 0, cop: 2, civ: 1 }, 4: { thug: 2, gun: 2, cop: 0, civ: 2 },
-  3: { thug: 1, gun: 1, cop: 2, civ: 2 }, 2: { thug: 3, gun: 2, cop: 0, civ: 1 }, 1: { thug: 0, gun: 1, cop: 4, civ: 2 },
+// ======================================================================= Level 1: MRTVA DEVETINA
+// Floor = 72x32: north flats (4) + stairwell, a long corridor, south flats (5), fire stairs on the east end.
+// The way down changes every floor and only opens once everyone on the floor is dead.
+const EXIT_PLAN = { 9: 'stairs', 8: 'fire', 7: 'lift', 6: 'hole', 5: 'balcony', 4: 'stairs', 3: 'hole', 2: 'fire', 1: 'front' };
+const KH_EN = {
+  9: { thug: 4, gopnik: 2, gunman: 1, dog: 1 },
+  8: { thug: 3, gopnik: 2, gunman: 2, bratok: 1, dog: 1 },
+  7: { thug: 3, gunman: 2, bratok: 1, brute: 1, grenadier: 1, dog: 2 },
+  6: { thug: 3, gopnik: 2, gunman: 2, rifleman: 1, brute: 1, dog: 1 },
+  5: { cop: 3, omon: 1, thug: 3, gunman: 2, bratok: 1, dog: 1 },
+  4: { thug: 3, gunman: 2, rifleman: 2, brute: 1, grenadier: 1, dog: 2, gopnik: 1 },
+  3: { cop: 3, omon: 2, thug: 2, gunman: 2, bratok: 2, grenadier: 1 },
+  2: { thug: 3, gunman: 2, rifleman: 2, brute: 2, grenadier: 1, bratok: 1, dog: 2 },
+  1: { cop: 4, omon: 3, thug: 2, gunman: 2, rifleman: 1, bratok: 1 },
 };
-const FLATS = [{ x0: 1, y0: 1, mx: false, my: false }, { x0: 1, y0: 13, mx: false, my: true }, { x0: 23, y0: 1, mx: true, my: false }, { x0: 23, y0: 13, mx: true, my: true }];
+const CIV_N = { 9: 1, 8: 3, 7: 2, 6: 4, 5: 2, 4: 3, 3: 2, 2: 2, 1: 3 };
+const exitInfo = n => ({ type: EXIT_PLAN[n], flat: (n * 7 + 3) % 9 });
 
-// A flat is 12x10 tiles in local coords: big room (0-6 x 0-9), kitchen (8-11 x 0-2), hall (8-11 x 4-6), bathroom (8-11 x 8-9), entrance at x=12,y=5.
+// Flat local layout 12x10: big room x0-6; kitchen x8-11 y0-2; bath x8-11 y4-5; hall x8-11 y7-9;
+// entrance (10,10) to the corridor; balcony y=-2 (x1-6) through door (3,-1).
 function flatShell(m, f, rng, style) {
   f.T = (lx, ly, w = 1, h = 1) => [f.x0 + (f.mx ? 11 - (lx + w - 1) : lx), f.y0 + (f.my ? 9 - (ly + h - 1) : ly)];
   f.style = style;
   const C = (lx, ly, w, h, fl) => { const [x, y] = f.T(lx, ly, w, h); m.carve(x, y, w, h, fl); };
   const D = (lx, ly, fl, hz) => { const [x, y] = f.T(lx, ly); m.door(x, y, fl, hz); };
   const roomF = style === 'trashed' ? '.' : style === 'babka' ? ':' : (rng() < 0.5 ? '=' : '.');
-  C(0, 0, 7, 10, roomF); C(8, 4, 4, 3, '.'); C(8, 0, 4, 3, ';'); C(8, 8, 4, 2, ';');
-  D(7, 5, roomF, false); D(9, 3, ';', true); D(9, 7, ';', true); D(12, 5, '.', false);
+  C(0, 0, 7, 10, roomF); C(8, 0, 4, 3, ';'); C(8, 4, 4, 2, ';'); C(8, 7, 4, 3, '.'); C(1, -2, 6, 1, ',');
+  D(7, 1, ';', false); D(9, 6, ';', true); D(7, 8, roomF, false); D(10, 10, '.', true); D(3, -1, roomF, true);
 }
 function furnish(m, f, rng, lit) {
   const Pp = (type, lx, ly, v) => { const P = PROPS[type]; const [x, y] = f.T(lx, ly, P.w, P.h); return m.prop(type, x, y, v); };
   const Dc = (type, lx, ly, n = 1) => { for (let k = 0; k < n; k++) { const [x, y] = f.T(lx, ly); m.deco(type, x * 16 + 2 + rng() * 12, y * 16 + 2 + rng() * 12); } };
   const s = f.style;
   if (s === 'living') { Pp('sofa', 1, 0); Pp('wardrobe', 5, 0); Pp('wardrobe', 6, 0); Pp('table', 3, 4); Pp('chair', 2, 4); Pp('chair', 4, 4); Pp('tv', 2, 9); Pp('plant', 6, 9); Dc('paper', 4, 7); }
-  else if (s === 'bedroom') { Pp('bed', 0, 0); Pp('bed', 2, 0); Pp('wardrobe', 6, 0); Pp('wardrobe', 6, 1); Pp('table', 5, 8); Pp('chair', 4, 8); Dc('clothes', 3, 5, 2); Dc('clothes', 1, 3); Dc('shoes', 1, 8); }
+  else if (s === 'bedroom') { Pp('bed', 0, 0); Pp('bed', 2, 0); Pp('wardrobe', 6, 3); Pp('wardrobe', 6, 4); Pp('table', 5, 9); Pp('chair', 4, 9); Dc('clothes', 3, 5, 2); Dc('clothes', 1, 3); Dc('shoes', 1, 8); }
   else if (s === 'trashed') {
-    Pp('mattress', 0, 8); Pp('bags', 0, 0); Pp('bags', 6, 0); Pp('table', 4, 2); Pp('chair', 3, 2);
+    Pp('mattress', 0, 8); Pp('bags', 0, 0); Pp('bags', 6, 0); Pp('table', 4, 3); Pp('chair', 3, 3);
     for (let k = 0; k < 14; k++) Dc(['bottle', 'trash', 'butt', 'dirt', 'paper', 'glass', 'clothes'][k % 7], rng() * 7 | 0, rng() * 10 | 0);
     for (let k = 0; k < 2; k++) { const [x, y] = f.T(rng() * 7 | 0, rng() * 10 | 0); m.deco('cable', x * 16 + 8, y * 16 + 8); }
-  } else { Pp('sofa', 2, 0); Pp('wardrobe', 0, 0); Pp('wardrobe', 0, 1); Pp('tv', 6, 9); Pp('table', 3, 5, 'cloth'); Pp('chair', 2, 5); Pp('plant', 6, 0); Pp('plant', 0, 9); }
-  // kitchen, bathroom, hall
+  } else { Pp('sofa', 4, 0); Pp('wardrobe', 0, 0); Pp('wardrobe', 0, 1); Pp('tv', 6, 9); Pp('table', 3, 5, 'cloth'); Pp('chair', 2, 5); Pp('plant', 6, 3); Pp('plant', 0, 9); }
   Pp('stove', 8, 0); Pp('sink', 9, 0); Pp('fridge', 11, 0); Pp('table', 11, 2, rng() < 0.5 ? 'cloth' : ''); Pp('chair', 10, 2);
-  Pp('tub', 10, 8); Pp('toilet', 8, 9); Pp('sink', 11, 9);
-  if (rng() < 0.5) Pp('bike', 11, 4);
-  Dc('shoes', 8, 6); Dc('clothes', 10, 6);
+  Pp('tub', 10, 4); Pp('toilet', 8, 4); Pp('sink', 11, 5);
+  if (rng() < 0.5) Pp('bike', 11, 7);
+  Dc('shoes', 8, 9); Dc('clothes', 9, 8);
+  // balcony junk
+  if (rng() < 0.6) Pp(pick(rng, ['bags', 'plant', 'scrap', 'tyre']), 5, -2); if (rng() < 0.5) Pp(pick(rng, ['bags', 'barrel']), 1, -2);
+  Dc('clothes', 2 + (rng() * 3 | 0), -2);
   for (let k = 0; k < 5; k++) Dc(['trash', 'butt', 'paper', 'dirt', 'bottle'][rng() * 5 | 0], rng() * 12 | 0, rng() * 10 | 0);
   if (lit) { const [x, y] = f.T(3, 4); m.light((x + 0.5) * 16, (y + 0.5) * 16, 85, [255, 210, 140], 0.8, rng() < 0.25 ? 1 : 0); m.deco('bulb', (x + 0.5) * 16, (y + 0.5) * 16); }
   if (rng() < 0.6) { const [x, y] = f.T(9, 1); m.light((x + 0.5) * 16, (y + 0.5) * 16, 50, [220, 230, 255], 0.6, 0); }
 }
 
 function buildKhrushchevka(si) {
-  const n = 9 - si, cfg = KH_CFG[n], rng = mkRng(9000 + n * 131);
-  const m = new MB(36, 24);
-  m.ambient = 0.45; m.label = n + ' ЭТАЖ'; m.goal = n > 1 ? 'вниз по лестнице' : 'выход на улицу';
-  m.carve(14, 4, 8, 14, ','); m.carve(14, 18, 8, 5, '~'); m.wall(17, 19, 2, 4);
-  for (let x = 14; x <= 21; x++) { m.res(x, 16); m.res(x, 17); m.res(x, 18); }
+  const n = 9 - si, rng = mkRng(7000 + n * 313), ex = exitInfo(n), ar = n < 9 ? exitInfo(n + 1) : { type: 'tied', flat: 0 };
+  const m = new MB(72, 32);
+  m.ambient = 0.5; m.label = n + '. sprat';
+  m.carve(1, 14, 64, 4, ',');                                   // corridor
+  const flats = [];
+  for (const k of [0, 1, 3, 4]) flats.push({ x0: 1 + 13 * k, y0: 3, mx: rng() < 0.5, my: false });
+  for (const k of [0, 1, 2, 3, 4]) flats.push({ x0: 1 + 13 * k, y0: 19, mx: rng() < 0.5, my: true });
+  if (n === 9) flats[0].mx = false;
   const styles = ['living', 'bedroom', 'trashed', 'babka'];
-  const flats = FLATS.map(f => Object.assign({}, f));
   flats.forEach((f, i) => flatShell(m, f, rng, (n === 9 && i === 0) ? 'trashed' : styles[rng() * 4 | 0]));
-  if (n === 9) {
-    const [px, py] = flats[0].T(3, 5);
-    m.props.push({ type: 'chair', x: px, y: py }); m.occ[px + py * m.w] = 2;
-    m.start = { x: px * 16 + 8, y: py * 16 + 8, ang: 0, tied: true };
-    const [gx, gy] = flats[0].T(5, 5); m.enemy('thug', gx, gy, 'pipe', { ang: 0 });
-  } else m.start = { x: 20 * 16 + 8, y: 20 * 16 + 8, ang: -Math.PI / 2 };
-  flats.forEach((f, i) => furnish(m, f, rng, (n === 9 && i === 0) || rng() < 0.6));
-
-  // landing
-  m.prop('lift', 19, 4); m.prop('chute', 14, 4); m.prop('elec', 21, 10); m.prop('mailbox', 14, 9);
-  if (rng() < 0.6) m.prop('bike', 21, 14); if (rng() < 0.7) m.prop('bags', 14, 14); if (rng() < 0.4) m.prop('plant', 21, 7);
-  m.light(18 * 16, 8 * 16, 90, [255, 220, 160], 0.75, rng() < 0.5 ? 1 : 0); m.deco('bulb', 18 * 16, 8 * 16);
-  m.light(18 * 16, 15 * 16, 80, [255, 220, 160], 0.7, 1); m.deco('bulb', 18 * 16, 15 * 16);
-  m.light(18 * 16, 20 * 16, 60, [200, 220, 255], 0.5, rng() < 0.5 ? 1 : 0);
-  for (let k = 0; k < 26; k++) m.deco(['trash', 'butt', 'bottle', 'dirt', 'paper', 'puddle', 'glass', 'butt'][rng() * 8 | 0], (14 + rng() * 8) * 16, (4 + rng() * 19) * 16);
-  for (let k = 0; k < 3; k++) m.deco('cable', 21 * 16 + 8, 10 * 16 + 8);
-  if (n > 1) m.trigger(14, 21, 3, 2, 'next');
-  else { m.carve(14, 23, 3, 1, ','); m.trigger(14, 21, 3, 3, 'exit'); m.light(15.5 * 16, 22.5 * 16, 60, [120, 255, 140], 0.7, 0); }
-
-  // enemies
-  const avoid = n === 9 ? null : { x: 20, y: 20, d: 8 };
-  const flatSpot = fi => { const [x0, y0] = flats[fi].T(0, 0, 12, 10); return m.freeSpot(x0, y0, x0 + 11, y0 + 9, rng, avoid); };
-  const okFlats = n === 9 ? [1, 2, 3] : [0, 1, 2, 3];
-  const place = (kind, weapon) => {
-    for (let t = 0; t < 8; t++) {
-      const s = flatSpot(okFlats[rng() * okFlats.length | 0]);
-      if (s) { m.enemy(kind, s.x, s.y, weapon, { ang: Math.floor(rng() * 4) * Math.PI / 2 }); return; }
-    }
-  };
-  for (let k = 0; k < cfg.thug; k++) place('thug', rng() < 0.5 ? 'pipe' : 'knife');
-  for (let k = 0; k < cfg.gun; k++) place('gunman', 'pistol');
-  for (let k = 0; k < cfg.cop; k++) {
-    const w = k % 2 ? 'baton' : 'pistol';
-    if (k % 2 === 0) {
-      const s = m.freeSpot(14, 6, 21, 15, rng, avoid);
-      if (s) { m.enemy('cop', s.x, s.y, w, { ang: Math.PI / 2, patrol: rng() < 0.6 ? { x: s.x, y: s.y < 10 ? s.y + 5 : s.y - 5 } : null }); continue; }
-    }
-    place('cop', w);
+  // main stairwell (north slot 2): down stairs x27-30, up stairs x33-35, lift x36-37
+  m.carve(27, 8, 12, 5, ','); for (let x = 30; x <= 35; x++) m.door(x, 13, ',', true);
+  m.carve(27, 3, 4, 5, '~'); m.carve(33, 3, 3, 5, '~'); m.carve(36, 4, 2, 2, ','); m.carve(36, 6, 3, 2, ',');
+  for (let x = 27; x <= 38; x++) { m.res(x, 7); m.res(x, 8); }
+  m.prop(ex.type === 'lift' ? 'liftopen' : 'lift', 36, 4);
+  if (ex.type === 'stairs') m.trigger(27, 3, 4, 2, 'next');
+  else { for (let x = 27; x <= 30; x++) { m.occ[x + 6 * m.w] = 0; m.prop('rubble', x, 6); } for (let k = 0; k < 10; k++) m.deco('rubble', (27 + rng() * 4) * 16, (5 + rng() * 4) * 16); }
+  if (ex.type === 'lift') m.trigger(36, 6, 2, 1, 'next');
+  // fire stairs (east), only opened when used
+  if (ex.type === 'fire' || ar.type === 'fire') {
+    m.carve(66, 9, 5, 4, '~'); m.carve(66, 13, 5, 6, ','); m.carve(66, 19, 5, 4, '~');
+    m.door(65, 15, ',', false); m.door(65, 16, ',', false);
+    m.light(68.5 * 16, 15.5 * 16, 70, [200, 220, 255], 0.6, 1);
+    if (ex.type === 'fire') m.trigger(66, 21, 5, 2, 'next');
   }
+  if (ex.type === 'front') { m.carve(0, 15, 1, 2, ','); m.trigger(0, 14, 2, 4, 'next'); m.light(0, 15.5 * 16, 80, [255, 200, 120], 0.7, 0); }
+  if (ex.type === 'hole') { const [x, y] = flats[ex.flat].T(3, 5); m.prop('hole', x, y); m.trigger(x, y, 1, 1, 'next'); }
+  if (ex.type === 'balcony') {
+    const f = flats[ex.flat], [x, y] = f.T(1, -2, 6, 1); m.trigger(x, y, 6, 1, 'next');
+    const [rx, ry] = f.T(6, -2); m.prop('rope', rx, ry);
+  }
+  // arrival
+  let sx, sy, sang = Math.PI / 2;
+  if (ar.type === 'tied') {
+    const [px, py] = flats[0].T(3, 5); sx = px; sy = py; sang = 0;
+    m.props.push({ type: 'chair', x: px, y: py }); m.occ[px + py * m.w] = 2;
+    const [gx, gy] = flats[0].T(5, 5); m.enemy('thug', gx, gy, 'pipe', { ang: 0 });
+  } else if (ar.type === 'stairs') { sx = 34; sy = 5; }
+  else if (ar.type === 'fire') { sx = 68; sy = 11; }
+  else if (ar.type === 'lift') { sx = 36; sy = 6; }
+  else if (ar.type === 'hole') { [sx, sy] = flats[ar.flat].T(3, 5); for (let k = 0; k < 8; k++) m.deco('rubble', sx * 16 + 8 + (rng() - 0.5) * 30, sy * 16 + 8 + (rng() - 0.5) * 30); }
+  else if (ar.type === 'balcony') { [sx, sy] = flats[ar.flat].T(2, -2); sang = flats[ar.flat].my ? -Math.PI / 2 : Math.PI / 2; }
+  m.start = { x: sx * 16 + 8, y: sy * 16 + 8, ang: sang, tied: ar.type === 'tied' };
+  m.occ[sx + sy * m.w] = 2;
+  const startFlat = ar.type === 'tied' || ar.type === 'hole' || ar.type === 'balcony' ? ar.flat : -1;
+
+  flats.forEach((f, i) => furnish(m, f, rng, i === startFlat || rng() < 0.55));
+  // stairwell + corridor stuff
+  m.prop('chute', 38, 8); m.prop('mailbox', 27, 12); m.prop('elec', 38, 11);
+  for (const x of [8, 22, 46, 60]) m.prop(rng() < 0.5 ? 'elec' : 'mailbox', x, 14);
+  for (let k = 0; k < 10; k++) m.prop(pick(rng, ['bike', 'bags', 'bags', 'plant', 'barrel', 'scrap']), 2 + (rng() * 62 | 0), rng() < 0.5 ? 14 : 17);
+  for (let x = 4; x < 64; x += 8) { const on = rng() < 0.8; if (on) { m.light(x * 16, 15.5 * 16, 80, [255, 215, 150], 0.7, rng() < 0.4 ? 1 : 0); m.deco('bulb', x * 16, 15.5 * 16); } }
+  m.light(32 * 16, 10 * 16, 80, [255, 220, 160], 0.7, rng() < 0.5 ? 1 : 0); m.deco('bulb', 32 * 16, 10 * 16);
+  for (let k = 0; k < 60; k++) m.deco(pick(rng, ['trash', 'butt', 'bottle', 'dirt', 'paper', 'puddle', 'glass', 'butt']), (1 + rng() * 64) * 16, (14 + rng() * 4) * 16);
+  for (let k = 0; k < 6; k++) m.deco('cable', (1 + rng() * 64) * 16, 14.3 * 16);
+
+  // enemies — lots, mixed factions
+  const avoid = { x: sx, y: sy, d: 9 };
+  const flatSpot = fi => { const [x0, y0] = flats[fi].T(0, 0, 12, 10); return m.freeSpot(x0, y0, x0 + 11, y0 + 9, rng, avoid); };
+  const okFlats = [...Array(9).keys()].filter(i => i !== startFlat);
+  const placeOne = (kind) => {
+    const roll = rng();
+    let s = null, o = { ang: Math.floor(rng() * 4) * Math.PI / 2 };
+    if (roll < 0.25) { s = m.freeSpot(1, 14, 64, 17, rng, avoid); if (s && rng() < 0.6) o.patrol = { x: clamp(s.x + (rng() < 0.5 ? -8 : 8), 2, 63), y: s.y }; }
+    else if (roll < 0.35) s = m.freeSpot(27, 8, 38, 12, rng, avoid);
+    for (let t = 0; t < 6 && !s; t++) s = flatSpot(pick(rng, okFlats));
+    if (s) m.enemy(kind, s.x, s.y, null, o);
+  };
+  if (ar.type === 'tied') m.enemies[0].kind = 'thug';
+  for (const [kind, cnt] of Object.entries(KH_EN[n])) for (let k = 0; k < cnt; k++) placeOne(kind);
   // neutral residents
-  const civKinds = ['babka', 'drunk', 'worker', 'dog', 'cat', 'babka'];
-  for (let k = 0; k < cfg.civ; k++) {
-    const kind = civKinds[rng() * civKinds.length | 0];
-    if (kind === 'worker') { const s = m.freeSpot(19, 9, 21, 12, rng); if (s) m.npc('worker', s.x, s.y, { role: 'idle', ang: 0 }); continue; }
-    if (kind === 'drunk') { const s = m.freeSpot(14, 6, 21, 15, rng, avoid); if (s) m.npc('drunk', s.x, s.y, { role: 'sitter', ang: rng() * 6.28 }); continue; }
-    const s = flatSpot(rng() * 4 | 0);
-    if (s) m.npc(kind, s.x, s.y, { role: kind === 'babka' && rng() < 0.5 ? 'sitter' : 'wander', wr: 3 });
+  for (let k = 0; k < CIV_N[n]; k++) {
+    const kind = pick(rng, ['babka', 'babka', 'drunk', 'worker', 'cat', 'buyer']);
+    if (kind === 'worker' || kind === 'drunk') { const s = m.freeSpot(1, 14, 64, 17, rng, avoid); if (s) m.npc(kind, s.x, s.y, { role: kind === 'drunk' ? 'sitter' : 'idle', ang: rng() * 6.28 }); continue; }
+    const s = flatSpot(pick(rng, okFlats)); if (s) m.npc(kind, s.x, s.y, { role: kind === 'babka' && rng() < 0.5 ? 'sitter' : 'wander', wr: 3 });
   }
   return m;
 }
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ======================================================================= Level 2: РЫНОК
 const MZ = [
-  { name: 'Овощи', dark: 0.05, open: true, fill: 'veg', en: [['thug', 1]] },
-  { name: 'Зверьё', dark: 0.12, open: true, fill: 'pets', en: [['thug', 2]] },
-  { name: 'Птица', dark: 0.2, open: true, fill: 'birds', en: [['thug', 1], ['gunman', 1]] },
-  { name: 'Мясо', dark: 0.3, open: true, fill: 'meat', floor: ';', en: [['thug', 2], ['gunman', 1]] },
-  { name: 'Скот', dark: 0.4, open: true, fill: 'cows', floor: '%', aisle: '%', en: [['thug', 2], ['gunman', 1]] },
-  { name: 'Грязь', dark: 0.52, open: false, fill: 'junk', floor: '%', aisle: '%', en: [['thug', 2], ['gunman', 1]] },
-  { name: 'Барахолка', dark: 0.62, open: false, fill: 'weird', en: [['thug', 2], ['gunman', 2]] },
-  { name: 'Метеориты', dark: 0.72, open: false, fill: 'meteor', en: [['thug', 1], ['gunman', 2]] },
-  { name: 'Не отсюда', dark: 0.8, open: false, fill: 'alien', en: [['thug', 2], ['gunman', 2]] },
-  { name: 'Конец ряда', dark: 0.86, open: false, fill: 'end', en: [['gunman', 2], ['thug', 1]] },
+  { name: 'Povrće', dark: 0.05, open: true, fill: 'veg', en: [['thug', 2], ['gopnik', 1]] },
+  { name: 'Životinje', dark: 0.12, open: true, fill: 'pets', en: [['thug', 2], ['dog', 2], ['gopnik', 1]] },
+  { name: 'Ptice', dark: 0.2, open: true, fill: 'birds', en: [['thug', 2], ['gunman', 1], ['dog', 1]] },
+  { name: 'Meso', dark: 0.3, open: true, fill: 'meat', floor: ';', en: [['thug', 2], ['gunman', 1], ['bratok', 1]] },
+  { name: 'Stoka', dark: 0.4, open: true, fill: 'cows', floor: '%', aisle: '%', en: [['cop', 2], ['omon', 1], ['thug', 2], ['gunman', 1]] },
+  { name: 'Blato', dark: 0.52, open: false, fill: 'junk', floor: '%', aisle: '%', en: [['gopnik', 2], ['brute', 1], ['grenadier', 1], ['dog', 1]] },
+  { name: 'Buvljak', dark: 0.62, open: false, fill: 'weird', en: [['rifleman', 1], ['gunman', 2], ['thug', 2], ['brute', 1]] },
+  { name: 'Meteoriti', dark: 0.72, open: false, fill: 'meteor', en: [['rifleman', 2], ['grenadier', 1], ['thug', 2]] },
+  { name: 'Nije odavde', dark: 0.8, open: false, fill: 'alien', en: [['omon', 2], ['cop', 2], ['rifleman', 1], ['bratok', 2]] },
+  { name: 'Kraj reda', dark: 0.86, open: false, fill: 'end', en: [['brute', 2], ['rifleman', 1], ['grenadier', 1], ['bratok', 1]] },
 ];
 const GAPS = new Set([4, 5, 12, 13]);
 function stallRows(m, x0, r, cv, goods, sellers, density = 0.42, sides = [true, false]) {
@@ -245,7 +279,7 @@ const FILL = {
 function buildMarket() {
   const rng = mkRng(4242), ZW = 19, W = MZ.length * ZW + 2, H = 22;
   const m = new MB(W, H);
-  m.label = 'Рынок'; m.goal = 'иди направо →';
+  m.label = 'Pijaca';
   m.zones = MZ.map((z, i) => ({ name: z.name, dark: z.dark, x0: (1 + i * ZW) * 16 }));
   m.start = { x: 2 * 16 + 8, y: 11 * 16 + 8, ang: 0 };
   MZ.forEach((z, i) => {
@@ -265,7 +299,7 @@ function buildMarket() {
       const xa = x0 + (i === 0 ? 9 : 0), inAisle = rng() < 0.5;
       const s = inAisle ? m.freeSpot(xa, 9, x0 + 17, 13, rng) : (rng() < 0.5 ? m.freeSpot(xa, 1, x0 + 17, 6, rng) : m.freeSpot(xa, 16, x0 + 17, 20, rng));
       if (!s) continue;
-      const w = kind === 'gunman' ? 'pistol' : (rng() < 0.5 ? 'pipe' : 'knife');
+      const w = null;
       const o = { ang: rng() * 6.28 };
       if (inAisle && rng() < 0.6) o.patrol = { x: Math.min(W - 3, s.x + 4 + (rng() * 5 | 0)), y: s.y };
       m.enemy(kind, s.x, s.y, w, o);
@@ -273,11 +307,11 @@ function buildMarket() {
     const shoppers = z.dark < 0.45 ? 3 : z.dark < 0.7 ? 1 : 0;
     for (let k = 0; k < shoppers; k++) { const s = m.freeSpot(x0 + 1, 9, x0 + 17, 13, rng); if (s) m.npc(rng() < 0.3 ? 'worker' : 'buyer', s.x, s.y, { role: 'wander', wr: 5 }); }
   });
-  m.trigger(W - 3, 9, 2, 5, 'exit'); m.light((W - 2) * 16, 11.5 * 16, 70, [120, 255, 140], 0.8, 0);
+  m.trigger(W - 3, 9, 2, 5, 'next'); m.light((W - 2) * 16, 11.5 * 16, 70, [255, 200, 120], 0.7, 0);
   return m;
 }
 
 const LEVELS = [
-  { name: 'Мёртвая девятина', sub: 'хрущёвка · осень 1997', sections: 9, build: buildKhrushchevka },
-  { name: 'Рынок', sub: 'от овощей — до того, чего не бывает', sections: 1, build: buildMarket },
+  { name: 'Mrtva devetina', sub: 'hruščovka · jesen 1997', sections: 9, build: buildKhrushchevka },
+  { name: 'Pijaca', sub: 'od povrća do onoga čega nema', sections: 1, build: buildMarket },
 ];

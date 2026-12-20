@@ -105,6 +105,27 @@ add('mattress', 2, 1, 0, (g, X, Y) => {
   for (let k = 0; k < 5; k++) disc(g, X + 6 + k * 5, Y + 8, 1, '#7a6a4a'); R(g, X + 18, Y + 5, 5, 4, '#7a5a3a');
 });
 
+add('rubble', 1, 1, 1, (g, X, Y, r) => {
+  for (let k = 0; k < 9; k++) { const x = X + 2 + (r() * 11 | 0), y = Y + 2 + (r() * 11 | 0), s = 2 + (r() * 3 | 0); R(g, x, y, s, s, pick(r, ['#7a7a74', '#8a8a82', '#5a5a54', '#9a948a'])); }
+  ln(g, X + 2, Y + 3 + (r() * 10 | 0), X + 14, Y + 2 + (r() * 12 | 0), '#6a3a20'); ln(g, X + 3, Y + 13, X + 12, Y + 4, '#5a3018');
+});
+add('hole', 1, 1, 0, (g, X, Y, r) => {
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const d = Math.hypot(x - 7.5, y - 7.5) + (r() - 0.5) * 2.5;
+    if (d < 5.5) P(g, X + x, Y + y, '#050406'); else if (d < 7) P(g, X + x, Y + y, pick(r, ['#5a5a54', '#3a3a36', '#7a7a74']));
+  }
+  ln(g, X + 3, Y + 6, X + 9, Y + 9, '#6a3a20');
+});
+add('rope', 1, 1, 0, (g, X, Y) => {
+  for (let k = 0; k < 6; k++) P(g, X + 4 + (k % 3), Y + 6 + (k >> 1), '#b8945a');
+  for (let y = Y; y < Y + 16; y += 2) P(g, X + 7, y, '#c8a46a');
+  R(g, X + 6, Y, 3, 2, '#8a8a8a');
+});
+add('liftopen', 2, 2, 2, (g, X, Y) => {
+  R(g, X, Y, 32, 32, '#3e3e44'); R(g, X + 3, Y + 3, 26, 26, '#c8b890'); R(g, X + 4, Y + 4, 24, 24, '#a89870');
+  R(g, X + 2, Y + 22, 4, 9, '#6a6a72'); R(g, X + 26, Y + 22, 4, 9, '#6a6a72'); R(g, X + 8, Y + 6, 16, 3, '#ffe8b0');
+}, { light: { r: 50, col: [255, 230, 170], i: 0.8 } });
+
 // ------------------------------------------------------------ market
 add('counter', 1, 1, 1, (g, X, Y, r, v) => {
   R(g, X, Y + 3, 16, 10, '#7a5a3a'); R(g, X, Y + 3, 16, 1, '#9a7a52'); R(g, X, Y + 12, 16, 1, '#4a3420'); R(g, X, Y + 7, 16, 1, '#6a4a2e');
@@ -228,6 +249,8 @@ dec('slime', (g, x, y, r) => { disc(g, x, y, 2 + (r() * 2 | 0), 'rgba(70,230,110
 dec('tentacle', (g, x, y, r) => { let a = r() * 6.28; for (let k = 0; k < 16; k++) { P(g, x, y, '#7a3a90'); P(g, x + 1, y, '#5a2a70'); a += r() - 0.5; x += Math.cos(a); y += Math.sin(a); } });
 dec('seeds', (g, x, y, r) => { for (let k = 0; k < 5; k++) P(g, x + (r() * 5 | 0), y + (r() * 4 | 0), '#3a2a1a'); });
 dec('ash', (g, x, y, r) => { for (let k = 0; k < 10; k++) P(g, x + (r() * 8 | 0) - 4, y + (r() * 6 | 0) - 3, pick(r, ['#2a2a2a', '#3a3a3a', '#555'])); });
+dec('rubble', (g, x, y, r) => { for (let k = 0; k < 7; k++) R(g, x + (r() * 10 | 0) - 5, y + (r() * 10 | 0) - 5, 1 + (r() * 3 | 0), 1 + (r() * 2 | 0), pick(r, ['#7a7a74', '#5a5a54', '#9a948a'])); });
+dec('scorch', (g, x, y, r) => { for (let k = 0; k < 60; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 14; P(g, x + Math.cos(a) * d, y + Math.sin(a) * d, pick(r, ['rgba(10,8,6,0.6)', 'rgba(30,24,18,0.5)'])); } });
 dec('bulb', (g, x, y) => { P(g, x, y, '#fff0c0'); P(g, x - 1, y, '#e0c080'); P(g, x + 1, y, '#e0c080'); P(g, x, y - 1, '#555'); P(g, x, y - 2, '#444'); });
 dec('cable', (g, x, y, r, isFloor) => {
   let a = r() * 6.28; const c = pick(r, ['#111', '#1a1a1a', '#2a1a1a']);

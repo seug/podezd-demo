@@ -106,6 +106,12 @@ const AudioSys = {
       case 'shot':
         this.noise(t, 0.16, arg ? 0.32 : 0.5, 'lowpass', arg ? 2200 : 3300);
         this.tone('square', arg ? 170 : 240, t, 0.09, 0.2, null, 45); break;
+      case 'zip': this.noise(t, 0.2, arg ? 0.3 : 0.45, 'bandpass', 1500, null, 0.7); this.tone('square', 320, t, 0.12, 0.18, null, 60); break;
+      case 'shotgun': this.noise(t, 0.3, arg ? 0.45 : 0.7, 'lowpass', 2000); this.tone('square', 150, t, 0.18, 0.3, null, 35); break;
+      case 'ak': this.noise(t, 0.09, arg ? 0.28 : 0.42, 'lowpass', 3800); this.tone('square', 260, t, 0.05, 0.15, null, 70); break;
+      case 'rifle': this.noise(t, 0.25, arg ? 0.4 : 0.6, 'lowpass', 4500); this.tone('square', 300, t, 0.12, 0.25, null, 40); break;
+      case 'boom': this.noise(t, 0.9, 0.9, 'lowpass', 900); this.tone('sine', 110, t, 0.8, 0.8, null, 28); this.noise(t, 0.3, 0.4, 'lowpass', 3000); break;
+      case 'glass': this.noise(t, 0.15, 0.35, 'highpass', 5000); this.noise(t + 0.05, 0.6, 0.25, 'lowpass', 700); break;
       case 'swing': this.noise(t, 0.07, 0.14, 'bandpass', 2600, null, 1); break;
       case 'stab': this.tone('square', 700, t, 0.07, 0.18, null, 90); this.noise(t, 0.06, 0.2, 'bandpass', 1200, null, 2); break;
       case 'punch': this.tone('square', 160, t, 0.08, 0.25, null, 60); this.noise(t, 0.05, 0.2, 'lowpass', 900); break;
