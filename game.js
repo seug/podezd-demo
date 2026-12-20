@@ -902,6 +902,37 @@ function drawCursor() {
   ctx.fillStyle = col; for (const [dx, dy, w, h] of arms) ctx.fillRect(x + dx, y + dy, w, h);
   ctx.fillRect(x, y, 1, 1);
 }
+// arrow at the screen edge: red -> nearest enemy still alive, yellow -> exit once the floor is clear
+function drawGuide() {
+  if (phase !== 'play' || !player.alive || player.tied) return;
+  let tx, ty, col, area = null;
+  if (cleared) {
+    if (!triggers.length) return;
+    let bd = 1e9;
+    for (const t of triggers) { const cx = t.x + t.w / 2, cy = t.y + t.h / 2, d = dist(player.x, player.y, cx, cy); if (d < bd) { bd = d; tx = cx; ty = cy; area = t; } }
+    col = Math.sin(time * 6) > 0 ? '#ffd040' : '#a07010';
+  } else {
+    let bd = 1e9;
+    for (const e of enemies) { if (!e.alive) continue; const d = dist(player.x, player.y, e.x, e.y); if (d < bd) { bd = d; tx = e.x; ty = e.y; } }
+    if (tx === undefined) return;
+    col = Math.sin(time * 4) > 0 ? '#ff3040' : '#8a1020';
+  }
+  const sx = tx - view.x, sy = ty - view.y;
+  if (sx > 10 && sy > 10 && sx < W - 10 && sy < H - 10) {
+    if (area && Math.sin(time * 6) > 0) {
+      ctx.fillStyle = 'rgba(255,210,60,0.85)';
+      for (let x = area.x; x < area.x + area.w; x += 3) { ctx.fillRect(x - view.x, area.y - view.y, 1, 1); ctx.fillRect(x - view.x, area.y + area.h - 1 - view.y, 1, 1); }
+      for (let y = area.y; y < area.y + area.h; y += 3) { ctx.fillRect(area.x - view.x, y - view.y, 1, 1); ctx.fillRect(area.x + area.w - 1 - view.x, y - view.y, 1, 1); }
+    }
+    return;
+  }
+  const a = Math.atan2(sy - H / 2, sx - W / 2);
+  const k = Math.min((W / 2 - 10) / Math.abs(Math.cos(a) || 1e-6), (H / 2 - 10) / Math.abs(Math.sin(a) || 1e-6));
+  ctx.save(); ctx.translate(Math.round(W / 2 + Math.cos(a) * k), Math.round(H / 2 + Math.sin(a) * k)); ctx.rotate(a);
+  ctx.fillStyle = '#000'; for (let i = -1; i < 6; i++) ctx.fillRect(i - 3, -(5 - i), 1, (5 - i) * 2 + 1);
+  ctx.fillStyle = col; for (let i = 0; i < 5; i++) ctx.fillRect(i - 2, -(4 - i), 1, (4 - i) * 2 + 1);
+  ctx.restore();
+}
 function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#0b0a0d'; ctx.fillRect(0, 0, W, H);
@@ -937,6 +968,7 @@ function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   renderLighting();
   ctx.drawImage(vignette, 0, 0);
+  drawGuide();
   const fa = phase === 'trans' ? Math.min(1, phaseTimer / 0.3) : fadeIn / 0.35;
   if (fa > 0) { ctx.fillStyle = `rgba(0,0,0,${fa})`; ctx.fillRect(0, 0, W, H); }
   if (phase !== 'title') drawCursor();
