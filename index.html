@@ -5,6 +5,7 @@
 <title>ПОДЪЕЗД</title>
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;user-select:none}
+  body.menu,body.menu *{cursor:default!important}
   #wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:14px}
   canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
   #crt{position:absolute;inset:0;pointer-events:none;
@@ -43,6 +44,7 @@
   #menu .lv.reset{font-size:.7em;opacity:.5;margin-top:.8em}
   #menu .go{margin-top:.2em;animation:pulse 1.2s steps(2) infinite}
   @keyframes pulse{50%{opacity:.45}}
+  #menu .cur{color:#fff;opacity:1;text-decoration:underline;text-underline-offset:.25em}
   #pause{left:0;right:0;top:0;bottom:0;background:rgba(5,4,8,.72);display:none;flex-direction:column;align-items:center;justify-content:center}
   #pause.on{display:flex}
   #pause .name{font-size:2.6em;color:#fff;letter-spacing:.3em;margin-bottom:.9em}
@@ -70,14 +72,14 @@
     <div class="ctl">
       WASD — move &nbsp;·&nbsp; mouse — aim<br>
       LMB — attack / shoot / throw &nbsp;·&nbsp; RMB — throw weapon / pick up<br>
-      F — bash &nbsp;·&nbsp; E — swap weapon &nbsp;·&nbsp; R — restart &nbsp;·&nbsp; M — music
+      F — bash &nbsp;·&nbsp; E — swap weapon &nbsp;·&nbsp; R — restart &nbsp;·&nbsp; M — music &nbsp;·&nbsp; ESC — menu
     </div>
     <div id="menu"></div>
   </div>
 </div>
-<script src="audio.js?v=10"></script>
-<script src="props.js?v=10"></script>
-<script src="levels.js?v=10"></script>
-<script src="game.js?v=10"></script>
+<script src="audio.js?v=12"></script>
+<script src="props.js?v=12"></script>
+<script src="levels.js?v=12"></script>
+<script src="game.js?v=12"></script>
 </body>
 </html>

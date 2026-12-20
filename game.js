@@ -305,6 +305,7 @@ function toTitle() {
 }
 
 addEventListener('keydown', e => {
+  if (phase === 'title') { if (!e.repeat) titleKey(e); return; }
   if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) setPause(!paused); return; }
   if (paused) {
     if (e.code === 'KeyW' || e.code === 'ArrowUp') { pauseSel = (pauseSel + PAUSE_ITEMS.length - 1) % PAUSE_ITEMS.length; drawPause(); }
@@ -324,6 +325,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('mousemove', e => {
   if (paused) { const i = pauseHit(e); if (i >= 0 && i !== pauseSel) { pauseSel = i; drawPause(); } }
+  if (phase === 'title') { const go = menuHit(e), it = titleItems(), i = it.findIndex(el => el.dataset.go === go); if (i >= 0 && i !== titleSel) { titleSel = i; markTitleSel(); } }
   const r = cvs.getBoundingClientRect();
   mouse.x = clamp((e.clientX - r.left) / r.width * W, 0, W - 1);
   mouse.y = clamp((e.clientY - r.top) / r.height * H, 0, H - 1);
@@ -366,7 +368,31 @@ function buildMenu() {
     if (i) row.appendChild(document.createTextNode('  ·  '));
     row.appendChild(sp);
   });
-  if (sv) add('lv reset', resetArmed ? 'RESET PROGRESS? CLICK AGAIN' : 'RESET PROGRESS', 'R');
+  if (sv) add('lv reset', resetArmed ? 'RESET PROGRESS? AGAIN TO CONFIRM' : 'RESET PROGRESS', 'R');
+  markTitleSel();
+}
+let titleSel = 0;
+const titleItems = () => [...$('menu').querySelectorAll('[data-go]')];
+function markTitleSel() {
+  const it = titleItems(); titleSel = Math.max(0, Math.min(titleSel, it.length - 1));
+  it.forEach((el, i) => el.classList.toggle('cur', i === titleSel));
+}
+function titleGo(go) {
+  if (go === 'R') {
+    if (!resetArmed) { resetArmed = true; buildMenu(); return; }
+    try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
+    resetArmed = false; titleSel = 0; buildMenu(); return;
+  }
+  if (resetArmed) { resetArmed = false; buildMenu(); }
+  if (go) startGame(go);
+}
+function titleKey(e) {
+  const it = titleItems(), n = it.length;
+  if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'ArrowLeft' || e.code === 'KeyA') { titleSel = (titleSel + n - 1) % n; markTitleSel(); }
+  else if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'Tab') { e.preventDefault(); titleSel = (titleSel + 1) % n; markTitleSel(); }
+  else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); AudioSys.init(); titleGo(it[titleSel] && it[titleSel].dataset.go); }
+  else if (e.code === 'KeyN') { AudioSys.init(); titleGo('L0'); }
+  else if (e.code === 'KeyC' && readSave()) { AudioSys.init(); const sv = readSave(); titleGo(sv.li > 0 || sv.si > 0 ? 'c' : 'L0'); }
 }
 function menuHit(e) {
   for (const el of $('menu').querySelectorAll('[data-go]')) {
@@ -377,13 +403,7 @@ function menuHit(e) {
 }
 function titleClick(e) {
   const go = menuHit(e);
-  if (go === 'R') {
-    if (!resetArmed) { resetArmed = true; buildMenu(); return; }
-    try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
-    resetArmed = false; buildMenu(); return;
-  }
-  if (resetArmed) { resetArmed = false; buildMenu(); }
-  if (go) { startGame(go); return; }
+  if (go) { titleGo(go); return; }
   if (!readSave()) startGame('L0');   // first time ever: click anywhere starts
 }
 function startGame(go) {
@@ -1417,6 +1437,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000); last = now;
   requestAnimationFrame(frame);   // schedule first: one bad frame must never freeze the game
+  const inMenu = phase === 'title' || paused; if (document.body.classList.contains('menu') !== inMenu) document.body.classList.toggle('menu', inMenu);
   try { if (!paused) { if (hitstop > 0) hitstop -= dt; else update(dt); } render(); updateHud(); }
   catch (err) { console.error(err); }
 }
