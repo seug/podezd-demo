@@ -126,7 +126,7 @@ function mkEnemy(s) {
   const weapon = s.weapon !== undefined && s.weapon !== null ? s.weapon : et.weapons[Math.random() * et.weapons.length | 0];
   return { kind: s.kind, faction: et.faction, dog: !!et.dog, hp: et.hp || 1, scale: et.scale || 1, speed: et.speed || 84,
     x: s.x, y: s.y, r: et.r || 4.5, ang: a, look: a, weapon, ammo: et.ammo || 0, alive: true, state: 'idle', cd: 0, react: 0, down: 0, stun: 0,
-    swing: 0, windup: 0, walk: 0, flash: 0, seed: Math.random() * 10, scan: Math.random() * 0.3, target: null, burst: 0,
+    swing: 0, windup: 0, walk: 0, flash: 0, seed: Math.random() * 10, pid: Math.random() * 997 | 0, flank: Math.random() < 0.5 ? 1 : -1, scan: Math.random() * 0.3, target: null, burst: 0,
     patrol: s.patrol ? { ax: s.x, ay: s.y, bx: s.patrol.x, by: s.patrol.y, toB: true, t: 0 } : null };
 }
 function mkNpc(s) {
@@ -300,8 +300,35 @@ function hitsWall(x, y, r) {
   return false;
 }
 function moveActor(a, dx, dy) {
-  if (dx) { a.x += dx; if (hitsWall(a.x, a.y, a.r)) a.x -= dx; }
-  if (dy) { a.y += dy; if (hitsWall(a.x, a.y, a.r)) a.y -= dy; }
+  const guard = a !== player && fires.length > 0;
+  if (dx) { const d0 = guard ? fireDanger(a.x, a.y) : 0; a.x += dx; if (hitsWall(a.x, a.y, a.r) || (guard && fireDanger(a.x, a.y) > d0 + 1e-3)) a.x -= dx; }
+  if (dy) { const d0 = guard ? fireDanger(a.x, a.y) : 0; a.y += dy; if (hitsWall(a.x, a.y, a.r) || (guard && fireDanger(a.x, a.y) > d0 + 1e-3)) a.y -= dy; }
+}
+// how deep (px) a point is inside a fire's danger zone (full radius + pad)
+function fireDanger(x, y, pad = 9) {
+  let m = 0;
+  for (const f of fires) { const d = f.R + pad - dist(x, y, f.x, f.y); if (d > m) m = d; }
+  return m;
+}
+function fleeFire(a, s) {
+  let best = null, bd = 1e9;
+  for (const f of fires) { const d = dist(a.x, a.y, f.x, f.y) - f.R; if (d < bd) { bd = d; best = f; } }
+  if (!best) return;
+  const an = Math.atan2(a.y - best.y, a.x - best.x);
+  if (!tryMove(a, an, s) && !tryMove(a, an + 0.9, s) && !tryMove(a, an - 0.9, s)) tryMove(a, an + Math.PI / 2 * (a.flank || 1), s);
+  a.walk += s * 0.16;
+}
+// is an ally standing in the line of fire between e and its target?
+function allyInLine(e, tg, d, width) {
+  if (d < 1) return null;
+  const ux = (tg.x - e.x) / d, uy = (tg.y - e.y) / d;
+  for (const o of enemies) {
+    if (!o.alive || o === e || o === tg || o.faction !== e.faction) continue;
+    const rx = o.x - e.x, ry = o.y - e.y, along = rx * ux + ry * uy;
+    if (along <= 0 || along >= d + 4) continue;
+    if (Math.abs(rx * uy - ry * ux) < width + o.r) return o;
+  }
+  return null;
 }
 function stepToward(a, tx, ty, s) {
   const an = Math.atan2(ty - a.y, tx - a.x);
@@ -318,32 +345,59 @@ function los(ax, ay, bx, by) {
 }
 function computeFlow() {
   if (!player.alive) return;
-  flow = new Int32Array(mw * mh).fill(-1);
-  const sx = Math.floor(player.x / T), sy = Math.floor(player.y / T);
-  const q = [sx + sy * mw]; flow[q[0]] = 0;
-  for (let h = 0; h < q.length; h++) {
-    const i = q[h], x = i % mw, y = (i / mw) | 0;
+  const N = mw * mh;
+  flow = new Int32Array(N).fill(-1);
+  const cost = new Int32Array(N).fill(10);
+  // tiles already taken by a fighter cost more, so the next one routes around instead of queueing behind
+  for (const e of enemies) if (e.alive) {
+    const tx = Math.floor(e.x / T), ty = Math.floor(e.y / T);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= mw || y >= mh) continue;
+      cost[x + y * mw] += dx || dy ? 6 : 30;
+    }
+  }
+  for (const f of fires) {
+    const rr = f.R + 9, x0 = Math.max(0, Math.floor((f.x - rr) / T)), x1 = Math.min(mw - 1, Math.floor((f.x + rr) / T));
+    const y0 = Math.max(0, Math.floor((f.y - rr) / T)), y1 = Math.min(mh - 1, Math.floor((f.y + rr) / T));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (dist(x * T + T / 2, y * T + T / 2, f.x, f.y) < rr) cost[x + y * mw] = -1;
+  }
+  const sx = Math.floor(player.x / T), sy = Math.floor(player.y / T), s0 = sx + sy * mw;
+  if (s0 < 0 || s0 >= N) return;
+  flow[s0] = 0;
+  const heap = [s0];   // binary heap keyed by flow[]
+  const push = i => { heap.push(i); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (flow[heap[p]] <= flow[heap[c]]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < heap.length && flow[heap[l]] < flow[heap[m]]) m = l; if (r < heap.length && flow[heap[r]] < flow[heap[m]]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+  const done = new Uint8Array(N);
+  while (heap.length) {
+    const i = pop(); if (done[i]) continue; done[i] = 1;
+    const x = i % mw, y = (i / mw) | 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy;
-      if (solid(nx, ny) || flow[nx + ny * mw] >= 0) continue;
-      flow[nx + ny * mw] = flow[i] + 1; q.push(nx + ny * mw);
+      if (solid(nx, ny)) continue;
+      const ni = nx + ny * mw, c = cost[ni];
+      if (c < 0 || done[ni]) continue;
+      const v = flow[i] + c;
+      if (flow[ni] < 0 || v < flow[ni]) { flow[ni] = v; push(ni); }
     }
   }
 }
 function followFlow(e, s) {
   if (!flow) return;
   const tx = Math.floor(e.x / T), ty = Math.floor(e.y / T), here = flow[tx + ty * mw];
-  if (here >= 0 && here <= 1 && los(e.x, e.y, player.x, player.y)) {
+  if (Math.abs(tx - Math.floor(player.x / T)) <= 1 && Math.abs(ty - Math.floor(player.y / T)) <= 1 && los(e.x, e.y, player.x, player.y)) {
     e.ang = turnTo(e.ang, Math.atan2(player.y - e.y, player.x - e.x), 0.3);
     stepToward(e, player.x, player.y, s); return;
   }
-  let best = null, bv = here < 0 ? 1e9 : here;
+  let best = null, bv = 1e12;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     if (!dx && !dy) continue;
     const nx = tx + dx, ny = ty + dy;
     if (solid(nx, ny) || (dx && dy && (solid(tx + dx, ty) || solid(tx, ty + dy)))) continue;
     const v = flow[nx + ny * mw];
-    if (v >= 0 && v < bv) { bv = v; best = [nx, ny]; }
+    if (v < 0 || (here >= 0 && v >= here)) continue;
+    // personal tie-break: equally short routes get split between different enemies
+    const sc = v + ((nx * 7 + ny * 13 + e.pid) % 5) * 2 + (dx && dy ? 3 : 0);
+    if (sc < bv) { bv = sc; best = [nx, ny]; }
   }
   if (best) {
     const cx = best[0] * T + T / 2, cy = best[1] * T + T / 2;
@@ -476,7 +530,13 @@ function explode(x, y, byPlayer) {
   makeNoise(x, y, 320); scare(x, y, 300);
 }
 function ignite(x, y, byPlayer) {
-  fires.push({ x, y, r: 22, t: 4.5, byPlayer });
+  const R = 26, tongues = [];
+  for (let k = 0; k < 56; k++) {
+    const a = Math.random() * TAU, rr = Math.sqrt(Math.random());
+    tongues.push({ dx: Math.cos(a) * rr, dy: Math.sin(a) * rr * 0.8, rr, ph: Math.random() * TAU, h: rand(8, 17), w: randi(2, 5) });
+  }
+  tongues.sort((a, b) => a.dy - b.dy);
+  fires.push({ x, y, r: 15, R, t: 6.5, byPlayer, tongues });
   for (let k = 0; k < 12; k++) particles.push({ x, y, vx: rand(-80, 80), vy: rand(-80, 80), life: rand(0.1, 0.3), col: '#b8d0d8', size: 1 });
   AudioSys.sfx('glass'); makeNoise(x, y, 200); scare(x, y, 200);
 }
@@ -584,6 +644,7 @@ function updateEnemies(dt) {
     e.cd -= dt; e.swing -= dt; e.flash -= dt; e.scan -= dt; e.stun -= dt;
     if (e.down > 0) { e.down -= dt; if (e.down <= 0) { e.state = 'hunt'; e.react = 0.2; } continue; }
     if (e.stun > 0) continue;
+    if (fires.length && fireDanger(e.x, e.y) > 0) fleeFire(e, (e.dog ? 130 : 90) * dt);
     // choose a target: the player first, otherwise the other faction
     const dP = dist(e.x, e.y, p.x, p.y), toP = Math.atan2(p.y - e.y, p.x - e.x);
     let tgt = null;
@@ -624,18 +685,21 @@ function updateEnemies(dt) {
       const w = WEAP[e.weapon || 'none'];
       if (e.dog || w.melee) {
         const reach = e.dog ? 12 : w.reach;
-        if (d > reach - 3) stepToward(e, tg.x, tg.y, (e.dog ? e.speed : e.weapon ? e.speed : 76) * dt);
+        const sp = (e.dog ? e.speed : e.weapon ? e.speed : 76) * dt;
+        if (d > reach - 3) { if (tg === p && fires.length && fireDanger(e.x + (tg.x - e.x) * 0.5, e.y + (tg.y - e.y) * 0.5, 14) > 0) followFlow(e, sp); else stepToward(e, tg.x, tg.y, sp); }
         if (d < reach + (tg.r || 4.5) && e.cd <= 0) { e.windup = e.dog ? 0.12 : 0.17; e.cd = e.dog ? 0.5 : 0.6; e.wt = tg; }
       } else if (w.throwable) {
         if (d > 150) stepToward(e, tg.x, tg.y, 55 * dt);
         else if (d < 45) stepToward(e, e.x * 2 - tg.x, e.y * 2 - tg.y, 60 * dt);
-        else if (e.cd <= 0) {
+        else if (e.cd <= 0 && !enemies.some(o => o.alive && o !== e && o.faction === e.faction && dist(o.x, o.y, tg.x, tg.y) < 40)) {
           throwObj(e, e.weapon, tg.x + rand(-10, 10), tg.y + rand(-10, 10), false); e.cd = rand(2.4, 3.4); e.swing = 0.14;
           if (--e.ammo <= 0) e.weapon = 'knife';
         }
       } else {
-        if (d > w.range * 0.8) stepToward(e, tg.x, tg.y, 55 * dt);
-        if (e.cd <= 0 && Math.abs(angDiff(e.ang, toT)) < 0.25 && d < w.range + 20) {
+        const buddy = allyInLine(e, tg, d, e.weapon === 'shotgun' ? 9 : 4);
+        if (buddy) { if (!tryMove(e, toT + Math.PI / 2 * e.flank, 60 * dt)) e.flank = -e.flank; else e.walk += 60 * dt * 0.16; }
+        else if (d > w.range * 0.8) stepToward(e, tg.x, tg.y, 55 * dt);
+        if (!buddy && e.cd <= 0 && Math.abs(angDiff(e.ang, toT)) < 0.25 && d < w.range + 20) {
           shoot(e, e.weapon, e.ang, false);
           if (w.burst) { if (e.burst <= 0) e.burst = randi(w.burst[0], w.burst[1]); e.burst--; e.cd = e.burst > 0 ? rand(w.ecd[0], w.ecd[1]) : rand(w.pause[0], w.pause[1]); }
           else e.cd = rand(w.ecd[0], w.ecd[1]);
@@ -656,6 +720,7 @@ function updateNpcs(dt) {
   for (const n of npcs) {
     if (!n.alive) continue;
     n.t -= dt;
+    if (fires.length && fireDanger(n.x, n.y) > 0) { fleeFire(n, Math.max(40, n.speed * 2.5) * dt); n.ang = turnTo(n.ang, Math.atan2(n.y - fires[0].y, n.x - fires[0].x), dt * 8); continue; }
     if (n.state === 'flee') {
       const a = Math.atan2(n.y - n.fy, n.x - n.fx) + Math.sin(time * 3 + n.homeX) * 0.4, s = n.speed * 2.8 * dt;
       if (!tryMove(n, a, s) && !tryMove(n, a + 1.3, s)) tryMove(n, a - 1.3, s);
@@ -683,7 +748,7 @@ function updateBullets(dt) {
         b.life = 0; break;
       }
       const ang = Math.atan2(b.vy, b.vx);
-      for (const e of enemies) if (e.alive && e !== b.shooter && dist(b.x, b.y, e.x, e.y) < e.r + 1) { hurt(e, ang, 'gun', b.isPlayer); b.life = 0; break; }
+      for (const e of enemies) if (e.alive && e !== b.shooter && (b.isPlayer || e.faction !== b.shooter.faction) && dist(b.x, b.y, e.x, e.y) < e.r + 1) { hurt(e, ang, 'gun', b.isPlayer); b.life = 0; break; }
       if (b.life > 0 && !b.isPlayer && player.alive && dist(b.x, b.y, player.x, player.y) < player.r) { killPlayer(ang); b.life = 0; }
       if (b.life > 0) for (const n of npcs) if (n.alive && dist(b.x, b.y, n.x, n.y) < n.r + 0.5) { killNpc(n, ang, b.isPlayer); b.life = 0; break; }
     }
@@ -705,8 +770,13 @@ function updateThrows(dt) {
   throws = throws.filter(o => !o.dead);
   for (const f of fires) {
     f.t -= dt;
-    if (Math.random() < 0.7) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * f.r; particles.push({ x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r, vx: rand(-6, 6), vy: rand(-30, -10), life: rand(0.2, 0.5), col: ['#ff8a20', '#ffd040', '#e04010'][randi(0, 2)], size: randi(1, 2) }); }
-    const burns = o => o.alive && dist(f.x, f.y, o.x, o.y) < f.r;
+    f.r = f.t < 1 ? f.R * Math.max(0.1, f.t) : Math.min(f.R, f.r + dt * 130);
+    for (let k = 0; k < 3; k++) {
+      const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * f.r;
+      if (k === 0) particles.push({ x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r * 0.8 - 8, vx: rand(-8, 8), vy: rand(-26, -14), life: rand(0.6, 1.3), col: ['rgba(30,26,24,0.55)', 'rgba(50,44,40,0.45)'][randi(0, 1)], size: randi(2, 4) });
+      else if (Math.random() < 0.5) particles.push({ x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r * 0.8 - 4, vx: rand(-14, 14), vy: rand(-60, -25), life: rand(0.2, 0.6), col: ['#ffd040', '#ff8a20', '#fff0a0'][randi(0, 2)], size: 1 });
+    }
+    const burns = o => o.alive && dist(f.x, f.y, o.x, o.y) < f.r - 1;
     for (const e of enemies) if (burns(e)) kill(e, Math.random() * TAU, 'fire', f.byPlayer);
     for (const n of npcs) if (burns(n)) killNpc(n, Math.random() * TAU, f.byPlayer);
     if (burns(player)) killPlayer(Math.random() * TAU);
@@ -835,7 +905,7 @@ function renderLighting() {
   if (player.alive) punch(player.x, player.y, 64, 0.8);
   for (const l of lights) punch(l.x, l.y, l.r, l.cur);
   for (const t of tempLights) punch(t.x, t.y, t.r, t.i);
-  for (const f of fires) punch(f.x, f.y, 70, 0.9);
+  for (const f of fires) punch(f.x, f.y, (f.r * 3 + 30) * (0.9 + Math.random() * 0.15), 1);
   ctx.drawImage(lightCvs, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
   const glow = (x, y, r, col, a) => {
@@ -846,10 +916,36 @@ function renderLighting() {
   };
   for (const l of lights) if (l.col) glow(l.x, l.y, l.r * 0.8, l.col, 0.16 * l.cur * (0.4 + amb));
   for (const t of tempLights) if (t.col) glow(t.x, t.y, t.r, t.col, 0.3);
-  for (const f of fires) glow(f.x, f.y, 60, [255, 120, 30], 0.25);
+  for (const f of fires) { glow(f.x, f.y, f.r * 3 + 20, [255, 110, 20], 0.3 + Math.random() * 0.06); glow(f.x, f.y - 4, f.r * 1.3, [255, 200, 80], 0.25); }
   ctx.globalCompositeOperation = 'source-over';
 }
 
+// pixel flame tongues, drawn after lighting so the fire is self-lit
+function drawFires() {
+  const rows = ['#fff6c0', '#ffe070', '#ffb030', '#ff7a18', '#e8400c', '#a81c08'];
+  for (const f of fires) {
+    const ox = f.x - view.x, oy = f.y - view.y;
+    if (ox < -60 || oy < -60 || ox > W + 60 || oy > H + 60) continue;
+    const k = f.r / f.R, fade = Math.min(1, f.t);
+    for (const t of f.tongues) {
+      if (t.rr > k + 0.05) continue;
+      const bx = Math.round(ox + t.dx * f.R), by = Math.round(oy + t.dy * f.R);
+      const fl = 0.55 + 0.45 * Math.sin(time * 13 + t.ph) * Math.sin(time * 7.3 + t.ph * 2);
+      const h = Math.max(2, Math.round(t.h * (0.55 + 0.6 * fl) * (1.15 - t.rr * 0.5) * fade));
+      const sw = Math.sin(time * 9 + t.ph) * 2;
+      for (let i = 0; i < h; i++) {
+        const fr = i / h, w = Math.max(0, Math.round(t.w * Math.pow(1 - fr, 0.8)));
+        const x = bx + Math.round(sw * fr * fr);
+        // outer shell
+        ctx.fillStyle = rows[Math.min(5, 3 + Math.floor(fr * 3))];
+        ctx.fillRect(x - w, by - i, w * 2 + 1, 1);
+        // hot core
+        const cw = w - 1;
+        if (cw >= 0 && fr < 0.75) { ctx.fillStyle = rows[Math.min(3, Math.floor(fr * 3) + (cw > 1 ? 0 : 1))]; ctx.fillRect(x - cw, by - i, cw * 2 + 1, 1); }
+      }
+    }
+  }
+}
 function drawActor(a, pal, wk, dead, scale) {
   ctx.save(); ctx.translate(Math.round(a.x), Math.round(a.y));
   let ang = a.ang;
@@ -955,6 +1051,11 @@ function render() {
   const vis = o => o.x > view.x - 24 && o.x < view.x + W + 24 && o.y > view.y - 24 && o.y < view.y + H + 24;
   for (const c of corpses) if (vis(c)) { if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, 'dead', true, c.scale); }
   for (const it of items) if (!it.flying && vis(it)) drawItem(it);
+  for (const f of fires) {   // scorched, glowing ground under the blaze
+    const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r + 4);
+    g.addColorStop(0, 'rgba(255,170,40,0.55)'); g.addColorStop(0.6, 'rgba(200,50,10,0.45)'); g.addColorStop(1, 'rgba(40,10,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r + 4, (f.r + 4) * 0.8, 0, 0, TAU); ctx.fill();
+  }
   for (const n of npcs) if (n.alive && vis(n)) drawNpc(n);
   for (const e of enemies) if (e.alive && e.down > 0 && vis(e)) {
     if (e.dog) drawAnimal({ kind: 'rott', x: e.x, y: e.y, ang: e.ang, walk: 0 }, true);
@@ -977,6 +1078,7 @@ function render() {
   for (const q of particles) { ctx.fillStyle = q.col; ctx.fillRect(Math.round(q.x), Math.round(q.y), q.size, q.size); }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   renderLighting();
+  drawFires();
   ctx.drawImage(vignette, 0, 0);
   drawGuide();
   const fa = phase === 'trans' ? Math.min(1, phaseTimer / 0.3) : fadeIn / 0.35;
