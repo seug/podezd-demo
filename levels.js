@@ -251,7 +251,7 @@ const FILL = {
   },
   cows(m, x0, r) {
     stallRows(m, x0, r, 'dairy', (x, y) => m.prop(pick(r, ['milk', 'milk', 'hay', 'sack']), x, y), ['babka', 'worker'], 0.4, [true]);
-    for (let dx = 0; dx < 18; dx++) m.prop('fence', x0 + dx, 14);
+    for (let dx = 0; dx < 18; dx++) if (dx < 11 || dx > 13) m.prop('fence', x0 + dx, 14);
     interior(m, x0 + 0, r, ['hay', 'trough'], 0);
     for (let k = 0; k < 3; k++) { const s = m.freeSpot(x0 + 1, 17, x0 + 16, 20, r); if (s) m.prop(k ? 'hay' : 'trough', s.x, s.y); }
     for (let k = 0; k < 3; k++) { const s = m.freeSpot(x0 + 2, 16, x0 + 15, 19, r); if (s) m.npc('cow', s.x, s.y, { role: 'wander', wr: 5 }); }
@@ -304,48 +304,83 @@ const PIJ = [
   { z: [7, 7], exit: 'container' },  // meteorites → through a shipping container
   { z: [8, 9], exit: 'final' },      // not from here → end of the line
 ];
-function buildMarket(si) {
-  const P = PIJ[si], rng = mkRng(4242 + si * 977), W = 43, H = 22;
-  const zA = MZ[P.z[0]], zB = MZ[P.z[1]];
-  const m = new MB(W, H);
-  m.label = `${si + 1}. ${zA.name}`;
-  m.ambient = (zA.dark + zB.dark) / 2;
-  m.start = { x: 2 * 16 + 8, y: 11 * 16 + 8, ang: 0 };
-  [zA, zB].forEach((z, h) => {
-    const x0 = 1 + h * 19, fl = z.floor || ',', af = z.aisle || ',';
-    m.carve(x0, 9, 19, 5, af); m.carve(x0, 1, 18, 7, fl); m.carve(x0, 15, 18, 6, fl);
-    if (z.open) { m.carve(x0, 8, 18, 1, af); m.carve(x0, 14, 18, 1, af); }
-    else { for (const dx of [3, 4, 13, 14]) m.door(x0 + dx, 8, fl, true); for (const dx of [5, 6, 11, 12]) m.door(x0 + dx, 14, fl, true); }
-    for (let y = 9; y <= 13; y++) { m.res(x0, y); m.res(x0 + 1, y); }
-    for (const dx of [4, 13]) {
-      if (z.dark > 0.75 && rng() < 0.4) continue;
-      m.light((x0 + dx + 0.5) * 16, 11.5 * 16, 85, [255, 200, 130], 0.85, z.dark > 0.45 && rng() < 0.7 ? 1 : 0);
-      m.deco('bulb', (x0 + dx + 0.5) * 16, 11.5 * 16); m.occ[(x0 + dx) + 11 * W] = 2;
+// Each part is a winding chain of market blocks laid on a 3x3 grid (never a straight line).
+const PG = { cols: 3, rows: 3, cw: 20, ch: 21 };
+function marketPath(rng, len) {
+  const all = [], dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const walk = path => {
+    if (path.length === len) { if (path[len - 1][0] === PG.cols - 1) all.push(path.slice()); return; }
+    const [x, y] = path[path.length - 1];
+    for (const [dx, dy] of dirs) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= PG.cols || ny >= PG.rows || path.some(q => q[0] === nx && q[1] === ny)) continue;
+      path.push([nx, ny]); walk(path); path.pop();
     }
-    if (z.dark < 0.45) for (const [dx, y] of [[8, 4], [8, 18]]) m.light((x0 + dx) * 16, y * 16, 80, [255, 220, 170], 0.6, 0);
-    // exit area must stay clear of stalls
-    if (h === 1) for (let y = 0; y < H; y++) for (let x = 36; x < W; x++) m.res(x, y);
-    FILL[z.fill](m, x0, rng, z);
-    // first half: just 2 knife/pipe guys, away from the entrance; second half: the zone's crew, max 5
-    const crew = [];
-    if (h === 0) crew.push('thug', 'thug');
-    else { for (const [kind, cnt] of z.en) for (let k = 0; k < cnt; k++) crew.push(kind); while (crew.length > 5) crew.splice(rng() * crew.length | 0, 1); }
-    for (const kind of crew) {
-      const xa = x0 + (h === 0 ? 13 : 0), inAisle = h === 1 && rng() < 0.5;
-      const s = inAisle ? m.freeSpot(xa, 9, x0 + 17, 13, rng) : (rng() < 0.5 ? m.freeSpot(xa, 1, x0 + 17, 6, rng) : m.freeSpot(xa, 16, x0 + 17, 20, rng));
-      if (!s) continue;
-      const o = { ang: rng() * 6.28 };
-      if (inAisle && rng() < 0.6) o.patrol = { x: Math.min(36, s.x + 4 + (rng() * 5 | 0)), y: s.y };
-      m.enemy(kind, s.x, s.y, null, o);
-    }
-    const shoppers = z.dark < 0.45 ? 3 : z.dark < 0.7 ? 1 : 0;
-    for (let k = 0; k < shoppers; k++) { const s = m.freeSpot(x0 + 1, 9, x0 + 17, 13, rng); if (!s) continue; if (rng() < 0.3) m.npc('worker', s.x, s.y, { role: 'act', act: 'smoke', ang: rng() * 6.28 }); else m.npc('buyer', s.x, s.y, { role: 'wander', wr: 5 }); }
-  });
-  // the way out of this part
-  for (let y = 0; y < H; y++) for (let x = 35; x < W; x++) if (m.occ[x + y * W] === 1) m.occ[x + y * W] = 0;
-  const ex = 39, warm = [255, 200, 120];
+  };
+  for (let y = 0; y < PG.rows; y++) for (let x = 0; x < PG.cols - 1; x++) walk([[x, y]]);
+  const turns = p => { let t = 0; for (let k = 2; k < p.length; k++) if (p[k][0] - p[k - 1][0] !== p[k - 1][0] - p[k - 2][0] || p[k][1] - p[k - 1][1] !== p[k - 1][1] - p[k - 2][1]) t++; return t; };
+  const best = Math.max(...all.map(turns)), pool = all.filter(p => turns(p) >= Math.min(best, 2));
+  return pool[rng() * pool.length | 0];
+}
+// copy a block builder into the big map at tile offset (ox, oy); walls never overwrite floor
+function blit(m, b, ox, oy) {
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
+    if (!m.in(ox + x, oy + y)) continue;
+    if (b.g[y][x] !== '#') m.g[oy + y][ox + x] = b.g[y][x];
+    const k = ox + x + (oy + y) * m.w; if (b.occ[x + y * b.w] > m.occ[k]) m.occ[k] = b.occ[x + y * b.w];
+  }
+  const px = ox * 16, py = oy * 16, mv = o => Object.assign({}, o, { x: o.x + px, y: o.y + py });
+  for (const p of b.props) m.props.push(Object.assign({}, p, { x: p.x + ox, y: p.y + oy }));
+  for (const d of b.decor) m.decor.push(mv(d));
+  for (const e of b.enemies) m.enemies.push(Object.assign(mv(e), { patrol: e.patrol && { x: e.patrol.x + px, y: e.patrol.y + py } }));
+  b.npcs.forEach(n => m.npcs.push(mv(n))); b.lights.forEach(l => m.lights.push(mv(l)));
+  b.emitters.forEach(e => m.emitters.push(mv(e))); b.triggers.forEach(t => m.triggers.push(mv(t)));
+}
+// one 19x20 market block (local coords, x0 = 1); o.conn = sides that open to neighbours
+function marketBlock(z, rng, o) {
+  const W = o.last ? 24 : 21, H = 22, x0 = 1, m = new MB(W, H);
+  const fl = z.floor || ',', af = z.aisle || ',';
+  m.carve(x0, 9, 19, 5, af); m.carve(x0, 1, 18, 7, fl); m.carve(x0, 15, 18, 6, fl);
+  if (z.open) { m.carve(x0, 8, 18, 1, af); m.carve(x0, 14, 18, 1, af); }
+  else { for (const dx of [3, 4, 13, 14]) m.door(x0 + dx, 8, fl, true); for (const dx of [5, 6, 11, 12]) m.door(x0 + dx, 14, fl, true); }
+  for (let y = 9; y <= 13; y++) { m.res(1, y); m.res(2, y); }
+  // passages to the neighbouring blocks
+  if (o.conn.E) for (let y = 10; y <= 12; y++) { m.res(18, y); m.res(19, y); }
+  if (o.conn.N) { m.carve(13, 1, 2, 8, af); for (let y = 1; y <= 8; y++) { m.res(13, y); m.res(14, y); } }
+  if (o.conn.S) { m.carve(13, 14, 2, 7, af); for (let y = 14; y <= 20; y++) { m.res(13, y); m.res(14, y); } }
+  // kiosks in the aisle force a zig-zag
+  const chic = !o.first && !o.last && rng() < 0.7;
+  if (chic) { const top = rng() < 0.5, xa = 7 + (rng() * 2 | 0), xb = xa + 4; m.wall(xa, top ? 9 : 11, 1, 3); m.wall(xb, top ? 11 : 9, 1, 3); }
+  for (const dx of [4, 13]) {
+    if (z.dark > 0.75 && rng() < 0.4) continue;
+    m.light((x0 + dx + 0.5) * 16, 11.5 * 16, 85, [255, 200, 130], 0.85, z.dark > 0.45 && rng() < 0.7 ? 1 : 0);
+    m.deco('bulb', (x0 + dx + 0.5) * 16, 11.5 * 16); m.occ[(x0 + dx) + 11 * W] = 2;
+  }
+  if (z.dark < 0.45) for (const [dx, y] of [[8, 4], [8, 18]]) m.light((x0 + dx) * 16, y * 16, 80, [255, 220, 170], 0.6, 0);
+  if (o.last) for (let y = 0; y < H; y++) for (let x = 17; x < W; x++) m.res(x, y);
+  FILL[z.fill](m, x0, rng, z);
+  // start block: 2 knife/pipe guys, away from the entrance; later blocks: some of the zone's crew
+  const crew = [];
+  if (o.first) crew.push('thug', 'thug');
+  else { for (const [kind, cnt] of z.en) for (let k = 0; k < cnt; k++) crew.push(kind); while (crew.length > o.crew) crew.splice(rng() * crew.length | 0, 1); }
+  for (const kind of crew) {
+    const xa = x0 + (o.first ? 12 : 0), inAisle = !o.first && rng() < 0.5;
+    const s = inAisle ? m.freeSpot(xa + 2, 9, x0 + 17, 13, rng) : (rng() < 0.5 ? m.freeSpot(xa, 1, x0 + 17, 6, rng) : m.freeSpot(xa, 16, x0 + 17, 20, rng));
+    if (!s) continue;
+    const eo = { ang: rng() * 6.28 };
+    if (inAisle && !chic && rng() < 0.6) eo.patrol = { x: Math.min(17, s.x + 4 + (rng() * 5 | 0)), y: s.y };
+    m.enemy(kind, s.x, s.y, null, eo);
+  }
+  const shoppers = z.dark < 0.45 ? 3 : z.dark < 0.7 ? 1 : 0;
+  for (let k = 0; k < shoppers; k++) { const s = m.freeSpot(x0 + 1, 9, x0 + 17, 13, rng); if (!s) continue; if (rng() < 0.3) m.npc('worker', s.x, s.y, { role: 'act', act: 'smoke', ang: rng() * 6.28 }); else m.npc('buyer', s.x, s.y, { role: 'wander', wr: 5 }); }
+  if (o.last) marketExit(m, o.exit);
+  return m;
+}
+function marketExit(m, type) {
+  const W = m.w; for (let y = 0; y < m.h; y++) for (let x = 16; x < W; x++) if (m.occ[x + y * W] === 1) m.occ[x + y * W] = 0;
+  const ex = 20, warm = [255, 200, 120];
   const lit = (x, y, col, i) => m.light(x * 16, y * 16, 70, col || warm, i || 0.8, 0);
-  switch (P.exit) {
+  switch (type) {
     case 'gate':
       m.carve(ex, 9, 4, 5, ','); m.prop('gatepost', ex + 1, 9); m.prop('gatepost', ex + 1, 13); m.prop('gate', ex + 2, 9);
       m.trigger(ex + 2, 10, 2, 3, 'next'); lit(ex + 2, 11.5); break;
@@ -371,10 +406,31 @@ function buildMarket(si) {
     case 'final':
       m.carve(ex, 9, 4, 5, ','); m.trigger(ex + 2, 9, 2, 5, 'next'); m.light((ex + 3) * 16, 11.5 * 16, 110, [230, 255, 255], 1, 0); break;
   }
+}
+function buildMarket(si) {
+  const P = PIJ[si], rng = mkRng(4242 + si * 977), zA = MZ[P.z[0]], zB = MZ[P.z[1]];
+  const len = si < 3 ? 4 : 5, path = marketPath(rng, len);
+  const m = new MB(PG.cols * PG.cw + 4, PG.rows * PG.ch + 1);
+  m.label = `${si + 1}. ${zA.name}`;
+  m.ambient = (zA.dark + zB.dark) / 2;
+  path.forEach(([cx, cy], k) => {
+    const conn = {};
+    for (const q of [path[k - 1], path[k + 1]]) if (q) conn[q[0] > cx ? 'E' : q[0] < cx ? 'W' : q[1] > cy ? 'S' : 'N'] = true;
+    const z = k < len / 2 ? zA : zB, first = k === 0, last = k === len - 1;
+    blit(m, marketBlock(z, rng, { conn, first, last, exit: P.exit, crew: last ? 4 : 3 }), cx * PG.cw, cy * PG.ch);
+    const ox = cx * PG.cw, oy = cy * PG.ch;
+    if (first) m.start = { x: (ox + 2) * 16 + 8, y: (oy + 11) * 16 + 8, ang: conn.E ? 0 : conn.N ? -Math.PI / 2 : conn.S ? Math.PI / 2 : Math.PI };
+    // open the shared wall towards the next block
+    const nx = path[k + 1];
+    if (nx) {
+      if (nx[0] !== cx) { const wx = Math.max(nx[0], cx) * PG.cw; m.carve(wx, oy + 10, 1, 3, z.aisle || ','); }
+      else { const wy = Math.max(nx[1], cy) * PG.ch; m.carve(ox + 13, wy, 2, 1, z.aisle || ','); }
+    }
+  });
   return m;
 }
 
 const LEVELS = [
   { name: 'Mrtva devetina', sub: 'hruščovka · jesen 1997', sections: 9, build: buildKhrushchevka },
-  { name: 'Pijaca', sub: 'od povrća do onoga čega nema', sections: 9, build: buildMarket },
+  { name: 'Pijaca', sub: 'od povrća do onoga čega nema', sections: 9, build: buildMarket, music: 1 },
 ];

@@ -9,8 +9,18 @@ const MEL_SRC = [
   [76,3],[74,1],[72,2],[71,2],  [72,4],[69,4],  [67,2],[69,2],[72,2],[74,2],  [71,6],[67,2],
   [76,2],[76,1],[77,1],[76,2],[74,2],  [72,2],[74,2],[72,2],[69,2],  [67,3],[72,1],[71,2],[67,2],  [69,8],
 ];
-const MEL = new Array(64).fill(null);
-{ let s = 0; for (const n of MEL_SRC) { MEL[s] = n; s += n[1]; } }
+function melGrid(src) { const g = new Array(64).fill(null); let s = 0; for (const n of src) { g[s] = n; s += n[1]; } return g; }
+// Pijaca: D harmonic minor, faster, galloping bass, syncopated kick — Dm – Bb – C – A
+const MEL2_SRC = [
+  [74,2],[77,2],[76,1],[74,1],[72,2],  [70,3],[72,1],[74,4],  [76,2],[74,1],[72,1],[76,2],[79,2],  [73,6],[69,2],
+  [81,2],[79,1],[77,1],[76,2],[77,2],  [74,2],[77,2],[74,2],[70,2],  [72,3],[74,1],[76,2],[79,2],  [76,2],[73,2],[69,4],
+];
+// song 0 is the original theme, untouched; song 1 plays at the market
+const SONGS = [
+  { bpm: 138, prog: PROG, mel: melGrid(MEL_SRC), kick: [0, 4], snare: [2, 6], bass: [0, 0, 0, 0, 0, 0, 0, 0], arp: [0, 1, 2, 1, 3, 1, 2, 1], gtrFrom: 4 },
+  { bpm: 150, prog: [{ root: 38, third: 3 }, { root: 46, third: 4 }, { root: 48, third: 4 }, { root: 45, third: 4 }],
+    mel: melGrid(MEL2_SRC), kick: [0, 3, 4], snare: [2, 6], bass: [0, 0, 12, 0, 0, 12, 7, 12], arp: [3, 1, 2, 0, 2, 1, 3, 2], gtrFrom: 2 },
+];
 
 function pulseWave(c, duty) {
   const n = 64, real = new Float32Array(n), imag = new Float32Array(n);
@@ -19,7 +29,11 @@ function pulseWave(c, duty) {
 }
 
 const AudioSys = {
-  ctx: null, playing: false, musicOn: true,
+  ctx: null, playing: false, musicOn: true, song: SONGS[0],
+  setSong(i) {
+    const sg = SONGS[i] || SONGS[0]; if (sg === this.song) return;
+    this.song = sg; this.step = 0;
+  },
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -68,28 +82,26 @@ const AudioSys = {
     this.timer = setInterval(() => this.sched(), 25);
   },
   sched() {
-    const e8 = 60 / 138 / 2;
-    while (this.next < this.ctx.currentTime + 0.15) { this.playStep(this.step, this.next, e8); this.next += e8; this.step++; }
+    while (this.next < this.ctx.currentTime + 0.15) { const e8 = 60 / this.song.bpm / 2; this.playStep(this.step, this.next, e8); this.next += e8; this.step++; }
   },
   playStep(s, t, e8) {
     const raw = Math.floor(s / 8);
     const bar = raw < 16 ? raw : 4 + ((raw - 4) % 12); // intro once, then loop bars 4..15
-    const i = s % 8, ch = PROG[bar % 4], M = this.musicG;
+    const S = this.song, i = s % 8, ch = S.prog[bar % 4], M = this.musicG;
     // drums
-    if (i === 0 || i === 4) this.tone('sine', 150, t, 0.13, 0.7, M, 42);
-    if (i === 2 || i === 6) { this.noise(t, 0.13, 0.3, 'bandpass', 1800, M, 0.8); this.tone('triangle', 190, t, 0.06, 0.15, M); }
+    if (S.kick.includes(i)) this.tone('sine', 150, t, 0.13, 0.7, M, 42);
+    if (S.snare.includes(i)) { this.noise(t, 0.13, 0.3, 'bandpass', 1800, M, 0.8); this.tone('triangle', 190, t, 0.06, 0.15, M); }
     this.noise(t, 0.03, i % 2 ? 0.04 : 0.06, 'highpass', 7000, M);
     // driving eighth-note bass
-    this.tone('square', mtof(ch.root), t, e8 * 0.85, 0.2, this.bassBus);
+    this.tone('square', mtof(ch.root + S.bass[i]), t, e8 * 0.85, 0.2, this.bassBus);
     // cold arpeggiated "guitar"
-    if (bar >= 4) {
+    if (bar >= S.gtrFrom) {
       const tones = [ch.root + 12, ch.root + 12 + ch.third, ch.root + 19, ch.root + 24];
-      const pat = [0, 1, 2, 1, 3, 1, 2, 1];
-      this.tone(this.p25, mtof(tones[pat[i]] + 12), t, e8 * 1.6, 0.045, this.echoIn);
+      this.tone(this.p25, mtof(tones[S.arp[i]] + 12), t, e8 * 1.6, 0.045, this.echoIn);
     }
     // sad lead
     if (bar >= 8) {
-      const n = MEL[(bar - 8) * 8 + i];
+      const n = S.mel[(bar - 8) * 8 + i];
       if (n) this.tone(this.p12, mtof(n[0]), t, e8 * n[1] * 0.95, 0.07, this.echoIn, null, true);
     }
   },

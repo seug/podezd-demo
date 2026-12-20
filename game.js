@@ -93,6 +93,7 @@ const opaqueAt = (x, y) => opaque(Math.floor(x / T), Math.floor(y / T));
 
 function loadSection(li, si, carry) {
   const def = LEVELS[li], b = def.build(si);
+  AudioSys.setSong(def.music || 0);
   L = b; levelIdx = li; sectionIdx = si; mw = b.w; mh = b.h; map = b.g;
   block = new Uint8Array(mw * mh);
   for (const p of b.props) { const P = PROPS[p.type]; if (P.block) for (let j = p.y; j < p.y + P.h; j++) for (let i = p.x; i < p.x + P.w; i++) block[i + j * mw] = Math.max(block[i + j * mw], P.block); }
