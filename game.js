@@ -195,7 +195,7 @@ function loadSection(li, si, carry) {
   triggers = b.triggers;
   const tied = !!b.start.tied && !tiedDone;
   player = { x: b.start.x, y: b.start.y, r: 4.5, ang: b.start.ang || 0, weapon: carry.weapon, ammo: carry.ammo,
-    alive: true, cd: 0, swing: 0, walk: 0, flash: 0, tied, cuts: 0, shield: !!carry.shield, inv: 0, tox: 0, stomp: null };
+    alive: true, cd: 0, swing: 0, walk: 0, flash: 0, tied, cuts: 0, shield: !!carry.shield, wound: null, passed: null, tox: 0, stomp: null };
   sectionStart = { score, weapon: carry.weapon, ammo: carry.ammo, shield: !!carry.shield };
   buildLevelCanvas();
   decal = document.createElement('canvas'); decal.width = mw * T; decal.height = mh * T; dctx = decal.getContext('2d');
@@ -799,14 +799,14 @@ function scare(x, y, r) {
 }
 
 // ---------------------------------------------------------------- combat
-function fireBullet(a, ang, isPlayer, w, atk) {
+function fireBullet(a, ang, isPlayer, w, atk, shot) {
   const sp = isPlayer ? w.speed : Math.min(w.speed * 0.56, 420);
   const x = a.x + Math.cos(ang) * 6, y = a.y + Math.sin(ang) * 6;
-  bullets.push({ x, y, px: x, py: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, isPlayer, shooter: a, life: w.life * (isPlayer ? 1 : 1.6), col: w.col, pen: w.pen || 0, atk });
+  bullets.push({ x, y, px: x, py: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, isPlayer, shooter: a, life: w.life * (isPlayer ? 1 : 1.6), col: w.col, pen: w.pen || 0, atk, shot });
 }
 function shoot(a, wname, ang, isPlayer) {
-  const w = WEAP[wname], atk = isPlayer ? { n: 0 } : null;
-  for (let k = 0; k < w.pellets; k++) fireBullet(a, ang + rand(-1, 1) * (w.spread + (isPlayer ? 0 : 0.04)), isPlayer, w, atk);
+  const w = WEAP[wname], atk = isPlayer ? { n: 0 } : null, shot = {};
+  for (let k = 0; k < w.pellets; k++) fireBullet(a, ang + rand(-1, 1) * (w.spread + (isPlayer ? 0 : 0.04)), isPlayer, w, atk, shot);
   particles.push({ x: a.x, y: a.y, vx: Math.cos(ang + 1.6) * rand(40, 70), vy: Math.sin(ang + 1.6) * rand(40, 70), life: rand(0.15, 0.3), col: wname === 'shotgun' ? '#c03020' : '#d4a640', decal: true, size: 1 });
   tempLights.push({ x: a.x + Math.cos(ang) * 10, y: a.y + Math.sin(ang) * 10, r: wname === 'shotgun' ? 90 : 70, i: 1, ttl: 0.06 });
   a.flash = 0.05;
@@ -1020,20 +1020,30 @@ function killPlayer(ang, how) {
   shake = 5; hitstop = 0.1;
   if (phase === 'play') { phase = 'dead'; phaseTimer = 0; showMsg('DEAD', '[R]'); }
 }
-// two or more kills with one attack earn a second chance: the next bullet doesn't kill
+// two or more kills with one attack earn a heart: one bullet goes through the hero without killing him
 function creditKill() {
   if (!atkNow || ++atkNow.n !== 2 || !player.alive || player.shield) return;
-  player.shield = true; note = 'SECOND CHANCE'; noteTimer = 2; AudioSys.sfx('clear');
-  for (let k = 0; k < 24; k++) { const a = k / 24 * TAU; particles.push({ x: player.x, y: player.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, life: 0.35, col: '#ffe070', size: 1 }); }
+  player.shield = true;
 }
-function shotPlayer(ang) {
-  const p = player; if (p.inv > 0) return;
-  if (!p.shield) { killPlayer(ang); return; }
-  p.shield = false; p.inv = 0.7;   // the rest of the same burst / shotgun blast misses too
-  bloodSplat(p.x, p.y, ang, 0.6); gibs(p.x, p.y, ang, 2); heroBlood = p.blood = Math.min(4.9, heroBlood + 1);
-  moveActor(p, Math.cos(ang) * 4, Math.sin(ang) * 4);
-  redFlash = 0.25; shake = Math.max(shake, 5); hitstop = Math.max(hitstop, 0.09); AudioSys.sfx('punch'); AudioSys.sfx('glass');
-  note = 'THAT WAS CLOSE'; noteTimer = 1.6;
+function shotPlayer(b, ang) {   // returns true if the bullet stops here
+  const p = player; if (b.shot && b.shot === p.passed) return false;   // other pellets of the shot he already took
+  if (!p.shield) { killPlayer(ang); return true; }
+  p.shield = false; p.passed = b.shot; p.wound = { t: 0, ang };
+  const c = Math.cos(ang), sn = Math.sin(ang);
+  bloodSplat(p.x + c * 7, p.y + sn * 7, ang, 2.2); bloodSplat(p.x - c * 3, p.y - sn * 3, ang + Math.PI, 0.8);   // exit wound, entry wound
+  gibs(p.x + c * 5, p.y + sn * 5, ang, 9);
+  emitters.push({ type: 'pool', x: p.x + c * 3, y: p.y + sn * 3, t: 0, ttl: 3, age: 0, max: 8 });
+  heroBlood = p.blood = 4.9;
+  moveActor(p, c * 5, sn * 5);
+  redFlash = 0.3; shake = Math.max(shake, 6); hitstop = Math.max(hitstop, 0.12); AudioSys.sfx('stab'); AudioSys.sfx('death');
+  return false;   // it leaves through his back and flies on
+}
+const WOUND_T = 3.5;
+function bleed(p, dt) {   // the wound pumps hard at first, then drips along his way
+  const w = p.wound; w.t += dt; if (w.t > WOUND_T) { p.wound = null; return; }
+  const k = 1 - w.t / WOUND_T, beat = Math.max(0, Math.sin(w.t * 10));
+  if (beat > 0.3) for (let i = 0; i < 2; i++) if (Math.random() < 0.35 + k) { const a = w.ang + rand(-0.45, 0.45), v = rand(40, 150) * beat * k + 12; particles.push({ x: p.x + Math.cos(w.ang) * 4, y: p.y + Math.sin(w.ang) * 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.12, 0.35), col: Math.random() < 0.6 ? C.blood : '#b01414', decal: true, size: Math.random() < 0.4 ? 2 : 1 }); }
+  if (Math.random() < 0.25 + 0.4 * k) dpx(p.x + rand(-4, 4), p.y + rand(-4, 4), Math.random() < 0.5 ? C.blood : C.blood2, Math.random() < 0.5 ? 2 : 1);
 }
 // generic: something hits an actor (player / enemy / npc)
 function hitActor(o, ang, how, byPlayer) {
@@ -1216,12 +1226,12 @@ function updatePlayer(dt) {
     clickQ = rightQ = swapQ = bashQ = false;
     return;
   }
-  p.inv -= dt;
+  if (p.wound) bleed(p, dt);
   if (p.stomp) { p.cd -= dt; p.flash -= dt; p.bashCd = (p.bashCd || 0) - dt; p.moving = false; updateStomp(p, dt); clickQ = rightQ = swapQ = bashQ = false; return; }
   let mx = 0, my = 0;
   if (keys.KeyW || keys.ArrowUp) my--; if (keys.KeyS || keys.ArrowDown) my++;
   if (keys.KeyA || keys.ArrowLeft) mx--; if (keys.KeyD || keys.ArrowRight) mx++;
-  const len = Math.hypot(mx, my), sp = 100;
+  const len = Math.hypot(mx, my), sp = p.wound && p.wound.t < 0.5 ? 55 : 100;   // staggers for a moment after the hit
   p.moving = !!len;
   if (len) { moveActor(p, mx / len * sp * dt, my / len * sp * dt); p.walk += sp * dt * 0.16; }
   p.ang = Math.atan2(mouse.y + view.y - p.y, mouse.x + view.x - p.x);
@@ -1509,7 +1519,7 @@ function updateBullets(dt) {
         if (pr && PROPS[pr.type].block === 1 && (pr.type === 'alienjar' || Math.random() < 0.5)) propHit(pr, b.x, b.y, ang, false);
       }
       for (const e of enemies) if (e.alive && e !== b.shooter && dist(b.x, b.y, e.x, e.y) < e.r + 1) { hurt(e, ang, 'gun', b.isPlayer); b.life = 0; break; }
-      if (b.life > 0 && !b.isPlayer && player.alive && dist(b.x, b.y, player.x, player.y) < player.r) { shotPlayer(ang); b.life = 0; }
+      if (b.life > 0 && !b.isPlayer && player.alive && dist(b.x, b.y, player.x, player.y) < player.r) { if (shotPlayer(b, ang)) b.life = 0; }
       if (b.life > 0) for (const n of npcs) if (n.alive && dist(b.x, b.y, n.x, n.y) < n.r + 0.5) { killNpc(n, ang, b.isPlayer); b.life = 0; break; }
     }
   }
@@ -1774,10 +1784,13 @@ function drawActor(a, pal, wk, dead, scale) {
   if (!dead) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(Math.round(a.x) + 1, Math.round(a.y) + 1.5, 5.5 * (scale || 1), 5 * (scale || 1), 0, 0, TAU); ctx.fill(); }
   ctx.save(); ctx.translate(Math.round(a.x), Math.round(a.y));
   let ang = a.ang; const ps = !dead && a.atk ? atkPose(a) : null;
+  const hurtK = !dead && a.wound ? Math.max(0, 1 - a.wound.t / 0.9) : 0;   // doubled over, swaying
+  if (hurtK) ang += Math.sin(a.wound.t * 13) * 0.3 * hurtK;
   if (ps) ang += ps.rot;
   else if (!dead && a.swing > 0) ang += -0.7 + 1.5 * (a.swing / 0.14);
   ctx.rotate(ang);
   if (scale && scale !== 1) ctx.scale(scale, scale);
+  if (hurtK) { ctx.translate(-1.5 * hurtK, 0); ctx.scale(1 - 0.12 * hurtK, 1 - 0.05 * hurtK); }
   if (ps) { ctx.translate(ps.dx, 0); if (ps.sc !== 1) ctx.scale(ps.sc, ps.sc); if (ps.leg > 0) drawLeg(ps.leg, 2, pal); }
   if (!dead && a.stomp) {
     const S = a.stomp, D = STOMPS[S.kind], h = D.hits[Math.min(S.k, D.hits.length - 1)], pre = S.k < D.hits.length ? clamp(1 - (h - S.t) / 0.12, 0, 1) : 0;
@@ -1957,10 +1970,7 @@ function render() {
     else drawActor(e, e.pal, e.weapon || 'none', false, e.scale);
     if (e.scared > 0 && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ffd040'; const X = Math.round(e.x), Y = Math.round(e.y) - 12; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
   }
-  if (player.alive && player.shield) {   // second chance: a turning golden ring
-    ctx.fillStyle = '#ffd860'; for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + time * 1.5; if (k % 3) ctx.fillRect(Math.round((player.x + Math.cos(a) * 11) * 2) / 2, Math.round((player.y + Math.sin(a) * 11) * 2) / 2, 1.5, 1.5); }
-  }
-  if (player.alive && !(player.inv > 0 && Math.sin(time * 60) > 0.3)) drawActor(player, PAL.player, player.tied ? 'tied' : (player.weapon || 'none'), false);
+  if (player.alive) drawActor(player, PAL.player, player.tied ? 'tied' : (player.weapon || 'none'), false);
   for (const it of items) if (it.flying) drawItem(it);
   for (const o of throws) { ctx.save(); ctx.translate(Math.round(o.x), Math.round(o.y)); ctx.rotate(o.rot); drawWeaponShape(o.type); ctx.restore(); }
   for (const b of bullets) {
@@ -1994,9 +2004,10 @@ function updateHud() {
   $('hl').textContent = `${def.name} · ${where}`;
   $('hs').textContent = String(score).padStart(6, '0');
   $('hc').textContent = noteTimer > 0 ? note : (comboTimer > 0 && combo > 1 ? `x${combo} combo` : '');
-  $('hc').style.color = noteTimer > 0 && note !== 'SECOND CHANCE' ? '#ff6060' : '#ffd060';
+  $('hc').style.color = noteTimer > 0 ? '#ff6060' : '#ffd060';
   const w = player.weapon || 'none', W_ = WEAP[w];
-  $('hw').textContent = WNAME[w] + (W_.gun ? ` ${player.ammo}/${W_.mag}` : W_.throwable ? ` ×${player.ammo}` : '') + (player.shield ? '  ♥' : '');
+  $('hw').textContent = WNAME[w] + (W_.gun ? ` ${player.ammo}/${W_.mag}` : W_.throwable ? ` ×${player.ammo}` : '');
+  $('hh').style.display = player.shield && player.alive ? 'block' : 'none';
   const sec = 23 * 3600 + 41 * 60 + Math.floor(time), hh = Math.floor(sec / 3600) % 24, mm = Math.floor(sec / 60) % 60, ss = sec % 60;
   $('clock').textContent = `12.10.97 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
 }
