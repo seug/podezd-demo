@@ -8,17 +8,18 @@ function melGrid(src) { const g = new Array(128).fill(null); let s = 0; for (con
 // then the cold arpeggio, then the lead (16 bars); loops bars 4..27.
 // prog: [root midi, minor?] per bar (4-bar cycle). mel: [midi, length in eighths], 128 eighths, midi 0 = rest.
 const SONGS = [
-  { // "Devetina" — A minor techno/darkwave, 126 bpm, 16th grid, own arrangement (see playDevetina)
+  { // "Devetina" — A phrygian/harmonic minor, 126 bpm, 16th grid, own arrangement (see playDevetina)
     name: 'Devetina', bpm: 126, div: 4, custom: true,
-    // 8-bar cycle: Am Am F F Dm Dm Bb E  (Neapolitan Bb -> E for the cold, ominous turn)
-    prog: [[33, 1], [33, 1], [29, 0], [29, 0], [26, 1], [26, 1], [34, 0], [28, 0]],
+    // 8-bar cycle: Am Am Bb Am Dm Dm Bb E — flat-two (Bb) and the harmonic-minor E keep it sinister
+    prog: [[33, 1], [33, 1], [34, 0], [33, 1], [26, 1], [26, 1], [34, 0], [28, 0]],
     // rolling offbeat bass, 16ths: null = kick hole
-    bass: [null, 0, 0, 12, null, 0, 12, 0, null, 0, 0, 12, null, 7, 12, 0],
-    // main hook, 8 bars of 16ths
-    hook: seq16([[69, 6], [72, 6], [76, 4], [74, 4], [72, 4], [71, 8], [69, 6], [72, 6], [77, 4], [76, 8], [72, 8],
-      [74, 6], [77, 6], [81, 4], [79, 4], [77, 4], [76, 4], [74, 4], [74, 6], [77, 6], [70, 4], [68, 8], [71, 4], [64, 4]]),
-    // breakdown song line, long notes
-    slow: seq16([[76, 32], [77, 16], [76, 16], [74, 32], [74, 16], [71, 16]]),
+    bass: [null, 0, 0, 12, null, 0, 12, 0, null, 0, 0, 12, null, 1, 12, 0],
+    // hook in real pitch (low), midi 0 = rest: repeated root, flat-two, chromatic falls, tritone
+    hook: seq16([[57, 3], [57, 3], [60, 2], [58, 4], [57, 4], [57, 3], [57, 3], [64, 2], [63, 4], [62, 4],
+      [58, 3], [58, 3], [62, 2], [65, 4], [64, 4], [60, 4], [58, 4], [57, 8],
+      [62, 3], [62, 3], [65, 2], [63, 4], [62, 4], [62, 3], [62, 3], [69, 2], [68, 4], [65, 4],
+      [65, 4], [64, 4], [62, 4], [58, 4], [56, 8], [57, 4], [56, 4]]),
+    slow: seq16([[64, 32], [65, 16], [64, 16], [65, 32], [65, 16], [64, 16]]),
   },
   { // "Pijaca" — D minor, 128 bpm, driving: Dm Bb Gm A
     name: 'Pijaca', bpm: 128, prog: [[26, 1], [34, 0], [31, 1], [33, 0]],
@@ -26,23 +27,27 @@ const SONGS = [
     mel: melGrid([[62, 2], [65, 2], [69, 4], [70, 4], [69, 2], [65, 2], [67, 8], [62, 4], [64, 4], [61, 8], [0, 24],
       [69, 2], [70, 2], [72, 4], [74, 4], [72, 2], [70, 2], [69, 8], [67, 4], [65, 4], [64, 4], [61, 4], [0, 24]]),
   },
-  { // "Podrum" — E minor, 132 bpm, harder and more repetitive: Em Em C D Em Em C B
+  { // "Podrum" — E phrygian, 132 bpm, hard stabbing riff: Em Em F Em Em Em C B
     name: 'Podrum', bpm: 132, div: 4, custom: true,
-    prog: [[28, 1], [28, 1], [24, 0], [26, 0], [28, 1], [28, 1], [24, 0], [35, 0]],
-    bass: [null, 0, 12, 0, null, 12, 0, 12, null, 0, 12, 0, null, 10, 12, 7],
-    hook: seq16([[76, 2], [79, 2], [76, 2], [74, 2], [71, 4], [74, 4], [76, 2], [79, 2], [83, 4], [81, 4], [79, 4],
-      [76, 2], [79, 2], [76, 2], [74, 2], [72, 4], [76, 4], [74, 4], [78, 4], [81, 8],
-      [76, 2], [79, 2], [76, 2], [74, 2], [71, 4], [74, 4], [76, 2], [79, 2], [83, 4], [86, 4], [83, 4],
-      [84, 4], [83, 4], [79, 4], [76, 4], [75, 8], [78, 4], [71, 4]]),
-    slow: seq16([[79, 32], [76, 16], [78, 16], [79, 32], [76, 16], [75, 16]]),
+    prog: [[28, 1], [28, 1], [29, 0], [28, 1], [28, 1], [28, 1], [24, 0], [35, 0]],
+    bass: [null, 0, 12, 0, null, 12, 0, 12, null, 0, 12, 0, null, 1, 12, 0],
+    hook: seq16([[52, 2], [0, 2], [52, 2], [55, 2], [0, 2], [53, 2], [52, 4],
+      [52, 2], [0, 2], [52, 2], [58, 2], [0, 2], [57, 2], [55, 2], [53, 2],
+      [53, 2], [0, 2], [53, 2], [57, 2], [0, 2], [56, 2], [53, 4],
+      [52, 2], [0, 2], [59, 2], [58, 2], [0, 2], [55, 2], [52, 4],
+      [52, 2], [0, 2], [52, 2], [55, 2], [0, 2], [53, 2], [52, 4],
+      [52, 2], [0, 2], [52, 2], [58, 2], [0, 2], [57, 2], [55, 2], [53, 2],
+      [48, 2], [0, 2], [55, 2], [54, 2], [0, 2], [51, 2], [52, 4],
+      [51, 4], [50, 4], [47, 8]]),
+    slow: seq16([[59, 32], [57, 16], [55, 16], [55, 32], [55, 16], [54, 16]]),
   },
-  { // "Hladno" — D minor, 116 bpm, slower and more melodic darkwave: Dm Bb F C Dm Bb Gm A
+  { // "Hladno" — D minor, 116 bpm, slow and cold: Dm Dm Eb Dm Gm Gm A A
     name: 'Hladno', bpm: 116, div: 4, custom: true,
-    prog: [[26, 1], [34, 0], [29, 0], [24, 0], [26, 1], [34, 0], [31, 1], [33, 0]],
-    bass: [null, 0, 0, 0, null, 0, 12, 0, null, 0, 0, 0, null, 12, 0, 7],
-    hook: seq16([[74, 6], [77, 2], [76, 4], [74, 4], [70, 8], [74, 4], [77, 4], [72, 6], [77, 2], [76, 4], [72, 4], [72, 12], [67, 4],
-      [74, 6], [77, 2], [81, 4], [79, 4], [77, 8], [74, 4], [70, 4], [70, 4], [74, 4], [79, 4], [77, 4], [76, 8], [73, 8]]),
-    slow: seq16([[77, 16], [74, 16], [72, 16], [72, 16], [77, 16], [74, 16], [74, 16], [73, 16]]),
+    prog: [[26, 1], [26, 1], [27, 0], [26, 1], [31, 1], [31, 1], [33, 0], [33, 0]],
+    bass: [null, 0, 0, 0, null, 0, 12, 0, null, 0, 0, 0, null, 12, 0, 1],
+    hook: seq16([[62, 8], [65, 4], [63, 4], [62, 12], [57, 4], [63, 6], [67, 2], [70, 4], [69, 4], [65, 8], [62, 8],
+      [67, 6], [70, 2], [69, 4], [67, 4], [66, 8], [62, 8], [61, 6], [64, 2], [65, 8], [64, 4], [63, 4], [61, 8]]),
+    slow: seq16([[65, 32], [67, 16], [65, 16], [70, 32], [64, 32]]),
   },
 ];
 function pulseWave(c, duty) {
@@ -225,34 +230,41 @@ const AudioSys = {
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + len); g.gain.linearRampToValueAtTime(0, t + len + 0.02);
       n.connect(f); f.connect(g); g.connect(M); g.connect(this.verbIn); n.start(t); n.stop(t + len + 0.05);
     }
-    // ---- pads (slow attack, detuned, through reverb)
+    // ---- pads (slow attack, detuned, through reverb) — low and filtered
     if (i === 0 && sec !== 'gr') {
-      const lvl = sec === 'in' ? 0.012 : sec === 'br' ? 0.03 : 0.016, cut = sec === 'in' ? 500 + 120 * bar : sec === 'br' ? 900 + 300 * (bar - 32) : 1400;
-      for (const n of [root + 12, root + 12 + third, root + 19, root + 24]) this.voice(t, mtof(n + 12), st * 15, lvl, { det: [-10, 0, 11], cut, atk: sec === 'in' ? 1.2 : 0.35, rel: 0.6, verb: 0.6 });
+      const lvl = sec === 'in' ? 0.014 : sec === 'br' ? 0.032 : 0.018, cut = sec === 'in' ? 380 + 80 * bar : sec === 'br' ? 600 + 160 * (bar - 32) : 900;
+      for (const n of [root + 12, root + 12 + third, root + 19, root + 24]) this.voice(t, mtof(n + 12), st * 15, lvl, { det: [-12, 0, 13], cut, atk: sec === 'in' ? 1.2 : 0.4, rel: 0.7, verb: 0.7 });
     }
-    // ---- chord stabs in the drop (offbeat, echoed)
+    // ---- chord stabs in the drop (offbeat, echoed, dull)
     if (sec === 'dr' && (i === 6 || i === 14 && b4 % 2 === 1)) for (const n of [root + 24, root + 24 + third, root + 31])
-      this.voice(t, mtof(n), st * 0.6, 0.028, { det: [-8, 8], cut: 2600, cutEnd: 600, q: 5, rel: 0.05, echo: 0.8, verb: 0.3 });
-    // ---- metal-pipe bell: sparse in intro, arpeggio later
-    const tones = [root + 36, root + 36 + third, root + 43, root + 48];
+      this.voice(t, mtof(n), st * 0.6, 0.03, { det: [-10, 10], cut: 1600, cutEnd: 350, q: 6, rel: 0.05, echo: 0.8, verb: 0.35 });
+    // ---- low resonant pluck arpeggio; eerie metal ping in the intro
+    const tones = [root + 24, root + 24 + third, root + 31, root + 25];
     const arpOn = sec === 'hk' || sec === 'dr' || sec === 'br' && i % 4 === 0, introPing = sec === 'in' && i === 10 && bar % 2 === 1;
-    if (arpOn || introPing) {
-      const n = introPing ? root + 48 + third : tones[[0, 2, 1, 3, 2, 1, 3, 2][(i + bar) % 8]];
-      this.voice(t, mtof(n), st * 0.5, sec === 'br' ? 0.05 : 0.032, { waves: ['triangle'], rel: 0.25, echo: 0.6, verb: 0.4 });
-      this.voice(t, mtof(n) * 2.76, st * 0.2, 0.01, { waves: ['sine'], rel: 0.15, echo: 0.3, dry: introPing ? 1 : 0 });
+    if (introPing) {
+      const f = mtof(root + 37);
+      this.voice(t, f, st * 0.5, 0.03, { waves: ['triangle'], rel: 0.4, echo: 0.6, verb: 0.6 });
+      this.voice(t, f * 2.76, st * 0.2, 0.01, { waves: ['sine'], rel: 0.3, echo: 0.4, verb: 0.5 });
+    } else if (arpOn) {
+      const n = tones[[0, 2, 1, 0, 2, 3, 1, 2][(i + bar) % 8]];
+      this.voice(t, mtof(n), st * 0.45, sec === 'br' ? 0.05 : 0.035, { waves: ['sawtooth'], cut: 1100 + (sec === 'dr' ? 500 * b4 / 3 : 0), cutEnd: 220, q: 9, rel: 0.1, echo: 0.6, verb: 0.3 });
     }
-    // ---- lead: dark detuned saw+pulse with filter pluck
+    // ---- lead: low detuned saw stack, dark filter, square sub-octave
     if (sec === 'hk' || sec === 'dr') {
       const n = S.hook[((bar - (sec === 'hk' ? 16 : 40)) % 8) * 16 + i];
-      if (n) {
-        const up = sec === 'dr' ? 12 : 0, d = st * n[1] * 0.92;
-        this.voice(t, mtof(n[0] + up - 12), d, 0.05, { waves: ['sawtooth', this.p25], det: [-9, 9], cut: 3200, cutEnd: 900, q: 3, rel: 0.12, echo: 0.55, verb: 0.35 });
-        if (sec === 'dr' || bar >= 24) this.voice(t, mtof(n[0] + up), d, 0.022, { waves: [this.p12], cut: 2400, rel: 0.1, echo: 0.5 });
+      if (n && n[0]) {
+        const d = st * n[1] * 0.9, f = mtof(n[0]);
+        this.voice(t, f, d, 0.05, { waves: ['sawtooth'], det: [-13, 0, 12], cut: 1500, cutEnd: 550, q: 5, rel: 0.12, echo: 0.5, verb: 0.4 });
+        this.voice(t, f / 2, d, 0.03, { waves: ['square'], cut: 700, rel: 0.08 });
+        if (sec === 'dr' || bar >= 24) this.voice(t, f * 1.5, d, 0.012, { waves: ['sawtooth'], det: [-6, 6], cut: 900, rel: 0.1, echo: 0.7, verb: 0.6 });
       }
     }
     if (sec === 'br') {
       const n = S.slow[(bar - 32) * 16 + i];
-      if (n) this.voice(t, mtof(n[0]), st * n[1] * 0.95, 0.045, { waves: ['sawtooth'], det: [-12, 12], cut: 1300, q: 2, atk: 0.4, rel: 0.8, verb: 0.9, echo: 0.4 });
+      if (n && n[0]) {
+        this.voice(t, mtof(n[0]), st * n[1] * 0.95, 0.045, { waves: ['sawtooth'], det: [-14, 14], cut: 1000, q: 3, atk: 0.4, rel: 0.9, verb: 0.9, echo: 0.4 });
+        this.voice(t, mtof(n[0] - 12), st * n[1] * 0.95, 0.03, { waves: ['sawtooth'], cut: 500, atk: 0.4, rel: 0.9, verb: 0.5 });
+      }
     }
   },
   stopMusic() { clearInterval(this.timer); this.playing = false; },
