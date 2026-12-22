@@ -2,7 +2,8 @@
 (() => {
 const W = 320, H = 180, T = 16, TAU = Math.PI * 2;
 const cvs = document.getElementById('game'), ctx = cvs.getContext('2d');
-ctx.imageSmoothingEnabled = false;
+const RES = 2;   // screen is drawn at 2x so people and guns get half-pixel detail
+cvs.width = W * RES; cvs.height = H * RES; ctx.imageSmoothingEnabled = false;
 const $ = id => document.getElementById(id);
 const wrap = $('wrap');
 
@@ -26,7 +27,7 @@ const C = {
   blood: '#8a0e0e', blood2: '#5c0808',
 };
 const PAL = {
-  player:   { id: 'player', j: '#4a5a3c', s: '#28321f', hair: '#3a2a1c', skin: '#d8a47c', legs: '#1d1d22' },
+  player:   { id: 'player', j: '#6a5e4e', s: '#3e3428', hair: '#4a3020', skin: '#d8a47c', legs: '#34405a', knit: true, hero: true },
   thug:     { id: 'thug', j: '#2b44a0', s: '#18286a', hair: '#b98a6a', skin: '#d8a47c', legs: '#1a1f40', stripe: '#e8e8e8' },
   gopnik:   { id: 'gopnik', j: '#1e1e24', s: '#0c0c10', hair: '#2a2a30', skin: '#d8a47c', legs: '#111', stripe: '#e8e8e8', cap: '#3a3a44' },
   gunman:   { id: 'gunman', j: '#2e2525', s: '#120e0e', hair: '#1c1612', skin: '#cf9a74', legs: '#111' },
@@ -159,7 +160,7 @@ let map = null, block = null, mw = 0, mh = 0, levelCanvas = null, decal = null, 
 let liveProps = [], propGrid = null;
 let player = null, enemies = [], npcs = [], items = [], bullets = [], particles = [], corpses = [], lights = [], tempLights = [], emitters = [], triggers = [], throws = [], fires = [];
 const cam = { x: 0, y: 0 }, view = { x: 0, y: 0 };
-let shake = 0, hitstop = 0, time = 0, fadeIn = 0, redFlash = 0;
+let shake = 0, hitstop = 0, time = 0, fadeIn = 0, redFlash = 0, heroBlood = 0, bloodMap = null, bmw = 0, bmh = 0;
 let score = 0, combo = 0, comboTimer = 0, note = '', noteTimer = 0;
 let phase = 'title', phaseTimer = 0, flow = null, flowTimer = 0, pending = null, zoneIdx = -1, tiedDone = false, cleared = false;
 let sectionStart = { score: 0, weapon: 'knife', ammo: 0 };
@@ -198,6 +199,9 @@ function loadSection(li, si, carry) {
   sectionStart = { score, weapon: carry.weapon, ammo: carry.ammo };
   buildLevelCanvas();
   decal = document.createElement('canvas'); decal.width = mw * T; decal.height = mh * T; dctx = decal.getContext('2d');
+  bmw = Math.ceil(mw * T / 4); bmh = Math.ceil(mh * T / 4); bloodMap = new Uint8Array(bmw * bmh);
+  if (si === 0) heroBlood = 0;
+  player.blood = heroBlood;
   cam.x = player.x; cam.y = player.y;
   clickQ = rightQ = swapQ = bashQ = false;
   phase = 'play'; phaseTimer = 0; combo = 0; comboTimer = 0; flow = null; flowTimer = 0; zoneIdx = -1; fadeIn = 0.35; cleared = false;
@@ -271,95 +275,161 @@ function buildLevelCanvas() {
 }
 
 // ---------------------------------------------------------------- sprites
+// Drawn at double detail: 64x64 canvas in half-pixel units, shown at 32x32 on the 2x-res screen.
 const spriteCache = {};
-function getSprite(pal, wk) {
-  const key = pal.id + wk;
+const BLOODC = ['#8a0e0e', '#6a0808', '#a81818', '#4e0606', '#7a0a0a'];
+const sh = (col, a) => shade(col.length === 4 ? '#' + col[1] + col[1] + col[2] + col[2] + col[3] + col[3] : col, a);
+function getSprite(pal, wk, bl = 0) {
+  const key = pal.id + wk + '|' + bl;
   if (spriteCache[key]) return spriteCache[key];
-  const c = document.createElement('canvas'); c.width = c.height = 32;
-  const g = c.getContext('2d'), O = 16;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), O = 32;
   const px = (x, y, col) => { g.fillStyle = col; g.fillRect(O + x, O + y, 1, 1); };
-  const line = (x0, y0, x1, y1, col) => {
-    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
-    for (;;) { px(x0, y0, col); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+  const rect = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(O + x, O + y, w, h); };
+  const ell = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+  const sup = (cx, cy, rx, ry) => (x, y) => Math.abs((x - cx) / rx) ** 2.6 + Math.abs((y - cy) / ry) ** 2.6 <= 1;
+  const seg = (x0, y0, x1, y1, r) => (x, y) => {
+    const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1; let t = ((x - x0) * dx + (y - y0) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ex = x - x0 - t * dx, ey = y - y0 - t * dy; return ex * ex + ey * ey <= r * r;
   };
-  const arm = pal.j;
-  const oneHand = () => { line(0, -5, 3, -4, arm); px(4, -4, pal.skin); line(0, 5, 4, 4, arm); px(5, 4, pal.skin); };
-  const twoHand = () => { line(0, -5, 5, -1, arm); line(0, 5, 5, 1, arm); px(6, -1, pal.skin); px(6, 1, pal.skin); px(6, 0, pal.skin); };
-  if (wk === 'none') { line(0, -5, 3, -4, arm); px(4, -4, pal.skin); line(0, 5, 3, 4, arm); px(4, 4, pal.skin); }
-  if (wk === 'knife') { oneHand(); px(6, 4, '#4a3020'); for (let x = 7; x <= 9; x++) px(x, 4, '#d8d8e0'); }
-  if (wk === 'pipe') { oneHand(); for (let x = 6; x <= 12; x++) { px(x, 4, '#8a8a80'); px(x, 3, '#a8a89c'); } }
-  if (wk === 'baton') { oneHand(); for (let x = 6; x <= 11; x++) px(x, 4, '#151515'); px(7, 5, '#151515'); }
-  if (wk === 'grenade') { oneHand(); px(6, 4, '#3a5a2a'); px(7, 4, '#3a5a2a'); px(6, 5, '#2a4a1a'); px(7, 3, '#999'); }
-  if (wk === 'molotov') { oneHand(); for (let x = 6; x <= 8; x++) px(x, 4, '#3a6a3a'); px(9, 4, '#ff8a20'); px(10, 4, '#ffd040'); }
-  const barrel = (x0, x1, col, y = 0) => { for (let x = x0; x <= x1; x++) px(x, y, col); };
-  if (wk === 'pm' || wk === 'pistol') { twoHand(); barrel(7, 9, '#222226'); px(7, -1, '#3a3a40'); }
-  if (wk === 'tt') { twoHand(); barrel(7, 10, '#1a1a1c'); px(7, -1, '#4a4a50'); px(8, -1, '#4a4a50'); }
-  if (wk === 'aps') { twoHand(); barrel(7, 10, '#1e1e22'); px(7, 1, '#5a3a20'); px(6, 1, '#5a3a20'); px(9, -1, '#3a3a40'); }
-  if (wk === 'ray') { twoHand(); barrel(7, 10, '#8a9aa0'); px(11, 0, '#70ff90'); px(8, -1, '#c0d0d8'); px(8, 1, '#c0d0d8'); }
-  if (wk === 'zipgun') { twoHand(); barrel(7, 10, '#6a6a60'); px(8, 0, '#c8b060'); px(7, 1, '#5a3a20'); }
-  if (wk === 'shotgun') { twoHand(); barrel(5, 8, '#5a3a20'); barrel(9, 12, '#2a2a2a'); barrel(9, 12, '#3a3a3a', -1); }
-  if (wk === 'aksu') { twoHand(); barrel(5, 11, '#1c1c1c'); px(12, 0, '#3a3a3a'); px(8, 1, '#7a4a20'); px(8, 2, '#7a4a20'); px(4, 0, '#2a2a2a'); }
-  if (wk === 'ak' || wk === 'ak47') { twoHand(); barrel(5, 14, '#1c1c1c'); px(9, 1, '#2a2a2a'); px(9, 2, '#2a2a2a'); px(10, 2, '#2a2a2a'); barrel(3, 5, '#7a4820'); barrel(10, 12, '#7a4820', -1); }
-  if (wk === 'ak74') { twoHand(); barrel(5, 15, '#1c1c1c'); px(9, 1, '#8a4a1a'); px(9, 2, '#8a4a1a'); px(10, 2, '#8a4a1a'); barrel(3, 5, '#5a3418'); px(15, -1, '#2a2a2a'); }
-  if (wk === 'rifle') { twoHand(); barrel(4, 11, '#6a4020'); barrel(12, 15, '#2a2a2a'); px(9, -1, '#222'); }
-  if (wk === 'bat') { oneHand(); barrel(6, 13, '#a07040', 4); barrel(10, 13, '#b88050', 3); }
-  if (wk === 'cleaver') { oneHand(); px(6, 4, '#4a3020'); barrel(7, 10, '#c8c8d0', 4); barrel(7, 10, '#e0e0e8', 3); px(10, 5, '#8a1010'); }
-  if (wk === 'claw') { line(0, -5, 4, -4, arm); line(0, 5, 4, 4, arm); px(5, -4, pal.claw || pal.skin); px(5, 4, pal.claw || pal.skin); px(6, -4, pal.claw || pal.skin); px(6, 4, pal.claw || pal.skin); }
-  if (wk.startsWith('dead')) {   // lying flat, full length: legs toward -x, head flung toward +x
-    const v = +wk[4] || 0, legs = pal.legs || '#1d1d22', shoe = '#0c0c0e';
-    const L = [[[-2, -4], [2, 3]], [[-2, -1], [2, 5]], [[-2, -5], [2, 0]]][v];
-    for (const [y0, dy] of L) { line(-3, y0, -11, y0 + dy, legs); line(-3, y0 + 1, -11, y0 + dy + 1, legs); px(-12, y0 + dy, shoe); px(-12, y0 + dy + 1, shoe); }
-    const A = [[[2, -3, 5, -9], [2, 3, 9, 7]], [[2, -3, -1, -8], [2, 3, 7, 8]], [[2, -3, 9, -6], [1, 3, -4, 5]]][v];
-    for (const [x0, y0, x1, y1] of A) { line(x0, y0, x1, y1, arm); line(x0 + 1, y0, x1 + 1, y1, pal.s); px(x1 + (x1 > x0 ? 1 : -1), y1, pal.skin); }
-    const inT = (x, y) => ((x - 1) / 5.2) ** 2 + (y / 3.8) ** 2 <= 1;
-    for (let y = -4; y <= 4; y++) for (let x = -5; x <= 7; x++) {
-      if (!inT(x, y)) continue;
-      const edge = !inT(x - 1, y) || !inT(x + 1, y) || !inT(x, y - 1) || !inT(x, y + 1);
-      px(x, y, edge ? pal.s : pal.j);
+  // filled shape with soft bevel: lit from the left-front, shadowed right-back, darker rim
+  const blob = (x0, y0, x1, y1, ins, col, o = {}) => {
+    const hi = o.hi || sh(col, 26), lo = o.lo || sh(col, -26), ed = o.edge || sh(col, -48);
+    for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) for (let x = Math.floor(x0); x <= Math.ceil(x1); x++) {
+      if (!ins(x, y)) continue;
+      let cc = col;
+      if (!ins(x - 1, y) || !ins(x + 1, y) || !ins(x, y - 1) || !ins(x, y + 1)) cc = ed;
+      else if (!ins(x + 1, y - 2) || !ins(x + 2, y - 1)) cc = hi;
+      else if (!ins(x - 1, y + 2) || !ins(x - 2, y + 1)) cc = lo;
+      if (o.tex) cc = o.tex(x, y, cc) || cc;
+      px(x, y, cc);
     }
-    if (pal.stripe) for (let x = -3; x <= 5; x++) px(x, 0, pal.stripe);
-    const hy = v === 1 ? 1 : v === 2 ? -1 : 0;
-    for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= 6.5) px(9 + x, hy + y, pal.hair);
-    if (!pal.hat) { px(10, hy - 1, pal.skin); px(10, hy, pal.skin); px(11, hy, pal.skin); px(9, hy + 1, pal.skin); }
-    else { px(12, hy, pal.visor || '#222'); px(12, hy - 1, pal.visor || '#222'); }
-    if (pal.cap) px(9, hy, pal.cap);
-    return (spriteCache[key] = c);
+  };
+  const disc = (cx, cy, r, col, o) => blob(cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1, ell(cx, cy, r, r), col, o);
+  const limb = (x0, y0, x1, y1, r, col, o) => blob(Math.min(x0, x1) - r - 1, Math.min(y0, y1) - r - 1, Math.max(x0, x1) + r + 1, Math.max(y0, y1) + r + 1, seg(x0, y0, x1, y1, r), col, o);
+  const hand = (x, y, col) => disc(x, y, 1.9, col || pal.skin);
+  const arm = (sx, sy, hx, hy, col, ex, ey) => { const ac = sh(pal.j, -12), ao = { tex: pal.knit ? knitTex : null };
+    if (ex !== undefined) { limb(sx, sy, ex, ey, 2, ac, ao); limb(ex, ey, hx, hy, 1.8, ac, ao); hand(hx, hy, col); return; }
+    limb(sx, sy, hx, hy, 1.8, ac, ao); if (pal.stripe) limb(sx + (hx - sx) * 0.3, sy + (hy - sy) * 0.3, hx - (hx - sx) * 0.15, hy - (hy - sy) * 0.15, 0.5, pal.stripe, { edge: pal.stripe, hi: pal.stripe, lo: sh(pal.stripe, -30) }); hand(hx, hy, col); };
+  // gun part: flat fill, light top line, dark bottom line
+  const gp = (x, y, w, h, col) => { rect(x, y, w, h, col); if (h >= 2) { rect(x, y, w, 1, sh(col, 34)); rect(x, y + h - 1, w, 1, sh(col, -30)); } };
+  const knitTex = (x, y, cc) => ((x * 3 + y * 5) % 7 === 0 ? sh(cc, 14) : (x + y * 2) % 5 === 0 ? sh(cc, -10) : null);
+  const steel = '#26262a', wood = '#8a5228', plum = '#6e3222', gy = 6, py = 2;
+  const rifleArms = (gripX, foreX) => { arm(-2, 10, gripX, gy + 2, null, 2, 12); arm(-2, -10, foreX, gy - 1.5, null, 8, -8); };
+  const pistolArms = () => { arm(-2, 10, 11, py + 1, null, 5, 9); arm(-2, -10, 11, py - 2, null, 5, -8); };
+  const oneHandArms = () => { arm(-1, -10, 5, -11); };
+  const dead = wk.startsWith('dead');
+  const tied = wk === 'tied';
+
+  // ----- head (center hx, hy)
+  function head(hx, hy) {
+    const hd = pal.head || (pal.hat ? (pal.hatDot ? 'hardhat' : 'helmet') : pal.cap ? 'cop' : 'hair');
+    const H = (x, y, col) => px(hx + x, hy + y, col);
+    const ball = (r, col, o) => disc(hx, hy, r, col, o);
+    const face = (col = pal.skin) => {   // the part of the face that shows in front of hair/hat
+      blob(hx + 1, hy - 4, hx + 7, hy + 4, (x, y) => ell(hx, hy, 5.6, 5.6)(x, y) && x - hx >= 2.2 && Math.abs(y - hy) <= 3.6, col);
+      H(5, 0, sh(col, -28)); H(6, 0, sh(col, -12));    // nose
+    };
+    const ears = () => { H(0, -6, pal.skin); H(1, -6, sh(pal.skin, -20)); H(0, 6, pal.skin); H(1, 6, sh(pal.skin, -20)); };
+    switch (hd) {
+      case 'hair': ears(); ball(5.6, pal.hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 && x < hx + 2 ? sh(cc, -14) : null) }); face(); break;
+      case 'bald': ears(); ball(5.6, pal.skin); H(-1, -2, sh(pal.skin, 40)); H(0, -2, sh(pal.skin, 30)); H(-2, 3, sh(pal.skin, -30)); H(-3, 2, sh(pal.skin, -30)); break;
+      case 'beanie': { const cc = pal.capc || '#2a2a6a'; ears(); ball(5.8, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); for (let y = -5; y <= 5; y++) H(2, y, sh(cc, 30)); face(); break; }
+      case 'kepka': { const cc = pal.capc || '#3a3a44'; ears(); face(); ball(5.4, cc, { tex: (x, y, k) => (x === hx || y === hy ? sh(k, -16) : null) }); blob(hx + 3, hy - 5, hx + 10, hy + 5, ell(hx + 5.5, hy, 4, 4.6), sh(cc, -18)); H(0, 0, sh(cc, 30)); break; }
+      case 'ushanka': { face(); const fur = '#5e4c3a'; ball(6.4, fur, { tex: (x, y, k) => ((x * 7 + y * 3) % 5 === 0 ? sh(k, 22) : null) }); limb(hx - 1, hy - 6, hx + 2, hy - 7, 1.6, '#6a5844'); limb(hx - 1, hy + 6, hx + 2, hy + 7, 1.6, '#6a5844'); for (let y = -5; y <= 5; y++) H(3, y, '#7a6a56'); break; }
+      case 'beret': ears(); ball(5.6, pal.hair); face(); blob(hx - 7, hy - 7, hx + 3, hy + 4, ell(hx - 1.5, hy - 1.5, 4.8, 5.2), '#3a6ac0'); H(-1, -1, '#6a9ae8'); break;
+      case 'cop': ears(); face(); ball(6.4, '#3a4a60'); for (let a = 0; a < TAU; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.2), Math.round(hy + Math.sin(a) * 5.2), '#b02828'); blob(hx + 4, hy - 4, hx + 9, hy + 4, ell(hx + 5.5, hy, 3, 4), '#141418'); H(0, -1, '#d8b040'); break;
+      case 'helmet': ball(6.6, '#3c483a', { tex: (x, y, k) => ((x * 5 + y * 3) % 9 === 0 ? sh(k, -12) : null) }); for (let y = -4; y <= 4; y++) { H(5, y, '#0c0c10'); H(6, y, Math.abs(y) < 3 ? '#2a3440' : '#0c0c10'); } break;
+      case 'hardhat': face(); ball(6.2, '#e8b818'); blob(hx - 7, hy - 7, hx + 8, hy + 7, (x, y) => ell(hx + 1, hy, 7, 6.8)(x, y) && !ell(hx, hy, 6.2, 6.2)(x, y), '#c89a10'); for (let x = -5; x <= 4; x++) H(x, 0, '#f8d850'); break;
+      case 'cabbage': ball(6.6, '#5a9036', { tex: (x, y, k) => { const d = Math.hypot(x - hx, y - hy); return Math.abs(d - 4) < 0.5 || Math.abs(d - 2) < 0.5 ? '#8ac858' : (x - hx) * 2 === (y - hy) ? '#3a6a20' : null; } }); H(4, -1, '#1a2a0a'); H(4, 2, '#1a2a0a'); break;
+      case 'dog': { const f = pal.hair; limb(hx - 2, hy - 5, hx - 4, hy - 8, 1.6, sh(f, -30)); limb(hx - 2, hy + 5, hx - 4, hy + 8, 1.6, sh(f, -30)); ball(5.4, f); blob(hx + 2, hy - 3, hx + 11, hy + 3, ell(hx + 6.5, hy, 4, 2.6), sh(f, 10)); H(10, 0, '#0a0a0a'); H(10, -1, '#0a0a0a'); H(3, -3, '#ffe040'); H(3, 3, '#ffe040'); break; }
+      case 'beak': { const f = pal.hair; ball(5.6, f, { tex: (x, y, k) => ((x + y) % 3 === 0 ? sh(k, -16) : null) }); blob(hx + 4, hy - 2, hx + 11, hy + 2, (x, y) => x >= hx + 4 && Math.abs(y - hy) <= 2 - (x - hx - 4) * 0.3, '#e8b020'); H(2, -3, '#0a0a0a'); H(2, 3, '#0a0a0a'); limb(hx - 6, hy, hx - 2, hy, 1.2, '#c02020'); break; }
+      case 'horns': { const f = pal.hair; ball(5.8, f); blob(hx + 3, hy - 3, hx + 9, hy + 3, ell(hx + 5.5, hy, 3, 3), '#9a6a5a'); H(7, -1, '#2a1010'); H(7, 1, '#2a1010');
+        for (const s of [-1, 1]) { limb(hx, hy + 5 * s, hx + 2, hy + 9 * s, 1.3, '#e8e0c8'); limb(hx + 2, hy + 9 * s, hx + 6, hy + 10 * s, 1, '#d8d0b0'); } H(3, -3, '#e02020'); H(3, 3, '#e02020'); break; }
+      case 'mud': ball(6.6, '#4a3a28', { tex: (x, y, k) => ((x * 3 + y * 7) % 6 === 0 ? '#5e4a32' : (x * 5 + y) % 11 === 0 ? '#3a2c1c' : null) }); H(3, -2, '#d8c040'); H(3, 2, '#d8c040'); H(-6, 3, '#4a3a28'); H(-7, 4, '#4a3a28'); break;
+      case 'tv': blob(hx - 6, hy - 7, hx + 5, hy + 7, (x, y) => Math.abs(x - hx + 0.5) <= 5.5 && Math.abs(y - hy) <= 6.5, '#4a3424');
+        for (let y = -5; y <= 5; y++) for (let x = 1; x <= 4; x++) H(x, y, ((x * 7 + y * 13) % 5 < 2) ? '#c8e8ff' : '#6a9ac0');
+        limb(hx - 4, hy - 3, hx - 9, hy - 8, 0.6, '#aaaaaa'); limb(hx - 4, hy + 3, hx - 9, hy + 8, 0.6, '#aaaaaa'); break;
+      case 'magma': ball(5.8, '#2a0a04', { tex: (x, y) => ((x * 7 + y * 11) % 6 === 0 ? '#ff8a20' : (x * 3 + y * 5) % 9 === 0 ? '#c84010' : null) }); H(3, -2, '#fff080'); H(3, 2, '#fff080'); H(4, -2, '#ffd040'); H(4, 2, '#ffd040'); break;
+      case 'alien': blob(hx - 6, hy - 8, hx + 7, hy + 8, ell(hx, hy, 6.2, 7), pal.skin); for (const s of [-1, 1]) for (const [x, y] of [[3, 2], [4, 2], [4, 3], [5, 3], [3, 3], [4, 4]]) H(x, y * s, '#08080a'); H(4, -2, '#3a4a40'); break;
+      default: ears(); ball(5.6, pal.hair); face();
+    }
+    if (pal.shades) for (let y = -4; y <= 4; y++) H(5, y, Math.abs(y) === 2 ? '#3a3a40' : '#08080a');
+    if (pal.beard) blob(hx + 2, hy - 4, hx + 7, hy + 4, (x, y) => ell(hx, hy, 6.2, 5)(x, y) && x - hx >= 3 && Math.abs(y - hy) <= 3.5, '#6a645a');
   }
-  if (wk === 'tied') { line(0, -5, -4, -2, arm); px(-5, -1, pal.skin); line(0, 5, -4, 2, arm); px(-5, 1, pal.skin); }
-  const inBody = (x, y) => ((x + 1) / 2.7) ** 2 + (y / 6.4) ** 2 <= 1;
-  for (let y = -7; y <= 7; y++) for (let x = -5; x <= 3; x++) {
-    if (!inBody(x, y)) continue;
-    const edge = !inBody(x - 1, y) || !inBody(x + 1, y) || !inBody(x, y - 1) || !inBody(x, y + 1);
-    px(x, y, edge ? pal.s : pal.j);
+
+  if (dead) {   // lying flat: legs toward -x, head flung toward +x
+    const v = +wk[4] || 0, legs = pal.legs || '#1d1d22';
+    const LG = [[[-4, -6], [-24, -9]], [[-4, 6], [-24, 10]], [[-4, -4], [-23, -2]], [[-4, 4], [-24, 2]], [[-4, -5], [-22, -12]], [[-4, 5], [-24, 1]]];
+    for (const [[x0, y0], [x1, y1]] of LG.slice(v * 2, v * 2 + 2)) { limb(x0, y0, x1, y1, 2.4, legs); disc(x1 - 1, y1, 2, '#141214'); }
+    const AR = [[[6, -6, 10, -18], [6, 6, 18, 14]], [[6, -6, -2, -16], [6, 6, 14, 16]], [[6, -6, 18, -12], [4, 6, -8, 10]]][v];
+    for (const [x0, y0, x1, y1] of AR) { limb(x0, y0, x1, y1, 2.2, pal.j); hand(x1, y1); }
+    blob(-12, -9, 15, 9, sup(2, 0, 11, 8), pal.j, { tex: pal.knit ? knitTex : null });
+    if (pal.stripe) for (let x = -6; x <= 10; x++) { px(x, -2, pal.stripe); px(x, 2, pal.stripe); }
+    if (pal.apron) for (let x = -6; x <= 10; x++) for (let y = -4; y <= 4; y++) px(x, y, (x * 3 + y * 7) % 11 === 0 ? '#9a1010' : '#ece8e0');
+    const hy = v === 1 ? 2 : v === 2 ? -2 : 0;
+    head(17, hy);
+  } else {
+    // weapon + arms underneath, torso, then head on top
+    if (tied) { limb(-2, -10, -9, -4, 2.2, pal.j); hand(-10, -3); limb(-2, 10, -9, 4, 2.2, pal.j); hand(-10, 3); }
+    const torso = sup(-3, 0, 6.6, 12.6);
+    blob(-10, -13, 4, 13, torso, pal.j, { tex: pal.knit ? knitTex : pal.leather ? (x, y, cc) => (y === -7 && x < 1 ? sh(cc, 38) : null) : null });
+    // collar shadow and collar
+    for (let y = -8; y <= 8; y++) for (let x = -5; x <= 6; x++) { const d = Math.hypot(x - 2, y); if (d > 5.4 && d < 7.2 && torso(x, y)) px(x, y, pal.knit ? '#8a8478' : sh(pal.j, -22)); }
+    if (pal.stripe) for (const s of [-1, 1]) for (let y = 6; y <= 12; y++) if (torso(-3, y * s)) { px(-3, y * s, pal.stripe); px(-1, y * s, pal.stripe); }
+    if (pal.tel) for (let y = -3; y <= 3; y++) for (let x = 5; x <= 7; x++) if (torso(x - 1, y)) px(x - 1, y, (x & 1) ? '#e8e8f0' : '#24306a');
+    if (pal.braces) for (const s of [-1, 1]) for (let x = -9; x <= 3; x++) if (torso(x, 5 * s)) px(x, 5 * s, pal.braces);
+    if (pal.apron) for (let y = -8; y <= 8; y++) for (let x = 1; x <= 3; x++) if (torso(x, y)) px(x, y, (x * 5 + y * 3) % 7 === 0 ? '#9a1010' : x === 3 ? '#e0dcd4' : '#f0ece4');
+    if (pal.chain) for (let a = -1.1; a <= 1.1; a += 0.22) px(Math.round(2 + Math.cos(a) * 6.6), Math.round(Math.sin(a) * 6.6), '#f0c830');
+    if (pal.glow) for (const [x, y] of [[-6, -6], [-2, 5], [0, -9], [-5, 9], [1, -3], [-8, 1]]) { px(x, y, '#ff9a30'); px(x + 1, y, '#ffd060'); }
+    // arms + weapon
+    switch (wk) {
+      case 'none': case 'tied': if (!tied) { arm(-1, -10, 8, -8); arm(-1, 10, 8, 8); } break;
+      case 'claw': { const cl = pal.claw || pal.skin; arm(-1, -10, 8, -9, cl); arm(-1, 10, 8, 9, cl); for (const s of [-1, 1]) { px(11, 9 * s, '#e8e0c8'); px(11, 8 * s, '#e8e0c8'); px(10, 10 * s, '#e8e0c8'); } break; }
+      case 'knife': oneHandArms(); gp(12, 7, 3, 2, '#4a3020'); gp(15, 7, 6, 2, '#c8c8d0'); px(20, 8, '#e8e8f0'); arm(-1, 10, 11, 8); break;
+      case 'pipe': oneHandArms(); gp(9, 7, 18, 3, '#8a8a80'); px(26, 8, '#5a5a54'); arm(-1, 10, 11, 8); break;
+      case 'bat': oneHandArms(); limb(10, 8, 26, 7, 1.2, '#a07040'); limb(17, 7.5, 27, 7, 2, '#b88050'); arm(-1, 10, 11, 8); break;
+      case 'baton': oneHandArms(); gp(8, 7, 16, 3, '#18181a'); gp(9, 10, 2, 2, '#18181a'); arm(-1, 10, 11, 8); break;
+      case 'cleaver': oneHandArms(); gp(12, 7, 3, 2, '#4a3020'); blob(15, 4, 22, 10, (x, y) => x >= 15 && x <= 22 && y >= 4 && y <= 9, '#c0c0c8'); px(21, 8, '#8a1010'); px(20, 9, '#8a1010'); arm(-1, 10, 11, 8); break;
+      case 'grenade': oneHandArms(); arm(-1, 10, 11, 8); blob(11, 6, 17, 11, ell(14, 8.5, 2.8, 2.3), '#3a5a2a'); px(13, 6, '#a0a0a0'); px(12, 6, '#a0a0a0'); break;
+      case 'molotov': oneHandArms(); gp(13, 7, 7, 3, '#2e6a3a'); gp(20, 7.5, 2, 2, '#2e6a3a'); px(22, 8, '#d8c8a0'); px(23, 8, '#ff8a20'); px(24, 8, '#ffd040'); px(23, 7, '#ff6010'); arm(-1, 10, 13, 8); break;
+      case 'pm': case 'pistol': pistolArms(); gp(12, py - 1, 8, 3, '#1e1e22'); px(19, py, '#0a0a0a'); px(14, py - 1, '#5a5a62'); break;
+      case 'tt': pistolArms(); gp(12, py - 1, 10, 3, '#18181a'); for (let x = 13; x <= 15; x++) px(x, py, '#3a3a3e'); px(21, py, '#0a0a0a'); break;
+      case 'aps': pistolArms(); gp(12, py - 1, 11, 3, '#202024'); gp(8, py + 2, 4, 2, '#5a3a20'); px(22, py, '#0a0a0a'); break;
+      case 'ray': pistolArms(); blob(11, py - 3, 21, py + 3, ell(16, py, 5, 2.6), '#9aaab0'); gp(21, py - 1, 2, 2, '#70ff90'); px(23, py - 1, '#c0ffd0'); px(15, py - 3, '#c0d0d8'); px(15, py + 3, '#c0d0d8'); break;
+      case 'zipgun': pistolArms(); gp(8, py + 1, 4, 3, '#6a4020'); gp(12, py - 1, 9, 2, '#7a7a70'); gp(15, py - 1, 2, 2, '#c8b060'); break;
+      case 'shotgun': gp(0, gy - 1, 10, 4, wood); gp(10, gy - 2, 16, 2, '#2a2a2e'); gp(10, gy, 16, 2, '#34343a'); rifleArms(6, 16); break;
+      case 'aksu': gp(-6, gy - 1, 10, 1, '#3a3a3e'); gp(-6, gy + 2, 10, 1, '#3a3a3e'); gp(-7, gy - 1, 2, 4, '#3a3a3e');
+        gp(4, gy - 1, 10, 3, steel); blob(9, gy + 2, 14, gy + 7, (x, y) => y >= gy + 2 && y <= gy + 6 && x >= 9 + (y - gy - 2) * 0.4 && x <= 11.5 + (y - gy - 2) * 0.5, '#8a4422'); gp(14, gy - 1, 5, 3, plum); gp(19, gy - 1, 5, 3, '#303034'); rifleArms(6, 16); break;
+      case 'ak': case 'ak47': gp(-5, gy - 1, 9, 3, wood); px(-5, gy + 2, sh(wood, -20)); gp(4, gy - 1, 12, 3, steel); px(6, gy - 1, '#5a5a60');
+        blob(9, gy + 2, 15, gy + 8, (x, y) => y >= gy + 2 && y <= gy + 7 && x >= 9 + (y - gy - 2) * 0.6 && x <= 12 + (y - gy - 2) * 0.6, '#3a3a40');
+        gp(16, gy - 1, 7, 3, wood); gp(16, gy - 2, 8, 1, '#2a2a2e'); gp(23, gy, 7, 1, '#1a1a1e'); px(28, gy - 1, '#1a1a1e'); rifleArms(6, 18); break;
+      case 'ak74': gp(-5, gy - 1, 9, 3, plum); gp(4, gy - 1, 12, 3, steel); px(6, gy - 1, '#5a5a60');
+        blob(9, gy + 2, 15, gy + 8, (x, y) => y >= gy + 2 && y <= gy + 7 && x >= 9 + (y - gy - 2) * 0.6 && x <= 12 + (y - gy - 2) * 0.6, '#9a4a1e');
+        gp(16, gy - 1, 7, 3, plum); gp(16, gy - 2, 8, 1, '#2a2a2e'); gp(23, gy, 6, 1, '#1a1a1e'); gp(29, gy - 1, 3, 3, '#2a2a2e'); rifleArms(6, 18); break;
+      case 'rifle': gp(-5, gy - 1, 28, 3, wood); gp(-5, gy - 1, 6, 4, wood); gp(23, gy, 9, 1, '#1e1e22'); gp(8, gy - 1, 7, 2, '#2a2a2e'); px(10, gy + 2, '#2a2a2e'); px(10, gy + 3, '#3a3a40'); rifleArms(5, 17); break;
+      default: arm(-1, -10, 8, -8); arm(-1, 10, 8, 8);
+    }
+    head(2, 0);
   }
-  if (pal.stripe) { px(-1, -5, pal.stripe); px(-1, -4, pal.stripe); px(-1, 4, pal.stripe); px(-1, 5, pal.stripe); }
-  if (pal.tel) for (let y = -6; y <= 6; y += 2) for (let x = -4; x <= 2; x++) if (inBody(x, y) && inBody(x, y + 1)) px(x, y, '#e8e8f0');
-  if (pal.braces) { line(-4, -3, 2, -3, pal.braces); line(-4, 3, 2, 3, pal.braces); }
-  if (pal.apron) { for (let y = -4; y <= 4; y++) { px(2, y, '#f0ece4'); px(3, y, '#e8e4dc'); } for (const [x, y] of [[2, -2], [3, 1], [2, 3], [3, -3], [2, 0]]) px(x, y, '#9a1010'); }
-  if (pal.chain) for (const y of [-2, -1, 1, 2]) px(3, y, '#e8c020');
-  if (pal.glow) for (const [x, y] of [[-3, -3], [-1, 2], [0, -5], [-2, 4], [1, -1]]) px(x, y, '#ff9a30');
-  const hd = pal.head || 'hair', H = (x, y, c) => px(x + 1, y, c);
-  const ball = (r2, col, face) => { for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= r2) H(x, y, face && x >= 2 && Math.abs(y) <= 1 ? face : col); };
-  if (hd === 'hair') ball(7.5, pal.hair, pal.hat ? null : pal.skin);
-  else if (hd === 'bald') { ball(7.5, pal.skin); H(-1, -1, shade(pal.skin, 25)); H(-2, 0, shade(pal.skin, -20)); }
-  else if (hd === 'beanie') { ball(7.5, pal.hair, pal.skin); for (let y = -3; y <= 3; y++) if (y * y <= 6) { H(-1, y, pal.capc || '#2a2a6a'); H(-2, y, pal.capc || '#2a2a6a'); H(0, y, pal.capc || '#2a2a6a'); } H(-2, 0, '#e8e8e8'); }
-  else if (hd === 'kepka') { ball(7.5, pal.capc || '#3a3a44', pal.skin); H(3, -1, pal.capc || '#3a3a44'); H(4, -1, shade(pal.capc || '#3a3a44', -20)); H(4, 0, shade(pal.capc || '#3a3a44', -20)); H(4, 1, shade(pal.capc || '#3a3a44', -20)); }
-  else if (hd === 'ushanka') { ball(7.5, '#5a4a3a', pal.skin); for (const y of [-4, 4]) { H(0, y, '#6a5a48'); H(1, y, '#6a5a48'); } H(-2, -1, '#7a6a58'); }
-  else if (hd === 'beret') { ball(7.5, pal.hair, pal.skin); for (let y = -3; y <= 2; y++) { H(-1, y, '#3a6ac0'); H(-2, y, '#3a6ac0'); H(0, y - 1 > -3 ? y : y, '#3a6ac0'); } }
-  else if (hd === 'cop') ball(7.5, pal.hair, pal.skin);
-  else if (hd === 'helmet') { ball(8.5, '#3a463a'); for (let y = -1; y <= 1; y++) H(3, y, '#0c0c0c'); }
-  else if (hd === 'cabbage') { ball(9.5, '#6aa040'); for (const [x, y] of [[-2, -2], [0, 2], [1, -2], [-1, 0], [2, 1]]) H(x, y, '#9ad060'); H(3, -1, '#2a3a10'); H(3, 1, '#2a3a10'); }
-  else if (hd === 'dog') { ball(7.5, pal.hair); H(3, -1, pal.hair); H(3, 0, pal.hair); H(3, 1, pal.hair); H(4, 0, pal.hair); H(5, 0, '#111'); H(-2, -4, shade(pal.hair, -30)); H(-1, -4, shade(pal.hair, -30)); H(-2, 4, shade(pal.hair, -30)); H(-1, 4, shade(pal.hair, -30)); H(2, -2, '#ffe040'); H(2, 2, '#ffe040'); }
-  else if (hd === 'beak') { ball(7.5, pal.hair); H(3, 0, '#e8b020'); H(4, 0, '#e8b020'); H(5, 0, '#c89010'); H(3, -1, '#e8b020'); H(1, -2, '#111'); H(1, 2, '#111'); H(-3, 0, '#c02020'); H(-4, 0, '#c02020'); }
-  else if (hd === 'horns') { ball(7.5, pal.hair); H(3, -1, '#5a3a2a'); H(3, 1, '#5a3a2a'); H(4, 0, '#d8a0a0'); for (const sy of [-1, 1]) { H(0, 4 * sy, '#e8e0c8'); H(1, 5 * sy, '#e8e0c8'); H(2, 5 * sy, '#e8e0c8'); H(3, 4 * sy, '#c8c0a8'); } H(2, -2, '#c02020'); H(2, 2, '#c02020'); }
-  else if (hd === 'mud') { ball(9.5, '#4a3a28'); for (const [x, y] of [[-2, -2], [1, 2], [0, -1], [-3, 1]]) H(x, y, '#5e4a32'); H(2, -1, '#d8c040'); H(2, 1, '#d8c040'); }
-  else if (hd === 'tv') { for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) H(x, y, '#3a2a20'); for (let y = -2; y <= 2; y++) for (let x = 0; x <= 2; x++) H(x, y, (x + y) % 2 ? '#7ab0d0' : '#a8d8f0'); H(-3, -3, '#888'); H(-4, -4, '#aaa'); H(-3, 3, '#888'); H(-4, 4, '#aaa'); }
-  else if (hd === 'magma') { ball(7.5, '#2a0a04'); for (const [x, y] of [[-2, -1], [0, 1], [1, -2], [-1, 2], [2, 0], [0, -1]]) H(x, y, '#ff8a20'); H(2, -1, '#fff080'); H(2, 1, '#fff080'); }
-  else if (hd === 'alien') { for (let y = -4; y <= 4; y++) for (let x = -4; x <= 3; x++) if ((x / 4) ** 2 + (y / 4.2) ** 2 <= 1) H(x, y, pal.skin); H(2, -2, '#0a0a0a'); H(2, -1, '#0a0a0a'); H(1, -2, '#0a0a0a'); H(2, 2, '#0a0a0a'); H(2, 1, '#0a0a0a'); H(1, 2, '#0a0a0a'); }
-  if (pal.shades) { H(3, -1, '#0a0a0a'); H(3, 1, '#0a0a0a'); H(3, 0, '#2a2a2a'); }
-  if (pal.beard) { H(3, 0, '#6a6a6a'); H(3, -1, '#5a5a5a'); H(3, 1, '#5a5a5a'); }
-  if (pal.cap) { for (let y = -2; y <= 2; y++) px(4, y, '#151a22'); px(-2, 0, pal.cap); px(1, -3, pal.cap); px(1, 3, pal.cap); }
-  if (pal.hat) { for (let y = -1; y <= 1; y++) px(4, y, pal.visor); if (pal.hatDot) px(1, 0, pal.hatDot); }
+  // blood soaking into clothes and hands
+  if (bl > 0) {
+    const img = g.getImageData(0, 0, 64, 64).data, r = mkRng(bl * 7717 + key.length * 131);
+    const op = (x, y) => x >= 0 && y >= 0 && x < 64 && y < 64 && img[(y * 64 + x) * 4 + 3] > 0;
+    for (let k = 0; k < bl * 7; k++) {
+      const x = 32 + Math.round((r() - 0.5) * (dead ? 44 : 30)), y = 32 + Math.round((r() - 0.5) * (dead ? 22 : 28)), rad = 0.6 + r() * (0.8 + bl * 0.3), col = BLOODC[(r() * BLOODC.length) | 0];
+      for (let yy = -3; yy <= 3; yy++) for (let xx = -3; xx <= 3; xx++) if (xx * xx + yy * yy <= rad * rad && op(x + xx, y + yy)) { g.fillStyle = col; g.fillRect(x + xx, y + yy, 1, 1); }
+      if (r() < 0.4) for (let d = 1; d < 4; d++) if (op(x + d, y + d)) { g.fillStyle = col; g.fillRect(x + d, y + d, 1, 1); }   // drip
+    }
+  }
+  // crisp dark outline around the whole figure
+  const id = g.getImageData(0, 0, 64, 64), d = id.data, a = new Uint8Array(64 * 64);
+  for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 0 ? 1 : 0;
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const i = y * 64 + x; if (a[i]) continue;
+    if ((x > 0 && a[i - 1]) || (x < 63 && a[i + 1]) || (y > 0 && a[i - 64]) || (y < 63 && a[i + 64])) { d[i * 4] = 10; d[i * 4 + 1] = 7; d[i * 4 + 2] = 9; d[i * 4 + 3] = 225; }
+  }
+  g.putImageData(id, 0, 0);
   return (spriteCache[key] = c);
 }
 const animalCache = {};
@@ -721,8 +791,29 @@ function gore(x, y, ang, power) {
   emitters.push({ type: 'pool', x: x + Math.cos(ang) * 4, y: y + Math.sin(ang) * 4, t: 0, ttl: 6, age: 0, max: 7 + power * 3 });
   for (let k = 0; k < 30 * power; k++) { const a = Math.random() * TAU, v = rand(10, 50); particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.2, 0.6), col: 'rgba(150,10,10,0.5)', size: 1 }); }
 }
+const BLOODSET = new Set([C.blood, C.blood2, '#b01414', '#5a0606', '#6e0a0a', '#7a0c0c', '#a01818', '#4a0606']);
+// walking through blood leaves fading red footprints for a while
+function trackFeet(a) {
+  if (!bloodMap) return;
+  const i = (a.x >> 2) + (a.y >> 2) * bmw;
+  if (bloodMap[i] > 2) a.bloody = 18;
+  const st = Math.floor(a.walk / (Math.PI / 2));
+  if (a.lastStep === undefined) { a.lastStep = st; a.fpx = a.x; a.fpy = a.y; return; }
+  if (st === a.lastStep) return;
+  a.lastStep = st;
+  const dir = Math.atan2(a.y - a.fpy, a.x - a.fpx); a.fpx = a.x; a.fpy = a.y;
+  if (!(a.bloody > 0) || !dctx) return;
+  const side = (st & 1) ? 1.6 : -1.6, fx = a.x - Math.sin(dir) * side, fy = a.y + Math.cos(dir) * side;
+  if (isWall(Math.floor(fx / T), Math.floor(fy / T))) return;
+  dctx.save(); dctx.translate(fx, fy); dctx.rotate(dir);
+  dctx.fillStyle = `rgba(110,6,6,${(0.35 + 0.55 * a.bloody / 18).toFixed(2)})`;
+  dctx.fillRect(-2, -1, 3, 2); dctx.fillRect(1.5, -0.8, 1.5, 1.6);
+  dctx.restore();
+  a.bloody--;
+}
 function dpx(x, y, col, size) {
   if (isWall(Math.floor(x / T), Math.floor(y / T))) return;
+  if (bloodMap && BLOODSET.has(col)) { const i = (x >> 2) + (y >> 2) * bmw; if (i >= 0 && i < bloodMap.length && bloodMap[i] < 255) bloodMap[i]++; }
   dctx.fillStyle = col; dctx.fillRect(Math.floor(x), Math.floor(y), size, size);
 }
 // ---------------------------------------------------------------- props react to bullets & blasts
@@ -818,11 +909,11 @@ function kill(e, ang, how, byPlayer) {
   dropWeapon(e, ang);
   corpses.push({ v: randi(0, 2), x: e.x + Math.cos(ang) * 3, y: e.y + Math.sin(ang) * 3, ang: ang + rand(-0.4, 0.4), pal: e.pal, animal: e.dog ? 'rott' : null, scale: e.scale, burnt: how === 'fire' });
   const cp = corpses[corpses.length - 1], slide = how === 'boom' ? rand(120, 200) : how === 'gun' ? rand(50, 110) : rand(25, 60);
-  cp.vx = Math.cos(ang) * slide; cp.vy = Math.sin(ang) * slide; cp.smear = how !== 'fire';
+  cp.vx = Math.cos(ang) * slide; cp.vy = Math.sin(ang) * slide; cp.smear = how !== 'fire'; cp.blood = how === 'boom' ? 4 : randi(1, 3);
   if (e.magma) { cp.burnt = true; for (let k = 0; k < 20; k++) particles.push({ x: e.x, y: e.y, vx: rand(-90, 90), vy: rand(-90, 90), life: rand(0.2, 0.7), col: ['#ffd040', '#ff8a20', '#e04010'][k % 3], decal: k % 3 === 2, size: 2 }); }
   else if (how !== 'fire' && !e.dog) { bloodSplat(e.x, e.y, ang, how === 'boom' ? 2.2 : how === 'melee' ? 1.5 : 1.7); gore(e.x, e.y, ang, how === 'boom' ? 2 : 1); gibs(e.x, e.y, ang, how === 'boom' ? 26 : how === 'melee' ? 8 : 5); }
   else bloodSplat(e.x, e.y, ang, 1);
-  if (byPlayer) redFlash = 0.14;
+  if (byPlayer) { redFlash = 0.14; const dd = dist(player.x, player.y, e.x, e.y); heroBlood = Math.min(4.9, heroBlood + (how === 'melee' ? 1.1 : dd < 40 ? 0.7 : dd < 90 ? 0.35 : 0.12)); player.blood = heroBlood; }
   AudioSys.sfx(how === 'melee' ? 'stab' : 'death'); AudioSys.sfx('death');
   hitstop = Math.max(hitstop, byPlayer ? 0.055 : 0.02); shake = Math.max(shake, byPlayer ? 3 : 1.5);
   if (byPlayer) { combo = comboTimer > 0 ? combo + 1 : 1; comboTimer = 2.5; score += 100 * combo; }
@@ -832,7 +923,7 @@ function kill(e, ang, how, byPlayer) {
 function hurt(e, ang, how, byPlayer) {
   if (!e.alive) return false;
   if (how !== 'boom' && how !== 'fire' && e.hp > 1) {
-    e.hp--; e.stun = 0.25; bloodSplat(e.x, e.y, ang, 0.7); gibs(e.x, e.y, ang, 3); emitters.push({ type: 'spurt', x: e.x, y: e.y, ang: ang, t: 0, ttl: 0.4, age: 0 }); moveActor(e, Math.cos(ang) * 4, Math.sin(ang) * 4);
+    e.hp--; e.stun = 0.25; e.blood = (e.blood || 0) + 1.3; bloodSplat(e.x, e.y, ang, 0.7); gibs(e.x, e.y, ang, 3); emitters.push({ type: 'spurt', x: e.x, y: e.y, ang: ang, t: 0, ttl: 0.4, age: 0 }); moveActor(e, Math.cos(ang) * 4, Math.sin(ang) * 4);
     AudioSys.sfx('punch'); if (e.state === 'idle') e.state = 'hunt';
     return false;
   }
@@ -844,8 +935,9 @@ function killNpc(n, ang, byPlayer) {
   corpses.push({ v: randi(0, 2), x: n.x, y: n.y, ang: ang + rand(-0.4, 0.4), pal: n.pal, animal: n.human ? null : n.kind });
   bloodSplat(n.x, n.y, ang, n.kind === 'cow' ? 2 : n.human ? 1.5 : 0.7);
   if (n.human || n.kind === 'cow') { gore(n.x, n.y, ang, n.kind === 'cow' ? 2 : 1); gibs(n.x, n.y, ang, 5); }
-  const cp = corpses[corpses.length - 1]; cp.vx = Math.cos(ang) * 50; cp.vy = Math.sin(ang) * 50; cp.smear = true;
+  const cp = corpses[corpses.length - 1]; cp.vx = Math.cos(ang) * 50; cp.vy = Math.sin(ang) * 50; cp.smear = true; cp.blood = 2;
   AudioSys.sfx(n.kind === 'cow' ? 'moo' : 'death'); shake = Math.max(shake, 1.5);
+  if (byPlayer && dist(player.x, player.y, n.x, n.y) < 40) { heroBlood = Math.min(4.9, heroBlood + 0.6); player.blood = heroBlood; }
   if (n.human && byPlayer) { score = Math.max(0, score - 300); note = 'CIVILIAN −300'; noteTimer = 1.8; }
   scare(n.x, n.y, 260);
 }
@@ -1336,7 +1428,8 @@ function update(dt) {
   comboTimer -= dt; noteTimer -= dt;
   updatePlayer(dt);
   flowTimer -= dt; if (flowTimer <= 0) { computeFlow(); flowTimer = 0.2; }
-  updateEnemies(dt); updateNpcs(dt); updateBullets(dt); updateThrows(dt); updateItems(dt); updateParticles(dt); updateCorpses(dt); updateWorldFx(dt); if (redFlash > 0) redFlash -= dt;
+  updateEnemies(dt); updateNpcs(dt);
+  if (player.alive) trackFeet(player); for (const e of enemies) if (e.alive && !e.dog) trackFeet(e); for (const n of npcs) if (n.alive && n.human) trackFeet(n); updateBullets(dt); updateThrows(dt); updateItems(dt); updateParticles(dt); updateCorpses(dt); updateWorldFx(dt); if (redFlash > 0) redFlash -= dt;
   if (player.alive) {
     const tx = player.x + (mouse.x - W / 2) * 0.35, ty = player.y + (mouse.y - H / 2) * 0.35;
     const k = Math.min(1, dt * 8); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
@@ -1428,18 +1521,21 @@ function drawFires() {
 }
 const BURNT = { id: 'burnt', j: '#231a15', s: '#0e0907', hair: '#0a0705', skin: '#3a2218', legs: '#160f0c' };
 function drawActor(a, pal, wk, dead, scale) {
+  if (!dead) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(Math.round(a.x) + 1, Math.round(a.y) + 1.5, 5.5 * (scale || 1), 5 * (scale || 1), 0, 0, TAU); ctx.fill(); }
   ctx.save(); ctx.translate(Math.round(a.x), Math.round(a.y));
   let ang = a.ang;
   if (!dead && a.swing > 0) ang += -0.7 + 1.5 * (a.swing / 0.14);
   ctx.rotate(ang);
   if (scale && scale !== 1) ctx.scale(scale, scale);
-  if (!dead && wk !== 'tied') {
-    const s = Math.round(Math.sin(a.walk) * 2.5);
-    ctx.fillStyle = pal.legs; ctx.fillRect(s - 1, -3, 3, 2); ctx.fillRect(-s - 1, 1, 3, 2);
+  if (!dead && wk !== 'tied') {   // legs + shoes, stepping
+    const s = Math.round(Math.sin(a.walk) * 5) / 2, legs = pal.legs || '#1d1d22';
+    ctx.fillStyle = legs; ctx.fillRect(s - 2, -4, 3.5, 2.5); ctx.fillRect(-s - 2, 1.5, 3.5, 2.5);
+    ctx.fillStyle = '#121014'; ctx.fillRect(s + 1, -4, 1.5, 2.5); ctx.fillRect(-s + 1, 1.5, 1.5, 2.5);
   }
-  ctx.drawImage(getSprite(a.burnt ? BURNT : pal, wk), -16, -16);
+  const bl = Math.min(4, Math.floor(a.blood || 0));
+  ctx.drawImage(getSprite(a.burnt ? BURNT : pal, wk, a.burnt ? 0 : bl), -16, -16, 32, 32);
   if (wk === 'tied') { ctx.fillStyle = '#b8945a'; ctx.fillRect(-2, -7, 1, 15); ctx.fillRect(1, -7, 1, 15); ctx.fillRect(-4, -1, 2, 3); }
-  if (a.flash > 0) { const fx = (WEAP[wk] && WEAP[wk].len) || 10; ctx.fillStyle = '#ffe680'; ctx.fillRect(fx, -1, 3, 3); ctx.fillStyle = '#fff'; ctx.fillRect(fx, 0, 2, 1); }
+  if (a.flash > 0) { const fx = (WEAP[wk] && WEAP[wk].len) || 10; const fy = /^(pm|pistol|tt|aps|ray|zipgun)$/.test(wk) ? 1 : 3; ctx.fillStyle = '#ff9a30'; ctx.fillRect(fx, fy - 2, 4, 4); ctx.fillStyle = '#ffe680'; ctx.fillRect(fx, fy - 1, 3, 2); ctx.fillStyle = '#fff'; ctx.fillRect(fx, fy - 0.5, 2, 1); }
   ctx.restore();
   if (!dead && a.swing > 0 && WEAP[wk] && (WEAP[wk].melee || a.bash > 0)) {
     const r = (WEAP[wk].reach || 15) - 2; ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -1459,7 +1555,7 @@ function drawNpc(n) {
   if (!n.human) { drawAnimal(n, false); return; }
   if (n.state === 'cower') {
     ctx.save(); ctx.translate(Math.round(n.x + Math.sin(time * 50) * 0.6), Math.round(n.y)); ctx.rotate(n.ang);
-    ctx.drawImage(getSprite(n.pal, 'tied'), -16, -16); ctx.restore(); return;
+    ctx.drawImage(getSprite(n.pal, 'tied'), -16, -16, 32, 32); ctx.restore(); return;
   }
   const seated = (n.role === 'sitter' && n.state !== 'flee') || (n.role === 'act' && /^(tv|eat|toilet|drink)$/.test(n.act));
   drawActor(n, n.pal, 'none', seated);
@@ -1547,7 +1643,7 @@ function drawGuide() {
   ctx.restore();
 }
 function render() {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(RES, 0, 0, RES, 0, 0);
   ctx.fillStyle = '#0b0a0d'; ctx.fillRect(0, 0, W, H);
   if (!map) return;
   const sx = shake > 0 ? Math.round(rand(-shake, shake)) : 0, sy = shake > 0 ? Math.round(rand(-shake, shake)) : 0;
@@ -1583,7 +1679,7 @@ function render() {
     for (let k = 0; k <= n; k++) ctx.fillRect(Math.round(b.px + (b.x - b.px) * k / n), Math.round(b.py + (b.y - b.py) * k / n), 1, 1);
   }
   for (const q of particles) { ctx.fillStyle = q.col; ctx.fillRect(Math.round(q.x), Math.round(q.y), q.size, q.size); }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(RES, 0, 0, RES, 0, 0);
   renderLighting();
   drawFires();
   if (redFlash > 0) { ctx.fillStyle = `rgba(140,0,0,${Math.min(0.35, redFlash * 1.6)})`; ctx.fillRect(0, 0, W, H); }
@@ -1635,7 +1731,7 @@ function frame(now) {
 loadSection(0, 0, { weapon: 'knife', ammo: 0 }); phase = 'title'; hideMsg(); $('banner').classList.remove('on'); buildMenu();
 requestAnimationFrame(frame);
 
-window.__game = { mkEnemy,
+window.__game = { mkEnemy, getSprite, lookFor, PAL,
   get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires, liveProps, emitters }; },
   goto(li, si) { tiedDone = true; loadSection(li, si, { weapon: 'knife', ammo: 0 }); },
   step(n, input) { for (let i = 0; i < n; i++) { if (input) input(i); if (hitstop > 0) hitstop -= 1 / 60; else update(1 / 60); } render(); updateHud(); },
