@@ -1,17 +1,24 @@
 'use strict';
-// Original 8-bit post-punk style music + SFX, synthesized with WebAudio (no samples).
+// Original dark techno / darkwave music + SFX, synthesized with WebAudio (no samples).
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
+function seq16(src) { const g = new Array(128).fill(null); let s = 0; for (const n of src) { g[s] = n; s += n[1]; } return g; }
 function melGrid(src) { const g = new Array(128).fill(null); let s = 0; for (const n of src) { g[s] = n; s += n[1]; } return g; }
 // Two original dark techno / darkwave themes. 28 bars — 4 bars kick+bass, then hats/clap/pad,
 // then the cold arpeggio, then the lead (16 bars); loops bars 4..27.
 // prog: [root midi, minor?] per bar (4-bar cycle). mel: [midi, length in eighths], 128 eighths, midi 0 = rest.
 const SONGS = [
-  { // "Devetina" — A minor, 122 bpm, Am Am F E
-    bpm: 122, prog: [[33, 1], [33, 1], [29, 0], [28, 0]],
-    bass: [0, 0, 12, 0, 0, 12, 0, 7], cut: 420, arp: [0, 2, 1, 2, 3, 2, 1, 2],
-    mel: melGrid([[64, 6], [62, 2], [60, 4], [59, 4], [57, 8], [55, 4], [56, 4], [64, 6], [65, 2], [64, 4], [62, 4], [60, 6], [59, 2], [56, 8],
-      [69, 6], [67, 2], [65, 4], [64, 4], [62, 8], [60, 4], [62, 4], [64, 4], [60, 4], [57, 4], [59, 4], [56, 8]]),
+  { // "Devetina" — A minor techno/darkwave, 126 bpm, 16th grid, own arrangement (see playDevetina)
+    bpm: 126, div: 4, custom: true,
+    // 8-bar cycle: Am Am F F Dm Dm Bb E  (Neapolitan Bb -> E for the cold, ominous turn)
+    prog: [[33, 1], [33, 1], [29, 0], [29, 0], [26, 1], [26, 1], [34, 0], [28, 0]],
+    // rolling offbeat bass, 16ths: null = kick hole
+    bass: [null, 0, 0, 12, null, 0, 12, 0, null, 0, 0, 12, null, 7, 12, 0],
+    // main hook, 8 bars of 16ths
+    hook: seq16([[69, 6], [72, 6], [76, 4], [74, 4], [72, 4], [71, 8], [69, 6], [72, 6], [77, 4], [76, 8], [72, 8],
+      [74, 6], [77, 6], [81, 4], [79, 4], [77, 4], [76, 4], [74, 4], [74, 6], [77, 6], [70, 4], [68, 8], [71, 4], [64, 4]]),
+    // breakdown song line, long notes
+    slow: seq16([[76, 32], [77, 16], [76, 16], [74, 32], [74, 16], [71, 16]]),
   },
   { // "Pijaca" — D minor, 128 bpm, driving: Dm Bb Gm A
     bpm: 128, prog: [[26, 1], [34, 0], [31, 1], [33, 0]],
@@ -53,6 +60,18 @@ const AudioSys = {
     this.echoIn.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(wet); wet.connect(this.musicG);
     this.echoIn.connect(this.musicG);
     this.padBus.connect(this.echoIn);
+    // reverb (generated impulse) + sidechain duck bus for the custom track
+    const ir = c.createBuffer(2, Math.floor(c.sampleRate * 2.6), c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const a = ir.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3.2); }
+    this.dv = c.createGain(); this.dv.gain.value = 0.6; this.dv.connect(this.musicG);
+    this.duck = c.createGain(); this.duck.connect(this.dv);
+    this.verbIn = c.createGain(); const cv = c.createConvolver(); cv.buffer = ir; const vg = c.createGain(); vg.gain.value = 0.5;
+    this.verbIn.connect(cv); cv.connect(vg); vg.connect(this.duck);
+    this.rumbleIn = c.createGain(); const cv2 = c.createConvolver(); cv2.buffer = ir; const rl = c.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = 160; rl.Q.value = 2;
+    const rg = c.createGain(); rg.gain.value = 0.9; this.rumbleIn.connect(cv2); cv2.connect(rl); rl.connect(rg); rg.connect(this.duck);
+    this.dEcho = c.createGain(); const dl2 = c.createDelay(1); dl2.delayTime.value = 60 / 126 * 0.75;
+    const fb2 = c.createGain(); fb2.gain.value = 0.38; const lp2 = c.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 1800; const w2 = c.createGain(); w2.gain.value = 0.45;
+    this.dEcho.connect(dl2); dl2.connect(lp2); lp2.connect(fb2); fb2.connect(dl2); lp2.connect(w2); w2.connect(this.duck); w2.connect(this.verbIn); this.dEcho.connect(this.duck);
     const nb = c.createBuffer(1, c.sampleRate, c.sampleRate), d = nb.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.noiseBuf = nb;
@@ -83,7 +102,7 @@ const AudioSys = {
     this.timer = setInterval(() => this.sched(), 25);
   },
   sched() {
-    while (this.next < this.ctx.currentTime + 0.15) { const e8 = 60 / this.song.bpm / 2; this.playStep(this.step, this.next, e8); this.next += e8; this.step++; }
+    while (this.next < this.ctx.currentTime + 0.15) { const S = this.song, e8 = 60 / S.bpm / (S.div || 2); if (S.custom) this.playDevetina(this.step, this.next, e8); else this.playStep(this.step, this.next, e8); this.next += e8; this.step++; }
   },
   playStep(s, t, e8) {
     const raw = Math.floor(s / 8);
@@ -116,6 +135,105 @@ const AudioSys = {
     if (bar >= 12) {
       const n = S.mel[(bar - 12) * 8 + i];
       if (n && n[0]) { this.tone(this.p12, mtof(n[0]), t, e8 * n[1] * 0.95, 0.055, this.echoIn, null, true); this.tone('sawtooth', mtof(n[0] - 12) * 1.003, t, e8 * n[1] * 0.95, 0.025, this.padBus, null, true); }
+    }
+  },
+  // multi-oscillator voice: o = {waves, det (cents), atk, rel, cut, cutEnd, q, verb, echo, dry}
+  voice(t, f, dur, vol, o) {
+    const c = this.ctx, g = c.createGain(), atk = o.atk || 0.004, rel = o.rel || 0.06, waves = o.waves || ['sawtooth'], det = o.det || [0];
+    let out = g;
+    if (o.cut) {
+      const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = o.q || 1;
+      fl.frequency.setValueAtTime(o.cut, t); if (o.cutEnd) fl.frequency.exponentialRampToValueAtTime(o.cutEnd, t + atk + dur);
+      g.connect(fl); out = fl;
+    }
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk);
+    g.gain.setValueAtTime(vol, t + atk + dur * 0.6); g.gain.exponentialRampToValueAtTime(vol * 0.6, t + atk + dur);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + atk + dur + rel);
+    for (const w of waves) for (const d of det) {
+      const os = c.createOscillator(); if (typeof w === 'string') os.type = w; else os.setPeriodicWave(w);
+      os.frequency.setValueAtTime(f, t); os.detune.value = d; os.connect(g); os.start(t); os.stop(t + atk + dur + rel + 0.05);
+    }
+    if (o.dry !== 0) out.connect(this.duck);
+    const send = (node, amt) => { if (!amt) return; const sg = c.createGain(); sg.gain.value = amt; out.connect(sg); sg.connect(node); };
+    send(this.verbIn, o.verb); send(this.dEcho, o.echo);
+  },
+  // "Devetina": intro 8 | groove 8 | hook 16 | breakdown 8 | drop 16, then loops groove..drop
+  playDevetina(s, t, st) {
+    const S = this.song, raw = Math.floor(s / 16), bar = raw < 56 ? raw : 8 + ((raw - 8) % 48), i = s % 16;
+    const sec = bar < 8 ? 'in' : bar < 16 ? 'gr' : bar < 32 ? 'hk' : bar < 40 ? 'br' : 'dr';
+    const [root, minor] = S.prog[bar % 8], third = minor ? 3 : 4, M = this.dv, beat = i % 4 === 0;
+    const full = sec === 'gr' || sec === 'hk' || sec === 'dr', b4 = bar % 4;
+    // ---- kick (+ sidechain duck + reverb rumble)
+    const fillGap = sec === 'hk' && bar === 31 && i >= 12;
+    if (beat && (full && !fillGap || sec === 'in')) {
+      if (sec === 'in') this.tone('sine', 95, t, 0.3, bar < 4 ? 0.45 : 0.6, M, 38);
+      else {
+        this.tone('sine', 160, t, 0.32, 1.0, M, 40); this.tone('triangle', 900, t, 0.012, 0.25, M, 200);
+        const kg = this.rumbleIn, rs = this.ctx.createGain(); rs.gain.value = 0.5; // feed the rumble
+        const o = this.ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.2);
+        rs.gain.setValueAtTime(0.5, t); rs.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); o.connect(rs); rs.connect(kg); o.start(t); o.stop(t + 0.3);
+        const dg = this.duck.gain; dg.cancelScheduledValues(t); dg.setValueAtTime(0.3, t); dg.setTargetAtTime(1, t + 0.03, 0.07);
+      }
+    }
+    // ---- rolling reese bass + sub
+    const bo = S.bass[i];
+    if ((full || sec === 'in' && bar >= 4) && bo !== null) {
+      const sweep = sec === 'dr' ? 520 + 900 * (b4 * 16 + i) / 64 : sec === 'in' ? 160 + 40 * (bar - 4) : sec === 'gr' ? 260 + 30 * (bar - 8) : 480;
+      this.voice(t, mtof(root + bo), st * 0.8, 0.09, { waves: ['sawtooth'], det: [-16, 16], cut: sweep * 1.8, cutEnd: sweep, q: 7, rel: 0.03 });
+      if (sec !== 'in') this.voice(t, mtof(root + (bo === 12 ? 12 : 0)), st * 0.85, 0.2, { waves: ['sine'], rel: 0.02 });
+    }
+    if (sec === 'br' && i === 0) this.voice(t, mtof(root), st * 15, 0.14, { waves: ['sawtooth'], det: [-18, 18], cut: 220, cutEnd: 520, q: 4, atk: 0.2, rel: 0.4 });
+    // ---- hats, ride, clap, snare roll
+    if (full || sec === 'in' && bar >= 4) {
+      const acc = i % 4 === 2 ? 1 : i % 2 ? 0.45 : 0.6;
+      this.noise(t, 0.025, (sec === 'in' ? 0.025 : 0.045) * acc, 'highpass', 9000, M);
+      if (i % 4 === 2 && sec !== 'gr' && sec !== 'in') this.noise(t, 0.16, 0.06, 'highpass', 7000, M);
+      if (sec === 'dr' && beat) this.noise(t, 0.4, 0.03, 'bandpass', 6500, M, 3);
+    }
+    if (full && (i === 4 || i === 12)) {
+      for (let k = 0; k < 3; k++) this.noise(t + k * 0.011, 0.18 - k * 0.03, 0.2, 'bandpass', 1250 + k * 120, M, 1.3);
+      this.noise(t, 0.2, 0.2, 'bandpass', 1300, this.verbIn, 1.2);
+    }
+    if (sec === 'hk' && bar === 31 && i >= 8 || sec === 'br' && bar >= 38) {
+      const roll = bar === 39 ? 1 : bar === 38 ? (i % 2 === 0) : (i % 2 === 0);
+      if (roll) { const v = sec === 'br' ? 0.06 + 0.16 * ((bar - 38) * 16 + i) / 32 : 0.1 + 0.012 * (i - 8); this.noise(t, 0.09, v, 'bandpass', 1800, M, 1); this.noise(t, 0.1, v * 0.6, 'bandpass', 1800, this.verbIn, 1); }
+    }
+    // ---- crash at section starts, risers before them
+    if (i === 0 && (bar === 8 || bar === 16 || bar === 40 || raw >= 56 && bar === 8)) { this.noise(t, 2.2, 0.12, 'highpass', 5000, M); this.noise(t, 1.5, 0.1, 'highpass', 4000, this.verbIn); this.tone('sine', 55, t, 1.4, 0.35, M, 30); }
+    if (i === 0 && (bar === 7 || bar === 15 || bar === 38)) {
+      const len = st * 16 * (bar === 38 ? 2 : 1), c = this.ctx, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      n.buffer = this.noiseBuf; n.loop = true; f.type = 'bandpass'; f.Q.value = 4; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(7000, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + len); g.gain.linearRampToValueAtTime(0, t + len + 0.02);
+      n.connect(f); f.connect(g); g.connect(M); g.connect(this.verbIn); n.start(t); n.stop(t + len + 0.05);
+    }
+    // ---- pads (slow attack, detuned, through reverb)
+    if (i === 0 && sec !== 'gr') {
+      const lvl = sec === 'in' ? 0.012 : sec === 'br' ? 0.03 : 0.016, cut = sec === 'in' ? 500 + 120 * bar : sec === 'br' ? 900 + 300 * (bar - 32) : 1400;
+      for (const n of [root + 12, root + 12 + third, root + 19, root + 24]) this.voice(t, mtof(n + 12), st * 15, lvl, { det: [-10, 0, 11], cut, atk: sec === 'in' ? 1.2 : 0.35, rel: 0.6, verb: 0.6 });
+    }
+    // ---- chord stabs in the drop (offbeat, echoed)
+    if (sec === 'dr' && (i === 6 || i === 14 && b4 % 2 === 1)) for (const n of [root + 24, root + 24 + third, root + 31])
+      this.voice(t, mtof(n), st * 0.6, 0.028, { det: [-8, 8], cut: 2600, cutEnd: 600, q: 5, rel: 0.05, echo: 0.8, verb: 0.3 });
+    // ---- metal-pipe bell: sparse in intro, arpeggio later
+    const tones = [root + 36, root + 36 + third, root + 43, root + 48];
+    const arpOn = sec === 'hk' || sec === 'dr' || sec === 'br' && i % 4 === 0, introPing = sec === 'in' && i === 10 && bar % 2 === 1;
+    if (arpOn || introPing) {
+      const n = introPing ? root + 48 + third : tones[[0, 2, 1, 3, 2, 1, 3, 2][(i + bar) % 8]];
+      this.voice(t, mtof(n), st * 0.5, sec === 'br' ? 0.05 : 0.032, { waves: ['triangle'], rel: 0.25, echo: 0.6, verb: 0.4 });
+      this.voice(t, mtof(n) * 2.76, st * 0.2, 0.01, { waves: ['sine'], rel: 0.15, echo: 0.3, dry: introPing ? 1 : 0 });
+    }
+    // ---- lead: dark detuned saw+pulse with filter pluck
+    if (sec === 'hk' || sec === 'dr') {
+      const n = S.hook[((bar - (sec === 'hk' ? 16 : 40)) % 8) * 16 + i];
+      if (n) {
+        const up = sec === 'dr' ? 12 : 0, d = st * n[1] * 0.92;
+        this.voice(t, mtof(n[0] + up - 12), d, 0.05, { waves: ['sawtooth', this.p25], det: [-9, 9], cut: 3200, cutEnd: 900, q: 3, rel: 0.12, echo: 0.55, verb: 0.35 });
+        if (sec === 'dr' || bar >= 24) this.voice(t, mtof(n[0] + up), d, 0.022, { waves: [this.p12], cut: 2400, rel: 0.1, echo: 0.5 });
+      }
+    }
+    if (sec === 'br') {
+      const n = S.slow[(bar - 32) * 16 + i];
+      if (n) this.voice(t, mtof(n[0]), st * n[1] * 0.95, 0.045, { waves: ['sawtooth'], det: [-12, 12], cut: 1300, q: 2, atk: 0.4, rel: 0.8, verb: 0.9, echo: 0.4 });
     }
   },
   toggleMusic() {
