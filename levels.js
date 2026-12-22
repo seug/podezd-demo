@@ -50,15 +50,15 @@ class MB {
 // The way down changes every floor and only opens once everyone on the floor is dead.
 const EXIT_PLAN = { 9: 'stairs', 8: 'fire', 7: 'lift', 6: 'hole', 5: 'balcony', 4: 'stairs', 3: 'hole', 2: 'fire', 1: 'front' };
 const KH_EN = {
-  9: { thug: 4, gopnik: 2, gunman: 1, dog: 1 },
-  8: { thug: 3, gopnik: 2, gunman: 2, bratok: 1, dog: 1 },
-  7: { thug: 3, gunman: 2, bratok: 1, brute: 1, grenadier: 1, dog: 2 },
-  6: { thug: 3, gopnik: 2, gunman: 2, rifleman: 1, brute: 1, dog: 1 },
-  5: { cop: 3, omon: 1, thug: 3, gunman: 2, bratok: 1, dog: 1 },
-  4: { thug: 3, gunman: 2, rifleman: 2, brute: 1, grenadier: 1, dog: 2, gopnik: 1 },
-  3: { cop: 3, omon: 2, thug: 2, gunman: 2, bratok: 2, grenadier: 1 },
-  2: { thug: 3, gunman: 2, rifleman: 2, brute: 2, grenadier: 1, bratok: 1, dog: 2 },
-  1: { cop: 4, omon: 3, thug: 2, gunman: 2, rifleman: 1, bratok: 1 },
+  9: { thug: 2, skin: 1, bomzh: 1, gopnik: 2, gunman: 1, dog: 1 },
+  8: { thug: 2, skin: 1, gopnik: 2, gunman: 1, kozhan: 1, bratok: 1, dog: 1 },
+  7: { thug: 2, bomzh: 1, gunman: 1, kozhan: 1, bratok: 1, brute: 1, grenadier: 1, dog: 2 },
+  6: { thug: 2, skin: 1, gopnik: 2, gunman: 1, kozhan: 1, rifleman: 1, brute: 1, dog: 1 },
+  5: { cop: 3, omon: 1, thug: 2, bomzh: 1, gunman: 2, bratok: 1, dog: 1 },
+  4: { thug: 2, skin: 1, gunman: 1, kozhan: 1, rifleman: 1, vet: 1, brute: 1, grenadier: 1, dog: 2, gopnik: 1 },
+  3: { cop: 3, omon: 2, thug: 2, kozhan: 2, bratok: 2, grenadier: 1 },
+  2: { thug: 2, skin: 1, gunman: 1, kozhan: 1, rifleman: 1, vet: 1, brute: 2, grenadier: 1, bratok: 1, dog: 2 },
+  1: { cop: 4, omon: 3, thug: 2, kozhan: 2, vet: 1, bratok: 1 },
 };
 const CIV_N = { 9: 1, 8: 3, 7: 2, 6: 4, 5: 2, 4: 3, 3: 2, 2: 2, 1: 3 };
 const exitInfo = n => ({ type: EXIT_PLAN[n], flat: (n * 7 + 3) % 9 });
@@ -195,16 +195,26 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ======================================================================= Level 2: РЫНОК
 const MZ = [
-  { name: 'Povrće', dark: 0.05, open: true, fill: 'veg', en: [['thug', 3], ['gopnik', 1], ['gunman', 1]] },
-  { name: 'Životinje', dark: 0.12, open: true, fill: 'pets', en: [['thug', 2], ['dog', 2], ['gopnik', 1]] },
-  { name: 'Ptice', dark: 0.2, open: true, fill: 'birds', en: [['thug', 3], ['gunman', 1], ['dog', 1], ['gopnik', 1]] },
-  { name: 'Meso', dark: 0.3, open: true, fill: 'meat', floor: ';', en: [['thug', 3], ['gunman', 1], ['bratok', 1]] },
-  { name: 'Stoka', dark: 0.4, open: true, fill: 'cows', floor: '%', aisle: '%', en: [['cop', 2], ['omon', 1], ['thug', 2], ['gunman', 1]] },
-  { name: 'Blato', dark: 0.52, open: false, fill: 'junk', floor: '%', aisle: '%', en: [['gopnik', 2], ['brute', 1], ['grenadier', 1], ['dog', 1]] },
-  { name: 'Buvljak', dark: 0.62, open: false, fill: 'weird', en: [['rifleman', 1], ['gunman', 2], ['thug', 2], ['brute', 1]] },
-  { name: 'Meteoriti', dark: 0.72, open: false, fill: 'meteor', en: [['rifleman', 2], ['grenadier', 1], ['thug', 2]] },
-  { name: 'Nije odavde', dark: 0.8, open: false, fill: 'alien', en: [['omon', 2], ['cop', 2], ['rifleman', 1], ['bratok', 2]] },
-  { name: 'Kraj reda', dark: 0.86, open: false, fill: 'end', en: [['brute', 2], ['rifleman', 1], ['grenadier', 1], ['bratok', 1]] },
+  { name: 'Povrće', dark: 0.05, open: true, fill: 'veg', race: 'kupus', en: [['kupus', 2], ['thug', 2], ['gopnik', 1], ['gunman', 1]],
+    goods: ['crate', 'crate', 'sack', 'cart'], dec: ['leaf', 'leaf', 'trash', 'paper', 'butt'] },
+  { name: 'Životinje', dark: 0.12, open: true, fill: 'pets', race: 'psoglav', en: [['psoglav', 2], ['thug', 1], ['dog', 2], ['gopnik', 1]],
+    goods: ['cage', 'cage', 'aquarium'], dec: ['straw', 'feather', 'dirt', 'trash'] },
+  { name: 'Ptice', dark: 0.2, open: true, fill: 'birds', race: 'ptica', en: [['ptica', 3], ['thug', 1], ['gunman', 1], ['skin', 1]],
+    goods: ['cage', 'cage', 'sack'], dec: ['feather', 'feather', 'seeds', 'straw', 'manure'] },
+  { name: 'Meso', dark: 0.3, open: true, fill: 'meat', floor: ';', race: 'mesar', en: [['mesar', 3], ['thug', 1], ['kozhan', 1], ['bratok', 1]],
+    goods: ['carcass', 'carcass', 'butcher', 'carcass'], dec: ['blood', 'blood', 'puddle', 'trash'] },
+  { name: 'Stoka', dark: 0.4, open: true, fill: 'cows', floor: '%', aisle: '%', race: 'bik', en: [['bik', 2], ['cop', 2], ['omon', 1], ['thug', 1], ['gunman', 1]],
+    goods: ['hay', 'hay', 'trough', 'milk', 'fence'], dec: ['manure', 'manure', 'straw', 'dirt', 'puddle'] },
+  { name: 'Blato', dark: 0.52, open: false, fill: 'junk', floor: '%', aisle: '%', race: 'blatar', en: [['blatar', 3], ['bomzh', 1], ['brute', 1], ['grenadier', 1], ['dog', 1]],
+    goods: ['tyre', 'scrap', 'bags', 'barrel'], dec: ['puddle', 'oil', 'trash', 'glass', 'bottle', 'dirt'] },
+  { name: 'Buvljak', dark: 0.62, open: false, fill: 'weird', race: 'tvglav', en: [['tvglav', 3], ['rifleman', 1], ['kozhan', 1], ['thug', 1], ['brute', 1]],
+    goods: ['radio', 'tvpile', 'scrap', 'tvpile'], dec: ['paper', 'trash', 'glass', 'ash', 'cable'] },
+  { name: 'Meteoriti', dark: 0.72, open: false, fill: 'meteor', race: 'magma', en: [['magma', 3], ['rifleman', 1], ['grenadier', 1], ['vet', 1]],
+    goods: ['meteor', 'meteor', 'crystal', 'scrap'], dec: ['ash', 'ash', 'dirt', 'glass'] },
+  { name: 'Nije odavde', dark: 0.8, open: false, fill: 'alien', race: 'vanzem', en: [['vanzem', 3], ['omon', 1], ['cop', 1], ['rifleman', 1], ['bratok', 1]],
+    goods: ['alienjar', 'alienjar', 'alienbody', 'crystal'], dec: ['slime', 'slime', 'tentacle', 'ash'] },
+  { name: 'Kraj reda', dark: 0.86, open: false, fill: 'end', race: 'vanzem', en: [['vanzem', 2], ['magma', 1], ['brute', 1], ['vet', 1], ['grenadier', 1], ['bratok', 1]],
+    goods: ['bags', 'scrap', 'barrel', 'tyre', 'alienjar'], dec: ['tentacle', 'slime', 'trash', 'blood', 'ash'] },
 ];
 const GAPS = new Set([4, 5, 12, 13]);
 function stallRows(m, x0, r, cv, goods, sellers, density = 0.42, sides = [true, false]) {
@@ -246,8 +256,10 @@ const FILL = {
     animals(m, x0, r, 'chicken', 6, 8, 14, 5); scatterZone(m, x0, r, ['feather', 'feather', 'seeds', 'straw', 'manure'], 60);
   },
   meat(m, x0, r) {
-    stallRows(m, x0, r, 'meat', (x, y) => m.prop(r() < 0.65 ? 'carcass' : 'butcher', x, y), ['butcher'], 0.5);
-    scatterZone(m, x0, r, ['blood', 'blood', 'puddle', 'trash'], 30); animals(m, x0, r, 'dog', 1);
+    stallRows(m, x0, r, 'meat', (x, y) => m.prop(r() < 0.7 ? 'carcass' : 'butcher', x, y), ['butcher', 'butcher', 'babka'], 0.78);
+    aisleProps(m, x0, r, ['carcass', 'butcher', 'carcass'], 5);
+    for (let k = 0; k < 2; k++) { const s = m.freeSpot(x0 + 1, 9, x0 + 17, 13, r); if (s) m.npc('butcher', s.x, s.y, { role: 'act', act: 'smoke', ang: r() * 6.28 }); }
+    scatterZone(m, x0, r, ['blood', 'blood', 'blood', 'puddle', 'trash', 'blood'], 70); animals(m, x0, r, 'dog', 2); animals(m, x0, r, 'cat', 1);
   },
   cows(m, x0, r) {
     stallRows(m, x0, r, 'dairy', (x, y) => m.prop(pick(r, ['milk', 'milk', 'hay', 'sack']), x, y), ['babka', 'worker'], 0.4, [true]);
@@ -358,11 +370,17 @@ function marketBlock(z, rng, o) {
   }
   if (z.dark < 0.45) for (const [dx, y] of [[8, 4], [8, 18]]) m.light((x0 + dx) * 16, y * 16, 80, [255, 220, 170], 0.6, 0);
   if (o.last) for (let y = 0; y < H; y++) for (let x = 17; x < W; x++) m.res(x, y);
-  FILL[z.fill](m, x0, rng, z);
+  const lay = o.layout || 'stalls';
+  if (lay === 'stalls') FILL[z.fill](m, x0, rng, z);
+  else marketLayout(m, z, rng, lay);
+  scatterZone(m, x0, rng, z.dec, 30);
   // start block: 2 knife/pipe guys, away from the entrance; later blocks: some of the zone's crew
   const crew = [];
-  if (o.first) crew.push('thug', 'thug');
-  else { for (const [kind, cnt] of z.en) for (let k = 0; k < cnt; k++) crew.push(kind); while (crew.length > o.crew) crew.splice(rng() * crew.length | 0, 1); }
+  if (o.first) crew.push(MELEE_RACE.has(z.race) ? z.race : 'thug', 'thug');
+  else {
+    const pool = []; for (const [kind, cnt] of z.en) for (let k = 0; k < cnt; k++) if (kind !== z.race || k > 0) pool.push(kind);
+    crew.push(z.race); while (crew.length < o.crew && pool.length) crew.push(pool.splice(rng() * pool.length | 0, 1)[0]);
+  }
   for (const kind of crew) {
     const xa = x0 + (o.first ? 12 : 0), inAisle = !o.first && rng() < 0.5;
     const s = inAisle ? m.freeSpot(xa + 2, 9, x0 + 17, 13, rng) : (rng() < 0.5 ? m.freeSpot(xa, 1, x0 + 17, 6, rng) : m.freeSpot(xa, 16, x0 + 17, 20, rng));
@@ -371,8 +389,16 @@ function marketBlock(z, rng, o) {
     if (inAisle && !chic && rng() < 0.6) eo.patrol = { x: Math.min(17, s.x + 4 + (rng() * 5 | 0)), y: s.y };
     m.enemy(kind, s.x, s.y, null, eo);
   }
-  const shoppers = z.dark < 0.45 ? 3 : z.dark < 0.7 ? 1 : 0;
-  for (let k = 0; k < shoppers; k++) { const s = m.freeSpot(x0 + 1, 9, x0 + 17, 13, rng); if (!s) continue; if (rng() < 0.3) m.npc('worker', s.x, s.y, { role: 'act', act: 'smoke', ang: rng() * 6.28 }); else m.npc('buyer', s.x, s.y, { role: 'wander', wr: 5 }); }
+  const shoppers = z.dark < 0.45 ? 6 : z.dark < 0.7 ? 4 : 3;
+  for (let k = 0; k < shoppers; k++) {
+    const s = rng() < 0.6 ? m.freeSpot(x0 + 1, 9, x0 + 17, 13, rng) : m.freeSpot(x0 + 1, 1, x0 + 17, 20, rng); if (!s) continue;
+    const q = rng();
+    if (z.dark >= 0.7) m.npc(q < 0.6 ? 'weird' : 'drunk', s.x, s.y, q < 0.6 ? { role: 'wander', wr: 4 } : { role: 'act', act: 'drink', ang: rng() * 6.28 });
+    else if (q < 0.2) m.npc('worker', s.x, s.y, { role: 'act', act: 'smoke', ang: rng() * 6.28 });
+    else if (q < 0.32) m.npc('drunk', s.x, s.y, { role: 'act', act: 'drink', ang: rng() * 6.28 });
+    else if (q < 0.45) m.npc('babka', s.x, s.y, { role: 'wander', wr: 3 });
+    else m.npc('buyer', s.x, s.y, { role: 'wander', wr: 6 });
+  }
   if (o.last) marketExit(m, o.exit);
   return m;
 }
@@ -407,26 +433,74 @@ function marketExit(m, type) {
       m.carve(ex, 9, 4, 5, ','); m.trigger(ex + 2, 9, 2, 5, 'next'); m.light((ex + 3) * 16, 11.5 * 16, 110, [230, 255, 255], 1, 0); break;
   }
 }
+const MELEE_RACE = new Set(['kupus', 'psoglav', 'ptica', 'mesar', 'bik', 'blatar', 'magma']);
+// alternative block layouts: a yard of kiosks with narrow alleys, or a covered hall with pillars and stall islands
+function marketLayout(m, z, r, lay) {
+  const fl = z.floor || ',';
+  m.carve(1, 1, 19, 20, lay === 'hall' ? (z.floor === '%' ? '%' : ';') : (z.aisle || fl));
+  const seller = (x, y, ang) => { if (m.canStand(x, y) && r() < 0.7) m.npc(pick(r, z.dark > 0.6 ? ['weird', 'drunk'] : ['babka', 'trader', 'babka']), x, y, { role: 'seller', ang }); };
+  const goods = (x, y) => m.prop(pick(r, z.goods), x, y);
+  if (lay === 'yard') {
+    for (const x of [3, 8, 16]) for (const y of [2, 5, 16, 19]) {
+      if (r() < 0.2) continue;
+      m.wall(x, y, 3, 2);
+      if (r() < 0.6) m.light((x + 1.5) * 16, (y + (y < 10 ? 2.5 : -0.5)) * 16, 50, z.dark > 0.6 ? [120, 255, 170] : [255, 220, 150], 0.7, z.dark > 0.45 ? 1 : 0);
+      const fy = y < 10 ? y + 2 : y - 1;   // kiosk window faces the aisle
+      if (m.canProp(x + 1, fy, 1, 1) && r() < 0.6) goods(x + 1, fy);
+      seller(x + 1, y < 10 ? y - 1 : y + 2, y < 10 ? Math.PI / 2 : -Math.PI / 2);
+    }
+    for (let k = 0; k < 10; k++) { const s = m.freeSpot(1, 1, 18, 20, r); if (s) m.prop(pick(r, ['bags', 'bags', 'crate', 'tyre', 'barrel', 'cart']), s.x, s.y); }
+    if (z.dark > 0.3) { const s = m.freeSpot(3, 1, 16, 20, r); if (s) m.prop('barrelfire', s.x, s.y); }
+  } else {
+    for (const x of [4, 8, 11, 17]) for (const y of [3, 7, 15, 19]) m.wall(x, y, 1, 1);
+    for (const [x, y] of [[5, 4], [5, 16], [15, 4], [15, 16]]) {
+      for (let dx = 0; dx < 2; dx++) for (let dy = 0; dy < 2; dy++) { if (dx === 1 && dy === 1) continue; goods(x + dx, y + dy); }
+      seller(x + 2, y + 1, Math.PI);
+    }
+    for (const [x, y] of [[6, 5], [16, 5], [6, 17], [16, 17]]) m.light(x * 16, y * 16, 70, z.dark > 0.6 ? [150, 255, 190] : [255, 230, 190], 0.6, z.dark > 0.45 ? 1 : 0);
+    for (let k = 0; k < 6; k++) { const s = m.freeSpot(1, 1, 18, 20, r); if (s) goods(s.x, s.y); }
+  }
+  if (z.fill === 'pets') { animals(m, 1, r, 'dog', 1, 1, 20); animals(m, 1, r, 'cat', 2, 1, 20); }
+  if (z.fill === 'birds') animals(m, 1, r, 'chicken', 6, 1, 20, 6);
+  if (z.fill === 'cows') animals(m, 1, r, 'cow', 2, 1, 20, 5);
+  if (z.fill === 'meat') { for (let k = 0; k < 8; k++) { const s = m.freeSpot(1, 1, 18, 20, r); if (s) m.prop('carcass', s.x, s.y); } }
+  for (let k = 0; k < 6; k++) m.deco('cable', (1 + r() * 18) * 16, (1 + r() * 19) * 16);
+}
 function buildMarket(si) {
   const P = PIJ[si], rng = mkRng(4242 + si * 977), zA = MZ[P.z[0]], zB = MZ[P.z[1]];
   const len = si < 3 ? 4 : 5, path = marketPath(rng, len);
   const m = new MB(PG.cols * PG.cw + 4, PG.rows * PG.ch + 1);
   m.label = `${si + 1}. ${zA.name}`;
   m.ambient = (zA.dark + zB.dark) / 2;
-  path.forEach(([cx, cy], k) => {
-    const conn = {};
-    for (const q of [path[k - 1], path[k + 1]]) if (q) conn[q[0] > cx ? 'E' : q[0] < cx ? 'W' : q[1] > cy ? 'S' : 'N'] = true;
-    const z = k < len / 2 ? zA : zB, first = k === 0, last = k === len - 1;
-    blit(m, marketBlock(z, rng, { conn, first, last, exit: P.exit, crew: last ? 4 : 3 }), cx * PG.cw, cy * PG.ch);
-    const ox = cx * PG.cw, oy = cy * PG.ch;
-    if (first) m.start = { x: (ox + 2) * 16 + 8, y: (oy + 11) * 16 + 8, ang: conn.E ? 0 : conn.N ? -Math.PI / 2 : conn.S ? Math.PI / 2 : Math.PI };
-    // open the shared wall towards the next block
-    const nx = path[k + 1];
-    if (nx) {
-      if (nx[0] !== cx) { const wx = Math.max(nx[0], cx) * PG.cw; m.carve(wx, oy + 10, 1, 3, z.aisle || ','); }
-      else { const wy = Math.max(nx[1], cy) * PG.ch; m.carve(ox + 13, wy, 2, 1, z.aisle || ','); }
+  // graph: the main path, a few extra openings between neighbouring blocks (loops), and a dead-end side yard
+  const key = c => c[0] + ',' + c[1], nodes = path.map((c, k) => ({ c, k, z: k < len / 2 ? zA : zB, first: k === 0, last: k === len - 1 }));
+  const edges = []; for (let k = 0; k + 1 < len; k++) edges.push([nodes[k], nodes[k + 1]]);
+  for (let i = 0; i < len; i++) for (let j = i + 2; j < len; j++) {
+    const a = path[i], b = path[j];
+    if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1 && rng() < 0.7) edges.push([nodes[i], nodes[j]]);
+  }
+  const used = new Set(path.map(key));
+  for (let k = 1; k < len - 1 && nodes.length === len; k++) {
+    const [cx, cy] = path[(k + (si % 2)) % (len - 2) + 1];
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0]]) {
+      const c = [cx + dx, cy + dy]; if (c[0] < 0 || c[1] < 0 || c[0] >= PG.cols || c[1] >= PG.rows || used.has(key(c))) continue;
+      const br = { c, k: -1, z: zB, side: true }; nodes.push(br); edges.push([nodes.find(n => key(n.c) === key([cx, cy])), br]); used.add(key(c)); break;
     }
-  });
+  }
+  const side = (a, b) => b.c[0] > a.c[0] ? 'E' : b.c[0] < a.c[0] ? 'W' : b.c[1] > a.c[1] ? 'S' : 'N';
+  for (const n of nodes) n.conn = {};
+  for (const [a, b] of edges) { a.conn[side(a, b)] = true; b.conn[side(b, a)] = true; }
+  for (const n of nodes) {
+    const [cx, cy] = n.c, ox = cx * PG.cw, oy = cy * PG.ch;
+    const layout = n.first || n.last ? 'stalls' : pick(rng, ['stalls', 'yard', 'hall', 'yard']);
+    blit(m, marketBlock(n.z, rng, { conn: n.conn, first: n.first, last: n.last, exit: P.exit, crew: n.side ? 2 : 3, layout }), ox, oy);
+    if (n.first) m.start = { x: (ox + 2) * 16 + 8, y: (oy + 11) * 16 + 8, ang: n.conn.E ? 0 : n.conn.N ? -Math.PI / 2 : n.conn.S ? Math.PI / 2 : Math.PI };
+  }
+  for (const [a, b] of edges) {   // open the shared walls
+    const [ax, ay] = a.c, [bx, by] = b.c, f = a.z.aisle || ',';
+    if (ax !== bx) m.carve(Math.max(ax, bx) * PG.cw, ay * PG.ch + 10, 1, 3, f);
+    else m.carve(ax * PG.cw + 13, Math.max(ay, by) * PG.ch, 2, 1, f);
+  }
   return m;
 }
 
