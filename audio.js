@@ -9,7 +9,7 @@ function melGrid(src) { const g = new Array(128).fill(null); let s = 0; for (con
 // prog: [root midi, minor?] per bar (4-bar cycle). mel: [midi, length in eighths], 128 eighths, midi 0 = rest.
 const SONGS = [
   { // "Devetina" — A minor techno/darkwave, 126 bpm, 16th grid, own arrangement (see playDevetina)
-    bpm: 126, div: 4, custom: true,
+    name: 'Devetina', bpm: 126, div: 4, custom: true,
     // 8-bar cycle: Am Am F F Dm Dm Bb E  (Neapolitan Bb -> E for the cold, ominous turn)
     prog: [[33, 1], [33, 1], [29, 0], [29, 0], [26, 1], [26, 1], [34, 0], [28, 0]],
     // rolling offbeat bass, 16ths: null = kick hole
@@ -21,10 +21,28 @@ const SONGS = [
     slow: seq16([[76, 32], [77, 16], [76, 16], [74, 32], [74, 16], [71, 16]]),
   },
   { // "Pijaca" — D minor, 128 bpm, driving: Dm Bb Gm A
-    bpm: 128, prog: [[26, 1], [34, 0], [31, 1], [33, 0]],
+    name: 'Pijaca', bpm: 128, prog: [[26, 1], [34, 0], [31, 1], [33, 0]],
     bass: [0, 12, 0, 12, 0, 12, 10, 12], cut: 520, arp: [3, 1, 2, 0, 2, 1, 3, 2], acid: true,
     mel: melGrid([[62, 2], [65, 2], [69, 4], [70, 4], [69, 2], [65, 2], [67, 8], [62, 4], [64, 4], [61, 8], [0, 24],
       [69, 2], [70, 2], [72, 4], [74, 4], [72, 2], [70, 2], [69, 8], [67, 4], [65, 4], [64, 4], [61, 4], [0, 24]]),
+  },
+  { // "Podrum" — E minor, 132 bpm, harder and more repetitive: Em Em C D Em Em C B
+    name: 'Podrum', bpm: 132, div: 4, custom: true,
+    prog: [[28, 1], [28, 1], [24, 0], [26, 0], [28, 1], [28, 1], [24, 0], [35, 0]],
+    bass: [null, 0, 12, 0, null, 12, 0, 12, null, 0, 12, 0, null, 10, 12, 7],
+    hook: seq16([[76, 2], [79, 2], [76, 2], [74, 2], [71, 4], [74, 4], [76, 2], [79, 2], [83, 4], [81, 4], [79, 4],
+      [76, 2], [79, 2], [76, 2], [74, 2], [72, 4], [76, 4], [74, 4], [78, 4], [81, 8],
+      [76, 2], [79, 2], [76, 2], [74, 2], [71, 4], [74, 4], [76, 2], [79, 2], [83, 4], [86, 4], [83, 4],
+      [84, 4], [83, 4], [79, 4], [76, 4], [75, 8], [78, 4], [71, 4]]),
+    slow: seq16([[79, 32], [76, 16], [78, 16], [79, 32], [76, 16], [75, 16]]),
+  },
+  { // "Hladno" — D minor, 116 bpm, slower and more melodic darkwave: Dm Bb F C Dm Bb Gm A
+    name: 'Hladno', bpm: 116, div: 4, custom: true,
+    prog: [[26, 1], [34, 0], [29, 0], [24, 0], [26, 1], [34, 0], [31, 1], [33, 0]],
+    bass: [null, 0, 0, 0, null, 0, 12, 0, null, 0, 0, 0, null, 12, 0, 7],
+    hook: seq16([[74, 6], [77, 2], [76, 4], [74, 4], [70, 8], [74, 4], [77, 4], [72, 6], [77, 2], [76, 4], [72, 4], [72, 12], [67, 4],
+      [74, 6], [77, 2], [81, 4], [79, 4], [77, 8], [74, 4], [70, 4], [70, 4], [74, 4], [79, 4], [77, 4], [76, 8], [73, 8]]),
+    slow: seq16([[77, 16], [74, 16], [72, 16], [72, 16], [77, 16], [74, 16], [74, 16], [73, 16]]),
   },
 ];
 function pulseWave(c, duty) {
@@ -38,6 +56,7 @@ const AudioSys = {
   setSong(i) {
     const sg = SONGS[i] || SONGS[0]; if (sg === this.song) return;
     this.song = sg; this.step = 0;
+    if (this.dl2) this.dl2.delayTime.value = 60 / sg.bpm * 0.75;
   },
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -69,7 +88,7 @@ const AudioSys = {
     this.verbIn.connect(cv); cv.connect(vg); vg.connect(this.duck);
     this.rumbleIn = c.createGain(); const cv2 = c.createConvolver(); cv2.buffer = ir; const rl = c.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = 160; rl.Q.value = 2;
     const rg = c.createGain(); rg.gain.value = 0.9; this.rumbleIn.connect(cv2); cv2.connect(rl); rl.connect(rg); rg.connect(this.duck);
-    this.dEcho = c.createGain(); const dl2 = c.createDelay(1); dl2.delayTime.value = 60 / 126 * 0.75;
+    this.dEcho = c.createGain(); const dl2 = this.dl2 = c.createDelay(1); dl2.delayTime.value = 60 / this.song.bpm * 0.75;
     const fb2 = c.createGain(); fb2.gain.value = 0.38; const lp2 = c.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 1800; const w2 = c.createGain(); w2.gain.value = 0.45;
     this.dEcho.connect(dl2); dl2.connect(lp2); lp2.connect(fb2); fb2.connect(dl2); lp2.connect(w2); w2.connect(this.duck); w2.connect(this.verbIn); this.dEcho.connect(this.duck);
     const nb = c.createBuffer(1, c.sampleRate, c.sampleRate), d = nb.getChannelData(0);
@@ -236,6 +255,7 @@ const AudioSys = {
       if (n) this.voice(t, mtof(n[0]), st * n[1] * 0.95, 0.045, { waves: ['sawtooth'], det: [-12, 12], cut: 1300, q: 2, atk: 0.4, rel: 0.8, verb: 0.9, echo: 0.4 });
     }
   },
+  stopMusic() { clearInterval(this.timer); this.playing = false; },
   toggleMusic() {
     if (!this.ctx) return;
     this.musicOn = !this.musicOn;

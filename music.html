@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ПОДЪЕЗД — music</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body { background: #0b0b0d; color: #ddd; font: 15px/1.4 monospace; margin: 0; padding: 24px; }
+  h1 { color: #c33; letter-spacing: 3px; margin: 0 0 4px; }
+  .sub { color: #777; margin-bottom: 22px; }
+  .track { border: 1px solid #333; background: #141417; padding: 14px 16px; margin-bottom: 14px; max-width: 760px; }
+  .track.on { border-color: #c33; box-shadow: 0 0 12px #c333; }
+  .name { font-size: 18px; color: #fff; }
+  .meta { color: #888; margin: 2px 0 10px; }
+  button { background: #222; color: #ddd; border: 1px solid #444; font: inherit; padding: 6px 12px; margin: 0 6px 6px 0; cursor: pointer; }
+  button:hover { border-color: #c33; color: #fff; }
+  button.play { background: #3a0d0d; border-color: #c33; }
+  button.cur { background: #c33; color: #000; }
+  #now { position: sticky; top: 0; background: #0b0b0d; padding: 8px 0 14px; color: #c33; min-height: 20px; }
+  a { color: #888; }
+</style>
+</head>
+<body>
+<h1>ПОДЪЕЗД — MUSIC</h1>
+<div class="sub">Listen to the tracks. Pick a part to jump straight to it. <a href="index.html">← back to the game</a></div>
+<div id="now">Nothing playing</div>
+<div id="list"></div>
+<button id="stop">■ STOP</button>
+<script src="audio.js?v=16"></script>
+<script>
+'use strict';
+const INFO = {
+  Devetina: { use: 'Level 1 (building) — now in the game', desc: 'A minor, 126 bpm. Dark, menacing, Am–F–Dm–B♭–E.' },
+  Podrum: { use: 'Option for level 1', desc: 'E minor, 132 bpm. Harder, faster, repetitive riff.' },
+  Hladno: { use: 'Option for level 1', desc: 'D minor, 116 bpm. Slower, sadder, more melodic darkwave.' },
+  Pijaca: { use: 'Level 2 (Pijaca)', desc: 'D minor, 128 bpm. Acid bass, driving.' },
+};
+const PARTS_CUSTOM = [['Intro', 0], ['Groove', 8], ['Hook', 16], ['Breakdown', 32], ['Drop', 40]];
+const PARTS_OLD = [['Intro', 0], ['Beat', 4], ['Arp', 8], ['Lead', 12]];
+const order = ['Devetina', 'Podrum', 'Hladno', 'Pijaca'];
+const list = document.getElementById('list'), now = document.getElementById('now');
+let cur = -1;
+function play(si, bar) {
+  AudioSys.init();
+  const S = SONGS[si];
+  AudioSys.setSong(si); AudioSys.stopMusic(); AudioSys.startMusic();
+  AudioSys.step = bar * (S.div === 4 ? 16 : 8);
+  if (!AudioSys.musicOn) AudioSys.toggleMusic();
+  cur = si; render();
+}
+function partOf(S, bar) {
+  const parts = S.custom ? PARTS_CUSTOM : PARTS_OLD; let p = parts[0][0];
+  for (const [n, b] of parts) if (bar >= b) p = n;
+  return p;
+}
+function render() {
+  document.querySelectorAll('.track').forEach(el => el.classList.toggle('on', +el.dataset.si === cur));
+}
+for (const name of order) {
+  const si = SONGS.findIndex(s => s.name === name); if (si < 0) continue;
+  const S = SONGS[si], el = document.createElement('div');
+  el.className = 'track'; el.dataset.si = si;
+  el.innerHTML = `<div class="name">${name}</div><div class="meta">${INFO[name].use} · ${INFO[name].desc}</div>`;
+  const pb = document.createElement('button'); pb.className = 'play'; pb.textContent = '▶ PLAY'; pb.onclick = () => play(si, 0); el.appendChild(pb);
+  for (const [n, b] of (S.custom ? PARTS_CUSTOM : PARTS_OLD)) {
+    const b2 = document.createElement('button'); b2.textContent = n; b2.onclick = () => play(si, b); el.appendChild(b2);
+  }
+  list.appendChild(el);
+}
+document.getElementById('stop').onclick = () => { AudioSys.stopMusic(); cur = -1; render(); now.textContent = 'Nothing playing'; };
+setInterval(() => {
+  if (cur < 0 || !AudioSys.playing) return;
+  const S = SONGS[cur], spb = S.div === 4 ? 16 : 8, raw = Math.floor(AudioSys.step / spb);
+  const bar = S.custom ? (raw < 56 ? raw : 8 + ((raw - 8) % 48)) : (raw < 28 ? raw : 4 + ((raw - 4) % 24));
+  now.textContent = `▶ ${S.name} — ${partOf(S, bar)} (bar ${bar + 1})`;
+}, 200);
+</script>
+</body>
+</html>
