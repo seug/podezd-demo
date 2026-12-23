@@ -276,7 +276,7 @@ function mkNpc(s) {
 const mkItem = (type, x, y, ammo) => ({ type, x, y, ammo, vx: 0, vy: 0, rot: Math.random() * TAU, spin: 0, flying: false, t: 0 });
 
 // ---------------------------------------------------------------- what enemies do before they notice anything
-// job.type: 'sit' (sofa / chair), 'talk' (standing together), 'walk' (strolling around), 'guard' (stays put)
+// job.type: 'sit' (sofa / chair), 'talk' (standing together), 'lean' (alone by a wall), 'walk' (strolling around), 'guard' (stays put)
 function openDir(x, y, near) {   // a direction with a view: never nose to the wall
   const c = [];
   for (let k = 0; k < 16; k++) {
@@ -290,23 +290,24 @@ function assignJobs(reach) {
   const free = (tx, ty) => !solid(tx, ty) && reach[tx + ty * mw];
   const people = enemies.filter(e => !e.dog && !HEAR[e.kind] && !e.magma && !e.mud && !e.boss && !e.lurk && e.kind !== 'hidra' && !L.riot && !(player.tied && e === enemies[0]));
   const put = (e, x, y, job) => { e.x = x; e.y = y; e.job = job; e.ang = e.look = job.ang; e.patrol = null; };
-  const talk = (a, b) => {
-    const ax = Math.floor(a.x / T), ay = Math.floor(a.y / T);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => Math.random() - 0.5)) {
-      if (!free(ax + dx, ay + dy)) continue;
-      const x = (ax + dx) * T + 8, y = (ay + dy) * T + 8; if (taken(x, y, b)) continue;
-      const an = Math.atan2(dy, dx), drink = Math.random() < 0.5;
-      put(a, ax * T + 8, ay * T + 8, { type: 'talk', ang: an, act: 'smoke', ft: Math.random() }); put(b, x, y, { type: 'talk', ang: an + Math.PI, act: drink ? 'drink' : 'smoke', ft: Math.random() });
-      return true;
+  const away = (x, y) => { const d = dist(x, y, player.x, player.y); return d > 235 || (d > 130 && !los(x, y, player.x, player.y)); };
+  // a place a step and a half from (x, y) where somebody can stand and chat
+  const beside = (x, y, me) => {
+    const a0 = Math.random() * TAU;
+    for (let k = 0; k < 12; k++) {
+      const an = a0 + k * TAU / 12, d = rand(27, 33), X = x + Math.cos(an) * d, Y = y + Math.sin(an) * d;
+      if (free(Math.floor(X / T), Math.floor(Y / T)) && !hitsWall(X, Y, 7) && !taken(X, Y, me) && away(X, Y) && clearRun({ x, y, r: 5 }, X, Y)) return { x: X, y: Y, an };
     }
-    return false;
+    return null;
   };
-  // cops and bandits: old friends until the first shot
-  for (const c of people.filter(e => e.faction === 'cop')) {
-    if (Math.random() < 0.15) continue;
-    const mates = people.filter(e => e.faction !== 'cop' && !e.job).sort((a, b) => dist(a.x, a.y, c.x, c.y) - dist(b.x, b.y, c.x, c.y));
-    if (mates.length) talk(c, mates[0]);
-  }
+  const vice = () => Math.random() < 0.6 ? 'smoke' : 'drink';
+  // both half-turned to the same side, the way people stand when they talk
+  const talk = (a, b) => {
+    const q = away(a.x, a.y) && beside(a.x, a.y, b); if (!q) return false;
+    const o = (Math.random() < 0.5 ? -1 : 1) * rand(0.45, 0.75), dur = rand(14, 40);
+    put(a, a.x, a.y, { type: 'talk', ang: q.an + o, act: vice(), ft: Math.random(), dur }); put(b, q.x, q.y, { type: 'talk', ang: q.an + Math.PI - o, act: vice(), ft: Math.random(), dur: dur + rand(0, 3) });
+    return true;
+  };
   // seats: sofas first, then chairs
   const seats = [];
   for (const pr of liveProps) {
@@ -320,12 +321,27 @@ function assignJobs(reach) {
   }
   for (const e of people) {
     if (e.job || e.patrol || Math.random() < 0.3) continue;
-    const st = seats.filter(q => !taken(q.x, q.y, e) && dist(q.x, q.y, e.x, e.y) < 170 && dist(q.x, q.y, player.x, player.y) > 100).sort((a, b) => a.w - b.w || dist(a.x, a.y, e.x, e.y) - dist(b.x, b.y, e.x, e.y))[0];
+    const st = seats.filter(q => !taken(q.x, q.y, e) && dist(q.x, q.y, e.x, e.y) < 170 && away(q.x, q.y)).sort((a, b) => a.w - b.w || dist(a.x, a.y, e.x, e.y) - dist(b.x, b.y, e.x, e.y))[0];
     if (st) { seats.splice(seats.indexOf(st), 1); put(e, st.x, st.y, { type: 'sit', ang: st.ang, act: st.act, ft: 1 }); }
   }
-  for (const e of people) {
-    if (e.job || Math.random() < 0.6) continue;
-    const m = people.find(o => o !== e && !o.job && o.faction === e.faction && dist(o.x, o.y, e.x, e.y) < 110); if (m) talk(e, m);
+  const idle = () => people.filter(e => !e.job && !e.patrol).sort(() => Math.random() - 0.5);
+  // a word with a local
+  if (Math.random() < 0.7) for (const n of npcs.filter(n => n.human && !n.vip && !n.caged && (n.role === 'wander' || n.act === 'smoke') && away(n.x, n.y)).sort(() => Math.random() - 0.5)) {
+    const e = idle().filter(e => dist(e.x, e.y, n.x, n.y) < 160)[0], q = e && beside(n.x, n.y, e); if (!q) continue;
+    const o = (Math.random() < 0.5 ? -1 : 1) * rand(0.4, 0.7);
+    put(e, q.x, q.y, { type: 'talk', ang: q.an + Math.PI - o, act: vice(), ft: Math.random(), dur: rand(20, 50) }); n.role = 'act'; n.act = 'smoke'; n.ang = n.baseAng = q.an + o; break;
+  }
+  // one pair of friends at most, and always from the same side
+  if (Math.random() < 0.5) for (const e of idle()) { const m = idle().find(o => o !== e && o.faction === e.faction && dist(o.x, o.y, e.x, e.y) < 130); if (m && talk(e, m)) break; }
+  // smoking alone with the back against a wall
+  for (const e of idle()) {
+    if (Math.random() < 0.6) continue;
+    const ex = Math.floor(e.x / T), ey = Math.floor(e.y / T), spots = [];
+    for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = ex + i, y = ey + j; if (!free(x, y) || !isWall(x + dx, y + dy) || !free(x - dx, y - dy) || !free(x - 2 * dx, y - 2 * dy) || !isWall(x + dx + dy, y + dy + dx) || !isWall(x + dx - dy, y + dy - dx) || 'sw'.includes(map[y][x])) continue;
+      spots.push({ x: x * T + 8 + dx * 2, y: y * T + 8 + dy * 2, ang: Math.atan2(-dy, -dx) });
+    }
+    const q = spots.sort(() => Math.random() - 0.5).find(q => away(q.x, q.y) && !taken(q.x, q.y, e) && !hitsWall(q.x, q.y, e.r)); if (q) put(e, q.x, q.y, { type: 'lean', ang: q.ang, act: vice(), ft: Math.random(), dur: rand(18, 60) });
   }
   for (const e of enemies) if (!e.job) {
     if (e.lurk) { e.job = { type: 'lurk' }; continue; }
@@ -339,6 +355,7 @@ function assignJobs(reach) {
 function idleAI(e, dt) {
   const j = e.job; if (!j) { e.job = { type: 'walk', hx: e.x, hy: e.y, t: 1, path: null, R: 5 }; return; }
   if (j.type !== 'walk') {
+    if (j.dur && (j.dur -= dt) <= 0) { e.look = openDir(e.x, e.y, e.ang); e.job = { type: 'walk', hx: e.x, hy: e.y, t: rand(0.2, 1.5), path: null, R: 6 }; return; }   // enough standing around
     e.ang = turnTo(e.ang, j.ang + Math.sin(time * 0.5 + e.seed) * (j.type === 'talk' ? 0.16 : 0.08), dt * 3);
     if (j.act === 'smoke') { j.ft -= dt; if (j.ft <= 0) { const n = { act: 'smoke', x: e.x, y: e.y, ang: e.ang }; actFx(n); j.ft = n.ft; } }
     return;
@@ -351,6 +368,7 @@ function idleAI(e, dt) {
     e.ang = turnTo(e.ang, Math.atan2(cy - e.y, cx - e.x), dt * 6); stepToward(e, cx, cy, Math.min(d, (e.dog ? 38 : 30) * dt));
     return;
   }
+  if (j.t > 0.6 && enemies.some(o => o !== e && o.alive && o.state === 'idle' && dist(o.x, o.y, e.x, e.y) < 22)) j.t = 0.6;   // too close: moves on
   // stands for a while with a view of the room, then goes somewhere else
   e.ang = turnTo(e.ang, e.look + Math.sin(time * 0.6 + e.seed) * 0.15, dt * 2.5);
   j.t -= dt; if (j.t > 0) return;
@@ -359,6 +377,8 @@ function idleAI(e, dt) {
   if (j.to) { gx = j.to.x; gy = j.to.y; j.to = { x: j.hx, y: j.hy }; j.hx = gx; j.hy = gy; }
   else { gx = j.hx + rand(-j.R, j.R) * T; gy = j.hy + rand(-j.R, j.R) * T; }
   if (solidAt(gx, gy)) { j.t = 0.1; return; }
+  if (enemies.some(o => o !== e && o.alive && dist(o.x, o.y, gx, gy) < 30)) { j.t = 0.2; return; }   // not into somebody's face
+  if (phaseTimer < 9 && dist(gx, gy, player.x, player.y) < 200) { j.t = 0.4; return; }   // the hero gets a moment to look around
   const path = findPath(e, gx, gy); if (!path || !path.length || path.length > 15) return;
   // walk in straight lines, not tile by tile
   const at = { x: e.x, y: e.y, r: e.r + 1.5 }, pts = [];
@@ -950,6 +970,7 @@ function getSprite(pal, wk, bl = 0) {
     if (pal.glow) for (const [x, y] of [[-6, -6], [-2, 5], [0, -9], [-5, 9], [1, -3], [-8, 1]]) { px(x, y, '#ff9a30'); px(x + 1, y, '#ffd060'); }
     // arms + weapon
     switch (wk) {
+      case 'rest': arm(-1, -10, 1, -9); arm(-1, 10, 8, 8); break;   // one hand down, the other with a cigarette or a bottle
       case 'none': case 'tied': if (!tied) { arm(-1, -10, 8, -8); arm(-1, 10, 8, 8); } break;
       case 'claw': { const cl = pal.claw || pal.skin; arm(-1, -10, 8, -9, cl); arm(-1, 10, 8, 9, cl); for (const s of [-1, 1]) { px(11, 9 * s, '#e8e0c8'); px(11, 8 * s, '#e8e0c8'); px(10, 10 * s, '#e8e0c8'); } break; }
       case 'knife': oneHandArms(); gp(12, 7, 3, 2, '#4a3020'); gp(15, 7, 6, 2, '#c8c8d0'); px(20, 8, '#e8e8f0'); arm(-1, 10, 11, 8); break;
@@ -2497,8 +2518,8 @@ function drawNpc(n) {
 // off guard: hands busy, the weapon lying in the lap or slung on the back
 function drawResting(e) {
   const sit = e.job.type === 'sit';
-  drawActor(e, e.pal, 'none', sit, e.scale);
-  if (e.weapon && e.weapon !== 'claw') { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(e.ang); ctx.translate(sit ? 5 : -4, 0); ctx.rotate(Math.PI / 2 - (sit ? 0.2 : 0.6)); drawWeaponShape(e.weapon); ctx.restore(); }
+  drawActor(e, e.pal, 'rest', sit, e.scale);
+  if (e.weapon && e.weapon !== 'none' && e.weapon !== 'claw') { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(e.ang); ctx.translate(sit ? 5 : -4, 0); ctx.rotate(Math.PI / 2 - (sit ? 0.2 : 0.6)); drawWeaponShape(e.weapon); ctx.restore(); }
   drawAct({ x: e.x, y: e.y, ang: e.ang, homeX: e.seed * 9, act: e.job.act, pal: e.pal });
 }
 // what a busy resident holds / does, drawn in their own rotated frame
@@ -2622,7 +2643,7 @@ function render() {
   for (const e of enemies) if (e.alive && e.down <= 0 && vis(e)) {
     if (hidden(e)) drawLurker(e); else if (e.kind === 'hidra') drawHydra(e, false);
     else if (e.dog) drawAnimal({ kind: 'rott', x: e.x, y: e.y, ang: e.ang, walk: e.walk, state: e.state, atk: e.atk, atkT: e.atkT, leap: e.leap, dog: true }, false);
-    else if (e.job && (e.job.type === 'sit' || e.job.act === 'drink')) drawResting(e);
+    else if (e.job && e.job.act) drawResting(e);
     else drawActor(e, e.pal, e.weapon || 'none', false, e.scale);
     if (e.scared > 0 && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ffd040'; const X = Math.round(e.x), Y = Math.round(e.y) - 12; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
   }
