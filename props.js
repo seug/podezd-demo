@@ -267,7 +267,7 @@ dec('manure', (g, x, y) => { disc(g, x, y, 2, '#4a3218'); P(g, x, y - 1, '#5a422
 dec('blood', (g, x, y, r) => { for (let k = 0; k < 14; k++) P(g, x + (r() * 7 | 0) - 3, y + (r() * 7 | 0) - 3, pick(r, ['#5a1010', '#4a0c0c'])); });
 dec('glass', (g, x, y, r) => { for (let k = 0; k < 4; k++) P(g, x + (r() * 5 | 0), y + (r() * 5 | 0), '#b8d0d8'); });
 dec('oil', (g, x, y) => disc(g, x, y, 3, 'rgba(10,10,15,0.6)'));
-dec('slime', (g, x, y, r) => { disc(g, x, y, 2 + (r() * 2 | 0), 'rgba(70,230,110,0.55)'); P(g, x, y, '#b0ffc8'); });
+dec('slime', (g, x, y, r) => { for (let k = 0; k < 9; k++) R(g, (x >> 1) * 2 + (r() * 5 - 2 | 0) * 2, (y >> 1) * 2 + (r() * 3 - 1 | 0) * 2, 2, 2, pick(r, ['rgba(40,130,54,0.7)', 'rgba(60,170,70,0.6)', 'rgba(24,80,34,0.7)'])); P(g, x, y, '#a0e090'); });
 dec('tentacle', (g, x, y, r) => { let a = r() * 6.28; for (let k = 0; k < 16; k++) { P(g, x, y, '#7a3a90'); P(g, x + 1, y, '#5a2a70'); a += r() - 0.5; x += Math.cos(a); y += Math.sin(a); } });
 dec('seeds', (g, x, y, r) => { for (let k = 0; k < 5; k++) P(g, x + (r() * 5 | 0), y + (r() * 4 | 0), '#3a2a1a'); });
 dec('ash', (g, x, y, r) => { for (let k = 0; k < 10; k++) P(g, x + (r() * 8 | 0) - 4, y + (r() * 6 | 0) - 3, pick(r, ['#2a2a2a', '#3a3a3a', '#555'])); });
