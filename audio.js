@@ -298,6 +298,15 @@ const AudioSys = {
       case 'pickup': this.tone(this.p25, 660, t, 0.05, 0.12); this.tone(this.p25, 990, t + 0.05, 0.07, 0.12); break;
       case 'growl': this.tone('sawtooth', 78, t, 0.35, 0.16, null, 52); this.noise(t, 0.32, 0.22, 'bandpass', 420, null, 2); break;
       case 'screech': this.tone('sawtooth', 1050, t, 0.22, 0.07, null, 520); this.noise(t, 0.2, 0.16, 'bandpass', 2400, null, 4); break;
+      case 'steam': this.noise(t, 1.1, 0.16, 'highpass', 2600); this.noise(t, 0.5, 0.12, 'bandpass', 900, null, 1); break;
+      case 'buzz': this.tone('sawtooth', 100, t, 0.5, 0.12, null, 96); this.tone('square', 50, t, 0.5, 0.1, null, 49); this.noise(t, 0.4, 0.12, 'highpass', 3500); break;
+      case 'siren': this.tone('sawtooth', 330, t, 0.55, 0.07, null, 520); this.tone('sawtooth', 520, t + 0.55, 0.6, 0.07, null, 330); break;
+      case 'splash': this.noise(t, 0.28, 0.26, 'bandpass', 700, null, 0.8); this.noise(t + 0.05, 0.3, 0.14, 'highpass', 2400); break;
+      case 'croak': this.tone('square', 95, t, 0.16, 0.12, null, 70); this.tone('square', 88, t + 0.14, 0.2, 0.12, null, 55); break;
+      case 'harpoon': this.noise(t, 0.14, 0.34, 'bandpass', 1400, null, 1); this.tone('triangle', 420, t, 0.12, 0.2, null, 90); break;
+      case 'bow': this.tone('triangle', 240, t, 0.08, 0.18, null, 80); this.noise(t, 0.05, 0.1, 'bandpass', 2000, null, 1); break;
+      case 'lever': this.tone('square', 120, t, 0.09, 0.25, null, 60); this.noise(t + 0.08, 0.5, 0.3, 'lowpass', 600); this.tone('sawtooth', 60, t + 0.1, 0.5, 0.12, null, 45); break;
+      case 'roar': this.tone('sawtooth', 70, t, 0.9, 0.3, null, 34); this.tone('square', 46, t, 0.9, 0.22, null, 28); this.noise(t, 0.9, 0.3, 'bandpass', 320, null, 1.5); break;
       case 'moo': this.tone('sawtooth', 130, t, 0.7, 0.12, null, 95, true); this.tone('square', 65, t, 0.7, 0.05, null, 48, true); break;
       case 'zap': this.noise(t, 0.08, 0.12, 'highpass', 4000); this.tone('square', 1800, t, 0.05, 0.05, null, 600); break;
       case 'thud': this.tone('triangle', 220, t, 0.1, 0.3, null, 70); break;
