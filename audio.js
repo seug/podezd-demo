@@ -296,6 +296,8 @@ const AudioSys = {
       case 'death': this.noise(t, 0.22, 0.3, 'lowpass', 1200); this.tone('square', 300, t, 0.3, 0.14, null, 40); break;
       case 'click': this.tone('square', 1400, t, 0.025, 0.1); break;
       case 'pickup': this.tone(this.p25, 660, t, 0.05, 0.12); this.tone(this.p25, 990, t + 0.05, 0.07, 0.12); break;
+      case 'growl': this.tone('sawtooth', 78, t, 0.35, 0.16, null, 52); this.noise(t, 0.32, 0.22, 'bandpass', 420, null, 2); break;
+      case 'screech': this.tone('sawtooth', 1050, t, 0.22, 0.07, null, 520); this.noise(t, 0.2, 0.16, 'bandpass', 2400, null, 4); break;
       case 'moo': this.tone('sawtooth', 130, t, 0.7, 0.12, null, 95, true); this.tone('square', 65, t, 0.7, 0.05, null, 48, true); break;
       case 'zap': this.noise(t, 0.08, 0.12, 'highpass', 4000); this.tone('square', 1800, t, 0.05, 0.05, null, 600); break;
       case 'thud': this.tone('triangle', 220, t, 0.1, 0.3, null, 70); break;

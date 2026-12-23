@@ -101,7 +101,7 @@ function lookFor(kind, seed) {
   if (o.head === 'alien') o.skin = '#9ab8a0';
   return (looksCache[key] = o);
 }
-// enemy roster: faction 'band' (bandits) vs 'cop' — they shoot each other on sight
+// enemy roster: faction 'band' (bandits) and 'cop' keep a truce until somebody breaks it (see startWar)
 const ETYPES = {
   thug:      { faction: 'band', weapons: ['knife', 'pipe', 'bat'] },
   gopnik:    { faction: 'band', weapons: ['pm', 'knife', 'pm', 'tt'] },
@@ -196,6 +196,7 @@ function loadSection(li, si, carry) {
   const tied = !!b.start.tied && !tiedDone;
   player = { x: b.start.x, y: b.start.y, r: 4.5, ang: b.start.ang || 0, weapon: carry.weapon, ammo: carry.ammo,
     alive: true, cd: 0, swing: 0, walk: 0, flash: 0, tied, cuts: 0, shield: !!carry.shield, wound: null, passed: null, tox: 0, stomp: null };
+  assignJobs(reach);
   sectionStart = { score, weapon: carry.weapon, ammo: carry.ammo, shield: !!carry.shield };
   buildLevelCanvas();
   decal = document.createElement('canvas'); decal.width = mw * T; decal.height = mh * T; dctx = decal.getContext('2d');
@@ -227,6 +228,159 @@ function mkNpc(s) {
     state: 'calm', t: Math.random() * 2, alive: true, walk: 0, homeX: s.x, homeY: s.y, wr: (s.wr || 3) * T, moving: false, fx: 0, fy: 0 };
 }
 const mkItem = (type, x, y, ammo) => ({ type, x, y, ammo, vx: 0, vy: 0, rot: Math.random() * TAU, spin: 0, flying: false, t: 0 });
+
+// ---------------------------------------------------------------- what enemies do before they notice anything
+// job.type: 'sit' (sofa / chair), 'talk' (standing together), 'walk' (strolling around), 'guard' (stays put)
+function openDir(x, y, near) {   // a direction with a view: never nose to the wall
+  const c = [];
+  for (let k = 0; k < 16; k++) {
+    const a = k / 16 * TAU; let d = 0; while (d < 120 && !opaqueAt(x + Math.cos(a) * (d + 6), y + Math.sin(a) * (d + 6))) d += 6;
+    c.push([a, d * rand(0.75, 1) * (near === undefined ? 1 : 1.4 - Math.abs(angDiff(near, a)) / Math.PI)]);
+  }
+  return c.sort((a, b) => b[1] - a[1])[0][0];
+}
+function assignJobs(reach) {
+  const taken = (x, y, me) => enemies.some(o => o !== me && dist(o.x, o.y, x, y) < 12) || npcs.some(n => dist(n.x, n.y, x, y) < 12);
+  const free = (tx, ty) => !solid(tx, ty) && reach[tx + ty * mw];
+  const people = enemies.filter(e => !e.dog && !HEAR[e.kind] && !e.magma && !e.mud && !(player.tied && e === enemies[0]));
+  const put = (e, x, y, job) => { e.x = x; e.y = y; e.job = job; e.ang = e.look = job.ang; e.patrol = null; };
+  const talk = (a, b) => {
+    const ax = Math.floor(a.x / T), ay = Math.floor(a.y / T);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => Math.random() - 0.5)) {
+      if (!free(ax + dx, ay + dy)) continue;
+      const x = (ax + dx) * T + 8, y = (ay + dy) * T + 8; if (taken(x, y, b)) continue;
+      const an = Math.atan2(dy, dx), drink = Math.random() < 0.5;
+      put(a, ax * T + 8, ay * T + 8, { type: 'talk', ang: an, act: 'smoke', ft: Math.random() }); put(b, x, y, { type: 'talk', ang: an + Math.PI, act: drink ? 'drink' : 'smoke', ft: Math.random() });
+      return true;
+    }
+    return false;
+  };
+  // cops and bandits: old friends until the first shot
+  for (const c of people.filter(e => e.faction === 'cop')) {
+    if (Math.random() < 0.15) continue;
+    const mates = people.filter(e => e.faction !== 'cop' && !e.job).sort((a, b) => dist(a.x, a.y, c.x, c.y) - dist(b.x, b.y, c.x, c.y));
+    if (mates.length) talk(c, mates[0]);
+  }
+  // seats: sofas first, then chairs
+  const seats = [];
+  for (const pr of liveProps) {
+    if (pr.type === 'sofa') {
+      const down = free(pr.x, pr.y + 1) || free(pr.x + 1, pr.y + 1), up = free(pr.x, pr.y - 1) || free(pr.x + 1, pr.y - 1); if (!down && !up) continue;
+      seats.push({ x: pr.x * T + 9, y: pr.y * T + 8, ang: down ? Math.PI / 2 : -Math.PI / 2, act: 'tv', w: 0 }, { x: pr.x * T + 23, y: pr.y * T + 8, ang: down ? Math.PI / 2 : -Math.PI / 2, act: 'drink', w: 1 });
+    } else if (pr.type === 'chair' && free(pr.x, pr.y)) {
+      const tb = liveProps.find(t => t.type === 'table' && Math.abs(t.x + (PROPS.table.w - 1) / 2 - pr.x) + Math.abs(t.y - pr.y) <= 1.6);
+      if (tb) seats.push({ x: pr.x * T + 8, y: pr.y * T + 8, ang: Math.atan2(tb.y - pr.y, tb.x + (PROPS.table.w - 1) / 2 - pr.x), act: Math.random() < 0.5 ? 'eat' : 'drink', w: 2 });
+    }
+  }
+  for (const e of people) {
+    if (e.job || e.patrol || Math.random() < 0.3) continue;
+    const st = seats.filter(q => !taken(q.x, q.y, e) && dist(q.x, q.y, e.x, e.y) < 170 && dist(q.x, q.y, player.x, player.y) > 100).sort((a, b) => a.w - b.w || dist(a.x, a.y, e.x, e.y) - dist(b.x, b.y, e.x, e.y))[0];
+    if (st) { seats.splice(seats.indexOf(st), 1); put(e, st.x, st.y, { type: 'sit', ang: st.ang, act: st.act, ft: 1 }); }
+  }
+  for (const e of people) {
+    if (e.job || Math.random() < 0.6) continue;
+    const m = people.find(o => o !== e && !o.job && o.faction === e.faction && dist(o.x, o.y, e.x, e.y) < 110); if (m) talk(e, m);
+  }
+  for (const e of enemies) if (!e.job) {
+    if (player.tied && e === enemies[0]) { e.job = { type: 'guard', ang: Math.atan2(player.y - e.y, player.x - e.x) }; continue; }
+    e.job = { type: 'walk', hx: e.x, hy: e.y, t: rand(0, 2.5), path: null, R: e.patrol ? 9 : 5, to: e.patrol ? { x: e.patrol.bx, y: e.patrol.by } : null };
+    const close = dist(e.x, e.y, player.x, player.y) < 230 && los(e.x, e.y, player.x, player.y);   // nobody is waiting for him at the door
+    if (close) { e.ang = e.look = Math.atan2(e.y - player.y, e.x - player.x); e.job.t = rand(3, 5); } else e.ang = e.look = openDir(e.x, e.y);
+  }
+}
+function idleAI(e, dt) {
+  const j = e.job; if (!j) { e.job = { type: 'walk', hx: e.x, hy: e.y, t: 1, path: null, R: 5 }; return; }
+  if (j.type !== 'walk') {
+    e.ang = turnTo(e.ang, j.ang + Math.sin(time * 0.5 + e.seed) * (j.type === 'talk' ? 0.16 : 0.08), dt * 3);
+    if (j.act === 'smoke') { j.ft -= dt; if (j.ft <= 0) { const n = { act: 'smoke', x: e.x, y: e.y, ang: e.ang }; actFx(n); j.ft = n.ft; } }
+    return;
+  }
+  if (j.path && j.path.length) {
+    const i = j.path[0], cx = (i % mw) * T + 8, cy = ((i / mw) | 0) * T + 8, d = dist(e.x, e.y, cx, cy);
+    if (d < 3) { j.path.shift(); j.t = 0; j.d = 1e9; if (!j.path.length) { j.t = rand(1.5, 4.5); e.look = openDir(e.x, e.y, e.ang); } return; }
+    if (d < j.d - 0.2) { j.d = d; j.t = 0; }
+    j.t += dt; if (j.t > 0.8) { j.path = null; j.t = rand(1, 2); e.look = openDir(e.x, e.y, e.ang); return; }   // somebody is in the way
+    e.ang = turnTo(e.ang, Math.atan2(cy - e.y, cx - e.x), dt * 6); stepToward(e, cx, cy, Math.min(d, (e.dog ? 38 : 30) * dt));
+    return;
+  }
+  // stands for a while with a view of the room, then goes somewhere else
+  e.ang = turnTo(e.ang, e.look + Math.sin(time * 0.6 + e.seed) * 0.15, dt * 2.5);
+  j.t -= dt; if (j.t > 0) return;
+  j.t = rand(1, 2.5);
+  let gx, gy;
+  if (j.to) { gx = j.to.x; gy = j.to.y; j.to = { x: j.hx, y: j.hy }; j.hx = gx; j.hy = gy; }
+  else { gx = j.hx + rand(-j.R, j.R) * T; gy = j.hy + rand(-j.R, j.R) * T; }
+  if (solidAt(gx, gy)) { j.t = 0.1; return; }
+  const path = findPath(e, gx, gy); if (!path || !path.length || path.length > 15) return;
+  // walk in straight lines, not tile by tile
+  const at = { x: e.x, y: e.y, r: e.r + 1.5 }, pts = [];
+  for (let i = 0; i < path.length;) {
+    let k = path.length - 1; while (k > i && !clearRun(at, (path[k] % mw) * T + 8, ((path[k] / mw) | 0) * T + 8)) k--;
+    pts.push(path[k]); at.x = (path[k] % mw) * T + 8; at.y = ((path[k] / mw) | 0) * T + 8; i = k + 1;
+  }
+  j.path = pts; j.t = 0; j.d = 1e9;
+}
+// ---- cops and bandits: peace until a bandit fires or somebody hits the other side; then everybody in earshot joins in
+function startWar(x, y, r) { for (const e of enemies) if (e.alive && dist(x, y, e.x, e.y) < r) e.war = true; }
+const WAR_VIEW = 235;   // they only fight each other around the hero, so nothing is over before he gets there
+
+// ---------------------------------------------------------------- animals: hearing and leaping
+const HEAR = { dog: 13, psoglav: 13, ptica: 11, bik: 9 };   // how many steps away (walking distance) they hear footsteps
+const LEAPS = {
+  dog:     { min: 20, max: 58,  wind: 0.2,  spd: 260, over: 14, rest: 0.35, cd: [1.0, 1.7] },
+  psoglav: { min: 24, max: 80,  wind: 0.3,  spd: 285, over: 16, rest: 0.42, cd: [0.9, 1.5] },
+  ptica:   { min: 24, max: 95,  wind: 0.32, spd: 300, over: 16, rest: 0.45, cd: [0.8, 1.4], fly: true },
+  bik:     { min: 34, max: 150, wind: 0.55, spd: 250, over: 70, rest: 0.45, cd: [1.4, 2.2], charge: true },
+};
+function clearRun(e, x, y) {   // enough room for the body all the way?
+  const a = Math.atan2(y - e.y, x - e.x), n = Math.ceil(dist(e.x, e.y, x, y) / 6), sx = -Math.sin(a) * e.r * 0.8, sy = Math.cos(a) * e.r * 0.8;
+  for (let i = 1; i <= n; i++) { const px = e.x + (x - e.x) * i / n, py = e.y + (y - e.y) * i / n; if (solidAt(px + sx, py + sy) || solidAt(px - sx, py - sy)) return false; }
+  return true;
+}
+function startLeap(e, tg, d) {
+  const S = LEAPS[e.kind]; if (!S || (e.leapCd || 0) > 0 || d < S.min || d > S.max || e.windup > 0) return false;
+  if (!S.fly && !clearRun(e, tg.x, tg.y)) return false;
+  if (fires.length && fireDanger((e.x + tg.x) / 2, (e.y + tg.y) / 2) > 0) return false;
+  e.leap = { ph: 'crouch', t: 0, ang: Math.atan2(tg.y - e.y, tg.x - e.x), tg, len: d + S.over, hit: new Set() }; e.atk = null;
+  AudioSys.sfx(e.kind === 'ptica' ? 'screech' : 'growl'); return true;
+}
+// crouch (the moment to hit it first) → jump in a straight line (step aside) → a short recovery
+function updateLeap(e, dt) {
+  const S = LEAPS[e.kind], l = e.leap; l.t += dt;
+  if (l.ph === 'crouch') {
+    if (l.t < S.wind - 0.08) l.ang = turnTo(l.ang, Math.atan2(l.tg.y - e.y, l.tg.x - e.x), dt * 7);
+    e.ang = turnTo(e.ang, l.ang, dt * 14);
+    if (l.t >= S.wind) { l.ph = 'air'; l.t = 0; l.go = 0; e.ang = l.ang; AudioSys.sfx('swing'); }
+    return;
+  }
+  if (l.ph === 'rest') { if (l.t >= S.rest) { e.leap = null; e.leapCd = rand(S.cd[0], S.cd[1]); e.flank = Math.random() < 0.5 ? 1 : -1; } return; }
+  const n = Math.ceil(S.spd * dt / 2.5), st = S.spd * dt / n, c = Math.cos(l.ang), sn = Math.sin(l.ang); let stop = false;
+  for (let k = 0; k < n && !stop; k++) {
+    const x = e.x + c * st, y = e.y + sn * st;
+    if (S.fly ? opaqueAt(x + c * e.r, y + sn * e.r) || opaqueAt(x, y) : hitsWall(x, y, e.r)) {
+      stop = true;
+      if (S.charge) { const hx = x + c * (e.r + 4), hy = y + sn * (e.r + 4), pr = propAt(hx, hy); if (pr) propHit(pr, hx, hy, l.ang, true); e.stun = 0.9; shake = Math.max(shake, 4); AudioSys.sfx('thud'); }
+      break;
+    }
+    e.x = x; e.y = y; l.go += st; e.walk += st * 0.16;
+    for (const o of [player, ...(S.charge ? enemies : l.tg !== player ? [l.tg] : []), ...(S.charge ? npcs : [])]) {
+      if (o === e || !o.alive || o.tied || l.hit.has(o) || dist(e.x, e.y, o.x, o.y) > e.r + o.r + 2) continue;
+      l.hit.add(o);
+      if (S.charge && enemies.includes(o) && o !== l.tg) knockDown(o, l.ang); else hitActor(o, l.ang, 'melee', false);
+      if (!S.charge) { stop = true; break; }
+    }
+    if (l.go >= l.len) stop = true;
+  }
+  if (stop) { l.ph = 'rest'; l.t = 0; if (S.fly && hitsWall(e.x, e.y, e.r)) e.getup = freeNear(e); }
+}
+function freeNear(e) {   // closest floor to step down to from a sofa / counter
+  const tx = Math.floor(e.x / T), ty = Math.floor(e.y / T); let best = null, bd = 1e9;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const x = tx + dx, y = ty + dy; if (solid(x, y)) continue;
+    const cx = x * T + 8, cy = y * T + 8, d = dist(e.x, e.y, cx, cy) + (flow && flow[x + y * mw] < 0 ? 500 : 0) + (los(e.x, e.y, cx, cy) ? 0 : 200); if (d < bd) { bd = d; best = { x: cx, y: cy }; }
+  }
+  return best;
+}
 
 // ---------------------------------------------------------------- walls
 // Seen from above: a cut through the wall (brick / concrete core between plaster lips), and on the south
@@ -783,7 +937,7 @@ function followFlow(e, s) {
   }
 }
 function makeNoise(x, y, r) {
-  for (const e of enemies) if (e.alive && e.state === 'idle' && dist(x, y, e.x, e.y) < r) e.state = 'hunt';
+  for (const e of enemies) if (e.alive && e.state === 'idle' && dist(x, y, e.x, e.y) < (HEAR[e.kind] && r < 150 ? r * 2 : r)) e.state = 'hunt';
 }
 // violence nearby: people drop what they're doing and run (a few freeze behind their counters)
 function scare(x, y, r) {
@@ -811,7 +965,7 @@ function shoot(a, wname, ang, isPlayer) {
   tempLights.push({ x: a.x + Math.cos(ang) * 10, y: a.y + Math.sin(ang) * 10, r: wname === 'shotgun' ? 90 : 70, i: 1, ttl: 0.06 });
   a.flash = 0.05;
   AudioSys.sfx(w.snd, !isPlayer);
-  makeNoise(a.x, a.y, w.noise); scare(a.x, a.y, 220);
+  makeNoise(a.x, a.y, w.noise); scare(a.x, a.y, 220); if (a.faction === 'band') startWar(a.x, a.y, w.noise);
   if (isPlayer) shake = Math.max(shake, w.kick || 2.5);
 }
 function throwObj(a, type, tx, ty, isPlayer) {
@@ -819,7 +973,7 @@ function throwObj(a, type, tx, ty, isPlayer) {
   const x = a.x + Math.cos(an) * 6, y = a.y + Math.sin(an) * 6;
   if (type === 'grenade') { const v = d * 3; throws.push({ type, x, y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, fuse: 1.3, isPlayer, rot: 0 }); }
   else throws.push({ type, x, y, vx: Math.cos(an) * 230, vy: Math.sin(an) * 230, t: d / 230, isPlayer, rot: 0 });
-  AudioSys.sfx('swing');
+  AudioSys.sfx('swing'); if (a.faction === 'band') startWar(a.x, a.y, 260);
 }
 function dropWeapon(e, ang) {
   if (!e.weapon) return;
@@ -1250,20 +1404,20 @@ function updatePlayer(dt) {
 function seesPlayer(e, d, toP) {
   if (!player.alive || phaseTimer < 1.2 || player.tied) return false;
   if (d > ((e.dog || e.sense) && e.state !== 'idle' ? 230 : 180)) return false;
-  // close range: footsteps / breathing — noticed from any side. Dogs sense you much further and see all around.
+  // close range: footsteps / breathing — noticed from any side. Dogs sense you much further; once they are after you they see all around.
   const near = e.dog ? (player.moving ? 120 : 70) : e.sense ? (player.moving ? 90 : 50) : (player.moving ? 42 : 24);
-  if (d > near && !e.dog) {
+  if (d > near && !(e.dog && e.state !== 'idle')) {
     const cone = e.state === 'idle' ? 1.3 : 2.2;
     if (Math.abs(angDiff(e.ang, toP)) > cone) return false;
   }
   return los(e.x, e.y, player.x, player.y);
 }
 function findHostile(e) {
-  if (phaseTimer < 1.2) return null;
+  if (phaseTimer < 1.2 || !e.war) return null;
   let best = null, bd = 170;
   const cone = e.state === 'idle' ? 1.15 : 2.4;
   for (const o of enemies) {
-    if (!o.alive || o === e || o.faction === e.faction) continue;
+    if (!o.alive || o === e || o.faction === e.faction || dist(o.x, o.y, player.x, player.y) > WAR_VIEW) continue;
     const d = dist(e.x, e.y, o.x, o.y); if (d >= bd) continue;
     if (d > 18 && Math.abs(angDiff(e.ang, Math.atan2(o.y - e.y, o.x - e.x))) > cone) continue;
     if (los(e.x, e.y, o.x, o.y)) { bd = d; best = o; }
@@ -1357,17 +1511,36 @@ function updateEnemies(dt) {
       if (Math.random() < 0.25) particles.push({ x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), vx: rand(-10, 10), vy: rand(-25, -8), life: rand(0.2, 0.6), col: Math.random() < 0.5 ? '#ff8a20' : '#ffd040', decal: Math.random() < 0.2, size: 1 });
     }
     if (e.mud && Math.random() < 0.3 && dctx) dpx(e.x + rand(-3, 3), e.y + rand(-3, 3), Math.random() < 0.5 ? '#3e3020' : '#4a3a28', 2);
+    e.leapCd = (e.leapCd || 0) - dt;
+    if (e.job && e.state !== 'idle') { if (hitsWall(e.x, e.y, e.r)) e.getup = freeNear(e); e.job = null; }
+    if (e.leap && (e.down > 0 || e.stun > 0)) { e.leap = null; e.leapCd = 1; }
     if (e.down > 0) { e.down -= dt; if (e.down <= 0) { e.state = 'hunt'; e.react = 0.2; } continue; }
     if (e.stun > 0) continue;
-    if (fires.length && !e.fireproof && fireDanger(e.x, e.y) > 0) fleeFire(e, (e.dog ? 130 : 90) * dt);
+    if (e.getup) {   // gets off the sofa / down from the counter
+      const g = e.getup, d = dist(e.x, e.y, g.x, g.y), st = 95 * dt;
+      if (d <= st) { e.x = g.x; e.y = g.y; e.getup = null; } else { e.x += (g.x - e.x) / d * st; e.y += (g.y - e.y) / d * st; e.walk += st * 0.16; }
+      if (e.state !== 'idle') e.ang = turnTo(e.ang, Math.atan2(p.y - e.y, p.x - e.x), dt * 8); continue;
+    }
+    if (e.leap) { updateLeap(e, dt); continue; }
+    if (fires.length && !e.fireproof && fireDanger(e.x, e.y) > 0) { if (e.state === 'idle') { e.state = 'hunt'; continue; } fleeFire(e, (e.dog ? 130 : 90) * dt); }
     if (unarmedAI(e, dt, dist(e.x, e.y, p.x, p.y))) continue;
     // choose a target: the player first, otherwise the other faction
     const dP = dist(e.x, e.y, p.x, p.y), toP = Math.atan2(p.y - e.y, p.x - e.x);
     let tgt = null;
-    if (seesPlayer(e, dP, toP)) tgt = p;
-    else if (e.target && e.target !== p && e.target.alive && e.scan > 0) tgt = e.target;
-    else if (e.scan <= 0) { e.scan = 0.25; tgt = findHostile(e); }
-    if (!tgt && e.dog && e.state === 'idle' && dP < 140 && p.alive && !p.tied && phaseTimer >= 1.2) e.state = 'hunt';
+    if (e.scan <= 0) { e.scan = 0.25; e.foe = findHostile(e); }
+    const foe = e.foe && e.foe.alive && dist(e.foe.x, e.foe.y, p.x, p.y) < WAR_VIEW ? e.foe : null;
+    if (seesPlayer(e, dP, toP)) tgt = foe && dist(e.x, e.y, foe.x, foe.y) < dP * 0.6 ? foe : p;   // whoever is the closer problem
+    else tgt = foe;
+    // footsteps: animals hear them around corners and come; people in the same room look round
+    let listening = false;
+    if (!tgt && e.state === 'idle' && p.alive && !p.tied && phaseTimer >= 1.2) {
+      const far = HEAR[e.kind], f = far && flow ? flow[Math.floor(e.x / T) + Math.floor(e.y / T) * mw] : -1;
+      if (far ? f >= 0 && (f - 30) / 10 < far * (p.moving ? 1 : 0.3) : p.moving && dP < 85 && los(e.x, e.y, p.x, p.y)) {
+        listening = true; e.heard = (e.heard || 0) + dt;
+        if (far) { e.ang = turnTo(e.ang, toP, dt * 9); if (e.heard > 0.35) { e.state = 'hunt'; e.heard = 0; AudioSys.sfx(e.kind === 'ptica' ? 'screech' : 'growl'); } }
+        else if (e.heard > (e.job && e.job.type === 'sit' ? 1.1 : 0.6)) e.ang = turnTo(e.ang, toP, dt * 5); else listening = false;
+      } else e.heard = Math.max(0, (e.heard || 0) - dt);
+    }
     if (tgt) { if (e.state !== 'alert') { e.state = 'alert'; e.react = e.dog ? rand(0.04, 0.1) : rand(0.18, 0.34); } e.target = tgt; }
     else if (e.state === 'alert') { e.state = 'hunt'; e.target = null; }
 
@@ -1383,18 +1556,7 @@ function updateEnemies(dt) {
       }
       continue;
     }
-    if (e.state === 'idle') {
-      const pt = e.patrol;
-      if (pt) {
-        const tx = pt.toB ? pt.bx : pt.ax, ty = pt.toB ? pt.by : pt.ay;
-        pt.t += dt; e.ang = turnTo(e.ang, Math.atan2(ty - e.y, tx - e.x), dt * 5); stepToward(e, tx, ty, 32 * dt);
-        if (dist(e.x, e.y, tx, ty) < 3 || pt.t > 6) { pt.toB = !pt.toB; pt.t = 0; }
-      } else {
-        const back = ((time * 0.2 + e.seed) % 5) < 0.9;
-        e.ang = turnTo(e.ang, e.look + (back ? Math.PI : 0) + Math.sin(time * 0.7 + e.seed) * 0.6, dt * 4);
-      }
-      continue;
-    }
+    if (e.state === 'idle') { if (!listening) idleAI(e, dt); continue; }
     if (e.state === 'alert') {
       e.ang = turnTo(e.ang, toT, dt * 10);
       if (e.react > 0) { e.react -= dt; continue; }
@@ -1402,7 +1564,12 @@ function updateEnemies(dt) {
       if (e.dog || w.melee) {
         const reach = e.dog ? 12 : w.reach;
         const sp = (e.dog ? e.speed : e.weapon ? e.speed : 76) * dt;
-        if (d > reach - 3) { if (tg === p && fires.length && fireDanger(e.x + (tg.x - e.x) * 0.5, e.y + (tg.y - e.y) * 0.5, 14) > 0) followFlow(e, sp); else stepToward(e, tg.x, tg.y, sp); }
+        if (startLeap(e, tg, d)) continue;
+        if (HEAR[e.kind] && d > 26) {   // never in a straight line: weaves in, circles while getting ready for the next jump
+          const a = toT + ((e.leapCd || 0) > 0 && d < 70 ? 1.2 * e.flank : Math.sin(time * 4 + e.seed) * 0.6);
+          if (!(fires.length && fireDanger(e.x + Math.cos(a) * 12, e.y + Math.sin(a) * 12) > 0) && tryMove(e, a, sp)) e.walk += sp * 0.16; else { e.flank = -e.flank; if (tg === p) followFlow(e, sp); else stepToward(e, tg.x, tg.y, sp); }
+        }
+        else if (d > reach - 3) { if (tg === p && fires.length && fireDanger(e.x + (tg.x - e.x) * 0.5, e.y + (tg.y - e.y) * 0.5, 14) > 0) followFlow(e, sp); else stepToward(e, tg.x, tg.y, sp); }
         if (d < reach + (tg.r || 4.5) && e.cd <= 0) { e.windup = e.dog ? 0.12 : 0.17; e.cd = e.dog ? 0.5 : 0.6; e.wt = tg; e.atk = pickAtk(e); e.atkT = 0; }
       } else if (w.throwable) {
         if (d > 150) stepToward(e, tg.x, tg.y, 55 * dt);
@@ -1421,7 +1588,7 @@ function updateEnemies(dt) {
           else e.cd = rand(w.ecd[0], w.ecd[1]);
         }
       }
-    } else if (e.state === 'hunt' && p.alive) followFlow(e, (e.dog ? 110 : 70) * dt);
+    } else if (e.state === 'hunt' && p.alive) followFlow(e, (HEAR[e.kind] ? e.speed * 0.88 : 70) * dt);
   }
   for (let i = 0; i < enemies.length; i++) for (let j = i + 1; j < enemies.length; j++) {
     const a = enemies[i], b = enemies[j]; if (!a.alive || !b.alive) continue;
@@ -1441,7 +1608,6 @@ function updateNpcs(dt) {
       const away = Math.atan2(n.y - n.fy, n.x - n.fx), s = n.speed * (n.human ? 3.3 : 2.8) * dt;
       let moved = false;
       for (const off of [0, 0.5, -0.5, 1.1, -1.1, 1.7, -1.7]) { const a = away + off + Math.sin(time * 3 + n.homeX) * 0.25; if (tryMove(n, a, s)) { n.ang = turnTo(n.ang, a, dt * 10); moved = true; break; } }
-      if (!moved) n.ang += 0.5;
       n.walk += s * 0.2;
       if (n.t <= 0) { n.state = 'calm'; n.t = rand(1, 3); n.homeX = n.x; n.homeY = n.y; }
       continue;
@@ -1452,12 +1618,13 @@ function updateNpcs(dt) {
       n.ft -= dt; if (n.ft <= 0) actFx(n);
       continue;
     }
-    if (n.role !== 'wander') { n.ang = n.baseAng + Math.sin(time * 0.5 + n.homeX) * 0.5; continue; }
+    if (n.role !== 'wander') { n.ang = n.baseAng + Math.sin(time * 0.5 + n.homeX) * 0.2; continue; }
     if (n.t <= 0) {
       n.moving = !n.moving || Math.random() < 0.3; n.t = n.moving ? rand(0.6, 2) : rand(0.8, 3);
-      n.ang = dist(n.x, n.y, n.homeX, n.homeY) > n.wr ? Math.atan2(n.homeY - n.y, n.homeX - n.x) + rand(-0.4, 0.4) : Math.random() * TAU;
+      if (n.moving) n.go = dist(n.x, n.y, n.homeX, n.homeY) > n.wr ? Math.atan2(n.homeY - n.y, n.homeX - n.x) + rand(-0.4, 0.4) : openDir(n.x, n.y) + rand(-0.5, 0.5);
     }
-    if (n.moving) { if (!tryMove(n, n.ang, n.speed * dt)) n.ang += rand(1, 2.5); n.walk += n.speed * dt * 0.16; }
+    if (n.go !== undefined) n.ang = turnTo(n.ang, n.go, dt * 5);
+    if (n.moving) { if (!tryMove(n, n.go, n.speed * dt)) { n.moving = false; n.t = rand(0.8, 2.5); n.go = openDir(n.x, n.y, n.ang); } n.walk += n.speed * dt * 0.16; }
   }
 }
 function actFx(n) {
@@ -1518,7 +1685,7 @@ function updateBullets(dt) {
         b.lt = tix; const pr = propAt(b.x, b.y);
         if (pr && PROPS[pr.type].block === 1 && (pr.type === 'alienjar' || Math.random() < 0.5)) propHit(pr, b.x, b.y, ang, false);
       }
-      for (const e of enemies) if (e.alive && e !== b.shooter && dist(b.x, b.y, e.x, e.y) < e.r + 1) { hurt(e, ang, 'gun', b.isPlayer); b.life = 0; break; }
+      for (const e of enemies) if (e.alive && e !== b.shooter && dist(b.x, b.y, e.x, e.y) < e.r + 1) { if (b.shooter && b.shooter.faction && b.shooter.faction !== e.faction) startWar(e.x, e.y, 260); hurt(e, ang, 'gun', b.isPlayer); b.life = 0; break; }
       if (b.life > 0 && !b.isPlayer && player.alive && dist(b.x, b.y, player.x, player.y) < player.r) { if (shotPlayer(b, ang)) b.life = 0; }
       if (b.life > 0) for (const n of npcs) if (n.alive && dist(b.x, b.y, n.x, n.y) < n.r + 0.5) { killNpc(n, ang, b.isPlayer); b.life = 0; break; }
     }
@@ -1790,6 +1957,12 @@ function drawActor(a, pal, wk, dead, scale) {
   else if (!dead && a.swing > 0) ang += -0.7 + 1.5 * (a.swing / 0.14);
   ctx.rotate(ang);
   if (scale && scale !== 1) ctx.scale(scale, scale);
+  if (!dead && a.leap) {
+    const l = a.leap, S = LEAPS[a.kind];
+    if (l.ph === 'crouch') { const u = Math.min(1, l.t / S.wind); ctx.translate(-4 * u, 0); ctx.scale(1 - 0.16 * u, 1 + 0.08 * u); }
+    else if (l.ph === 'air') { const u = 1 + (S.charge ? 0.05 : 0.3) * Math.sin(Math.min(1, l.go / l.len) * Math.PI); ctx.scale(u, u); if (S.fly) { drawLeg(11, 2, pal); drawLeg(8, -3, pal); } }
+    else ctx.scale(0.92, 1.04);
+  }
   if (hurtK) { ctx.translate(-1.5 * hurtK, 0); ctx.scale(1 - 0.12 * hurtK, 1 - 0.05 * hurtK); }
   if (ps) { ctx.translate(ps.dx, 0); if (ps.sc !== 1) ctx.scale(ps.sc, ps.sc); if (ps.leg > 0) drawLeg(ps.leg, 2, pal); }
   if (!dead && a.stomp) {
@@ -1838,6 +2011,7 @@ function drawAnimal(n, dead) {
   const s = animalSprite(n.kind);
   ctx.save(); ctx.translate(Math.round(n.x), Math.round(n.y)); ctx.rotate(n.ang + (dead ? 0.4 : 0));
   if (!dead && n.atk) { const ps = atkPose(n); ctx.translate(ps.dx, 0); ctx.rotate(ps.rot); }
+  if (!dead && n.leap) { const l = n.leap; if (l.ph === 'crouch') ctx.scale(0.8, 1.12); else if (l.ph === 'air') { const u = 1 + 0.35 * Math.sin(Math.min(1, l.go / l.len) * Math.PI); ctx.scale(u * 1.12, u); } }
   if (!dead && n.kind === 'chicken' && n.state === 'flee') ctx.translate(0, Math.round(Math.sin(time * 40)));
   if (!dead && n.kind === 'rott') ctx.translate(Math.round(Math.sin(n.walk * 2)), 0);
   ctx.drawImage(s, -Math.floor(s.width / 2), -Math.floor(s.height / 2));
@@ -1854,6 +2028,13 @@ function drawNpc(n) {
   drawActor(n, n.pal, 'none', seated);
   if (n.role === 'act') drawAct(n);
   if (n.state === 'flee' && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ff3030'; const X = Math.round(n.x), Y = Math.round(n.y) - 11; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
+}
+// off guard: hands busy, the weapon lying in the lap or slung on the back
+function drawResting(e) {
+  const sit = e.job.type === 'sit';
+  drawActor(e, e.pal, 'none', sit, e.scale);
+  if (e.weapon && e.weapon !== 'claw') { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(e.ang); ctx.translate(sit ? 5 : -4, 0); ctx.rotate(Math.PI / 2 - (sit ? 0.2 : 0.6)); drawWeaponShape(e.weapon); ctx.restore(); }
+  drawAct({ x: e.x, y: e.y, ang: e.ang, homeX: e.seed * 9, act: e.job.act, pal: e.pal });
 }
 // what a busy resident holds / does, drawn in their own rotated frame
 function drawAct(n) {
@@ -1966,7 +2147,8 @@ function render() {
     for (let k = 0; k < 2; k++) ctx.fillRect(Math.round(e.x + Math.cos(time * 7 + k * Math.PI) * 5), Math.round(e.y + Math.sin(time * 7 + k * Math.PI) * 3) - 5, 1, 1);
   }
   for (const e of enemies) if (e.alive && e.down <= 0 && vis(e)) {
-    if (e.dog) drawAnimal({ kind: 'rott', x: e.x, y: e.y, ang: e.ang, walk: e.walk, state: e.state, atk: e.atk, atkT: e.atkT, dog: true }, false);
+    if (e.dog) drawAnimal({ kind: 'rott', x: e.x, y: e.y, ang: e.ang, walk: e.walk, state: e.state, atk: e.atk, atkT: e.atkT, leap: e.leap, dog: true }, false);
+    else if (e.job && (e.job.type === 'sit' || e.job.act === 'drink')) drawResting(e);
     else drawActor(e, e.pal, e.weapon || 'none', false, e.scale);
     if (e.scared > 0 && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ffd040'; const X = Math.round(e.x), Y = Math.round(e.y) - 12; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
   }
