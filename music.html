@@ -26,18 +26,24 @@
 <div id="now">Nothing playing</div>
 <div id="list"></div>
 <button id="stop">■ STOP</button>
-<script src="audio.js?v=17"></script>
+<script src="audio.js?v=25"></script>
 <script>
 'use strict';
 const INFO = {
+  Magla: { use: 'NEW · Level 3 (forest, swamp, quarry)', desc: 'B minor, 118 bpm. Wet chorus guitar, singing bass, fog.' },
+  Reaktor: { use: 'NEW · Level 3 (dock, submarine, boss)', desc: 'F♯ phrygian, 121 bpm. Hypnotic dirty sequencer, dry drums, breath.' },
+  'Rešetke': { use: 'NEW · Level 4 (way in)', desc: 'E minor, 128 bpm. Octave bass, ticking sequencer, high melodic bass.' },
+  Pobuna: { use: 'NEW · Level 4 (riot, way back)', desc: 'D phrygian, 136 bpm. Hard body music.' },
   Devetina: { use: 'Level 1 (building) — now in the game', desc: 'A phrygian, 126 bpm. Menacing low hook, Am–B♭–Am–Dm–B♭–E.' },
-  Podrum: { use: 'Option for level 1', desc: 'E phrygian, 132 bpm. Hard, stabbing low riff with tritones.' },
-  Hladno: { use: 'Option for level 1', desc: 'D minor, 116 bpm. Slow, cold, mournful darkwave line.' },
+  Podrum: { use: 'Not used in the game now', desc: 'E phrygian, 132 bpm. Hard, stabbing low riff with tritones.' },
+  Hladno: { use: 'Not used in the game now', desc: 'D minor, 116 bpm. Slow, cold, mournful darkwave line.' },
   Pijaca: { use: 'Level 2 (Pijaca)', desc: 'D minor, 128 bpm. Acid bass, driving.' },
 };
 const PARTS_CUSTOM = [['Intro', 0], ['Groove', 8], ['Hook', 16], ['Breakdown', 32], ['Drop', 40]];
+const PARTS_WAVE = [['Intro', 0], ['Verse', 8], ['Hook', 24], ['Bridge', 40], ['Full', 48]];
+const partsOf = S => S.wave ? PARTS_WAVE : S.custom ? PARTS_CUSTOM : PARTS_OLD;
 const PARTS_OLD = [['Intro', 0], ['Beat', 4], ['Arp', 8], ['Lead', 12]];
-const order = ['Devetina', 'Podrum', 'Hladno', 'Pijaca'];
+const order = ['Magla', 'Reaktor', 'Rešetke', 'Pobuna', 'Devetina', 'Pijaca', 'Podrum', 'Hladno'];
 const list = document.getElementById('list'), now = document.getElementById('now');
 let cur = -1;
 function play(si, bar) {
@@ -49,7 +55,7 @@ function play(si, bar) {
   cur = si; render();
 }
 function partOf(S, bar) {
-  const parts = S.custom ? PARTS_CUSTOM : PARTS_OLD; let p = parts[0][0];
+  const parts = partsOf(S); let p = parts[0][0];
   for (const [n, b] of parts) if (bar >= b) p = n;
   return p;
 }
@@ -62,7 +68,7 @@ for (const name of order) {
   el.className = 'track'; el.dataset.si = si;
   el.innerHTML = `<div class="name">${name}</div><div class="meta">${INFO[name].use} · ${INFO[name].desc}</div>`;
   const pb = document.createElement('button'); pb.className = 'play'; pb.textContent = '▶ PLAY'; pb.onclick = () => play(si, 0); el.appendChild(pb);
-  for (const [n, b] of (S.custom ? PARTS_CUSTOM : PARTS_OLD)) {
+  for (const [n, b] of partsOf(S)) {
     const b2 = document.createElement('button'); b2.textContent = n; b2.onclick = () => play(si, b); el.appendChild(b2);
   }
   list.appendChild(el);
@@ -71,7 +77,7 @@ document.getElementById('stop').onclick = () => { AudioSys.stopMusic(); cur = -1
 setInterval(() => {
   if (cur < 0 || !AudioSys.playing) return;
   const S = SONGS[cur], spb = S.div === 4 ? 16 : 8, raw = Math.floor(AudioSys.step / spb);
-  const bar = S.custom ? (raw < 56 ? raw : 8 + ((raw - 8) % 48)) : (raw < 28 ? raw : 4 + ((raw - 4) % 24));
+  const bar = S.wave ? (raw < 64 ? raw : 8 + ((raw - 8) % 56)) : S.custom ? (raw < 56 ? raw : 8 + ((raw - 8) % 48)) : (raw < 28 ? raw : 4 + ((raw - 4) % 24));
   now.textContent = `▶ ${S.name} — ${partOf(S, bar)} (bar ${bar + 1})`;
 }, 200);
 </script>

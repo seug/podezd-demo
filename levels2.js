@@ -318,6 +318,6 @@ function prisonIso(rng) {
 }
 
 LEVELS.push(
-  { name: 'Klimovski karjeri', sub: 'šuma · močvara · ono ispod vode', sections: 9, build: buildKarjeri, music: 3 },
-  { name: 'Korovniki', sub: 'uđi po njega · izađi s njim', sections: 9, build: buildKorovniki, music: 2 },
+  { name: 'Klimovski karjeri', sub: 'šuma · močvara · ono ispod vode', sections: 9, build: buildKarjeri, songs: [4, 4, 4, 4, 4, 4, 5, 5, 5] },
+  { name: 'Korovniki', sub: 'uđi po njega · izađi s njim', sections: 9, build: buildKorovniki, songs: [6, 6, 6, 6, 6, 7, 7, 7, 7] },
 );
