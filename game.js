@@ -207,7 +207,7 @@ const leapWind = S => S.wind * ez(1, 1.35);
 // ---------------------------------------------------------------- state
 let L = null, levelIdx = 0, sectionIdx = 0;
 let map = null, block = null, mw = 0, mh = 0, levelCanvas = null, decal = null, dctx = null;
-let liveProps = [], propGrid = null;
+let liveProps = [], propGrid = null, propIn = null;
 let player = null, enemies = [], npcs = [], items = [], bullets = [], particles = [], corpses = [], lights = [], tempLights = [], emitters = [], triggers = [], throws = [], fires = [];
 const cam = { x: 0, y: 0 }, view = { x: 0, y: 0 }, lead = { x: 0, y: 0 };
 let shake = 0, hitstop = 0, time = 0, fadeIn = 0, redFlash = 0, heroBlood = 0, atkNow = null, blasts = [], pools = [], bloodMap = null, bmw = 0, bmh = 0;
@@ -226,6 +226,28 @@ const hidden = e => !!(e.job && e.job.type === 'lurk');   // under the surface
 const solidAt = (x, y) => solid(Math.floor(x / T), Math.floor(y / T));
 const opaqueAt = (x, y) => opaque(Math.floor(x / T), Math.floor(y / T));
 
+// Whatever blocks the way must look tall: dark ragged outline, lit upper edge, shadow on the floor (made here, drawn in buildLevelCanvas).
+// The blocked area is the size of the picture, not of the whole tile: propIn = free margin per tile (left, top, right, bottom).
+const FLAT_ART = new Set(['tree', 'birch', 'sub', 'reactor', 'lift', 'liftopen']), ART_PAD = 4, MAX_IN = 4;
+function propArt(p) {
+  const P = PROPS[p.type], w = P.w * T + ART_PAD * 2, h = P.h * T + ART_PAD * 2, seed = p.x * 977 + p.y * 331 + 7;
+  const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const art = mk(), g = art.getContext('2d', { willReadFrequently: true }); P.draw(g, ART_PAD, ART_PAD, mkRng(seed), p.v);
+  const im = g.getImageData(0, 0, w, h), d = im.data, on = new Uint8Array(w * h); for (let i = 0; i < on.length; i++) on[i] = d[i * 4 + 3] >= 128 ? 1 : 0;
+  // margins: the first row / column with at least 3 painted pixels
+  const row = y => { let n = 0; for (let x = 0; x < w; x++) n += on[x + y * w]; return n > 2; }, col = x => { let n = 0; for (let y = 0; y < h; y++) n += on[x + y * w]; return n > 2; };
+  const gap = (f, from, dir) => { let k = 0; while (k < MAX_IN && !f(from + dir * k)) k++; return k; };
+  const l = gap(col, ART_PAD, 1), t = gap(row, ART_PAD, 1), r = gap(col, w - ART_PAD - 1, -1), b = gap(row, h - ART_PAD - 1, -1);
+  for (let j = 0; j < P.h; j++) for (let i = 0; i < P.w; i++) { const k = (p.x + i + (p.y + j) * mw) * 4; propIn[k] = i ? 0 : l; propIn[k + 1] = j ? 0 : t; propIn[k + 2] = i < P.w - 1 ? 0 : r; propIn[k + 3] = j < P.h - 1 ? 0 : b; }
+  p.art = art; p.under = null; if (FLAT_ART.has(p.type)) return;
+  const under = mk(), u = under.getContext('2d'), rnd = mkRng(seed + 5), at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && on[x + y * w];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (at(x, y)) { if (!at(x, y - 1) && rnd() < 0.85) { const i = (x + y * w) * 4; for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, d[i + c] + 44); } continue; }
+    if ((at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) && rnd() < 0.9) { u.fillStyle = 'rgba(8,6,10,0.92)'; u.fillRect(x, y, 1, 1); }
+    else if (at(x - 1, y - 2) || at(x - 2, y - 3) || (at(x - 3, y - 4) && rnd() < 0.6)) { u.fillStyle = 'rgba(0,0,0,0.5)'; u.fillRect(x, y, 1, 1); }
+  }
+  g.putImageData(im, 0, 0); p.under = under;
+}
 function loadSection(li, si, carry) {
   const def = LEVELS[li], b = def.build(si);
   AudioSys.setSong(def.songs ? def.songs[si] : def.music || 0);
@@ -236,6 +258,7 @@ function loadSection(li, si, carry) {
   liveProps = b.props.map(p => Object.assign({ hits: 0, broken: false }, p));
   propGrid = new Int32Array(mw * mh).fill(-1);
   liveProps.forEach((p, k) => { const P = PROPS[p.type]; if (P.block) for (let j = p.y; j < p.y + P.h; j++) for (let i = p.x; i < p.x + P.w; i++) propGrid[i + j * mw] = k; });
+  propIn = new Uint8Array(mw * mh * 4); for (const p of liveProps) if (PROPS[p.type].block) propArt(p);
   // drop any enemy the player could never reach (the exit needs everyone dead)
   const reach = new Uint8Array(mw * mh), q = [Math.floor(b.start.x / T) + Math.floor(b.start.y / T) * mw]; reach[q[0]] = 1;
   for (let h = 0; h < q.length; h++) {
@@ -903,7 +926,9 @@ function buildLevelCanvas() {
   }
   const isFloorPx = (x, y) => !isWall(Math.floor(x / T), Math.floor(y / T));
   for (const d of L.decor) { const f = DECOR[d.type]; if (f) f(g, d.x, d.y, mkRng(d.x * 73 + d.y * 151 + 1), isFloorPx); }
-  for (const p of L.props) PROPS[p.type].draw(g, p.x * T, p.y * T, mkRng(p.x * 977 + p.y * 331 + 7), p.v);
+  for (const p of liveProps) if (!p.art) PROPS[p.type].draw(g, p.x * T, p.y * T, mkRng(p.x * 977 + p.y * 331 + 7), p.v);   // flat things first
+  for (const p of liveProps) if (p.under) g.drawImage(p.under, p.x * T - ART_PAD, p.y * T - ART_PAD);
+  for (const p of liveProps) if (p.art) g.drawImage(p.art, p.x * T - ART_PAD, p.y * T - ART_PAD);
   drawWalls(px, rnd); drawCrowns(g, rnd); for (const w of weak.values()) drawWeak(px, w);
   levelCanvas = c;
 }
@@ -1259,10 +1284,12 @@ function transition(fn) { if (phase === 'trans') return; phase = 'trans'; phaseT
 
 // ---------------------------------------------------------------- physics helpers
 function hitsWall(x, y, r) {
+  if (solidAt(x, y)) return true;   // nobody's middle gets into a blocked tile, so gaps between things stay closed
   const x0 = Math.floor((x - r) / T), x1 = Math.floor((x + r) / T), y0 = Math.floor((y - r) / T), y1 = Math.floor((y + r) / T);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     if (!solid(tx, ty)) continue;
-    const nx = clamp(x, tx * T, tx * T + T), ny = clamp(y, ty * T, ty * T + T);
+    const k = tx < 0 || ty < 0 || tx >= mw || ty >= mh || map[ty][tx] === '#' ? -1 : (tx + ty * mw) * 4, m = o => k < 0 ? 0 : propIn[k + o];
+    const nx = clamp(x, tx * T + m(0), tx * T + T - m(2)), ny = clamp(y, ty * T + m(1), ty * T + T - m(3));
     if ((x - nx) ** 2 + (y - ny) ** 2 < r * r) return true;
   }
   return false;

@@ -80,9 +80,9 @@ add('plant', 1, 1, 1, (g, X, Y, r) => {
   for (let k = 0; k < 24; k++) P(g, X + 8 + (r() * 12 - 6 | 0), Y + 8 + (r() * 12 - 6 | 0), pick(r, ['#3a7a3a', '#2a5a2a', '#5a9a4a']));
 });
 add('bike', 1, 1, 1, (g, X, Y) => {
-  ring(g, X + 4, Y + 9, 3, '#1a1a1a'); ring(g, X + 12, Y + 9, 3, '#1a1a1a');
-  ln(g, X + 4, Y + 9, X + 8, Y + 6, '#b02020'); ln(g, X + 8, Y + 6, X + 12, Y + 9, '#b02020'); ln(g, X + 8, Y + 6, X + 11, Y + 5, '#b02020');
-  R(g, X + 10, Y + 4, 4, 1, '#777'); R(g, X + 6, Y + 5, 3, 1, '#222');
+  for (const x of [4, 12]) { ring(g, X + x, Y + 10, 3, '#4c4c54'); P(g, X + x, Y + 10, '#9a9aa0'); }
+  for (const o of [0, 1]) { ln(g, X + 4, Y + 9 + o, X + 7, Y + 5 + o, '#b02020'); ln(g, X + 7, Y + 5 + o, X + 11, Y + 5 + o, '#c83028'); ln(g, X + 11, Y + 5 + o, X + 12, Y + 9 + o, '#b02020'); ln(g, X + 7, Y + 9 + o, X + 11, Y + 5 + o, '#8a1818'); }
+  R(g, X + 10, Y + 3, 4, 2, '#a8a8ac'); R(g, X + 5, Y + 3, 4, 2, '#5a4030');
 });
 add('lift', 2, 2, 2, (g, X, Y, r) => {
   R(g, X, Y, 32, 32, '#3e3e44'); R(g, X + 2, Y + 2, 28, 28, '#4a4a52'); R(g, X + 4, Y + 22, 24, 8, '#6a6a72');
@@ -97,17 +97,22 @@ add('elec', 1, 1, 1, (g, X, Y) => {
 add('mailbox', 1, 1, 1, (g, X, Y) => {
   R(g, X + 1, Y + 3, 14, 10, '#5a6a4e'); for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) R(g, X + 2 + i * 3, Y + 4 + j * 3, 2, 2, '#3a4a32');
 });
-add('bags', 1, 1, 1, (g, X, Y, r) => {
-  for (let k = 0; k < 3; k++) { const cx = X + 4 + (r() * 8 | 0), cy = Y + 4 + (r() * 8 | 0); disc(g, cx, cy, 3 + (r() * 2 | 0), '#1c1c1e'); P(g, cx - 1, cy - 2, '#4a4a50'); }
+add('bags', 1, 1, 1, (g, X, Y, r) => {   // a full heap of tied garbage bags
+  const bag = (cx, cy, q, c) => { disc(g, cx, cy, q, shade(c, -16)); disc(g, cx, cy - 1, q - 1, c); R(g, cx - q + 2, cy - q + 1, q, 1, shade(c, 46)); R(g, cx - q + 1, cy - q + 2, 1, 3, shade(c, 34)); P(g, cx + 1, cy, shade(c, 28)); P(g, cx + 2, cy + 1, shade(c, 28)); R(g, cx, cy - q, 2, 2, '#a89a70'); };
+  const cs = ['#34343c', '#2e3a44', '#3e3a34'], f = r() < 0.5 ? 0 : 1;
+  bag(X + (f ? 9 : 7), Y + 5, 4, pick(r, cs)); bag(X + (f ? 11 : 4), Y + 10, 4, pick(r, cs)); bag(X + (f ? 5 : 10), Y + 10, 5, pick(r, cs));
+  if (r() < 0.6) R(g, X + 3 + (r() * 9 | 0), Y + 13, 3, 2, pick(r, ['#d8d0b8', '#3a7a3a', '#a03828']));
 });
 add('mattress', 2, 1, 0, (g, X, Y) => {
   R(g, X + 1, Y + 2, 30, 12, '#a89a78'); R(g, X + 1, Y + 2, 30, 1, '#c8b898');
   for (let k = 0; k < 5; k++) disc(g, X + 6 + k * 5, Y + 8, 1, '#7a6a4a'); R(g, X + 18, Y + 5, 5, 4, '#7a5a3a');
 });
 
-add('rubble', 1, 1, 1, (g, X, Y, r) => {
-  for (let k = 0; k < 9; k++) { const x = X + 2 + (r() * 11 | 0), y = Y + 2 + (r() * 11 | 0), s = 2 + (r() * 3 | 0); R(g, x, y, s, s, pick(r, ['#7a7a74', '#8a8a82', '#5a5a54', '#9a948a'])); }
-  ln(g, X + 2, Y + 3 + (r() * 10 | 0), X + 14, Y + 2 + (r() * 12 | 0), '#6a3a20'); ln(g, X + 3, Y + 13, X + 12, Y + 4, '#5a3018');
+add('rubble', 1, 1, 1, (g, X, Y, r) => {   // a high pile: broken slabs, bricks and boards
+  R(g, X + 1, Y + 3, 14, 12, '#3c3a38'); R(g, X, Y + 6, 16, 7, '#3c3a38');
+  for (let k = 0; k < 15; k++) { const w = 3 + (r() * 4 | 0), h = 2 + (r() * 3 | 0), x = X + (r() * (16 - w) | 0), y = Y + 12 - (k * 0.75 | 0) + (r() * 2 | 0), c = pick(r, ['#7a7872', '#8c8a82', '#6a6862', '#8a4a34']); R(g, x, y, w, h, shade(c, -34)); R(g, x, y, w, h - 1, c); R(g, x, y, w, 1, shade(c, 26)); }
+  const y0 = Y + 4 + (r() * 3 | 0), y1 = Y + 8 + (r() * 4 | 0); for (const o of [0, 1, 2]) ln(g, X + 1, y0 + o, X + 14, y1 + o, ['#b08a58', '#8a6438', '#4e3420'][o]);
+  ln(g, X + 11, Y + 1, X + 8, Y + 9, '#8a4a28');
 });
 add('hole', 1, 1, 0, (g, X, Y, r) => {
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
@@ -182,11 +187,13 @@ add('hay', 1, 1, 1, (g, X, Y, r) => {
 });
 add('trough', 2, 1, 1, (g, X, Y) => { R(g, X + 1, Y + 4, 30, 8, '#5a4a3a'); R(g, X + 3, Y + 6, 26, 4, '#3a5a6a'); R(g, X + 3, Y + 6, 26, 1, '#6a8a9a'); });
 add('milk', 1, 1, 1, (g, X, Y) => { disc(g, X + 8, Y + 8, 5, '#a8acb0'); disc(g, X + 8, Y + 8, 3, '#c8ccd0'); disc(g, X + 8, Y + 8, 1, '#6a6e72'); });
-add('tyre', 1, 1, 1, (g, X, Y, r) => {
-  ring(g, X + 8, Y + 8, 6, '#1a1a1a'); ring(g, X + 8, Y + 8, 5, '#2e2e2e'); ring(g, X + 8, Y + 8, 4, '#1a1a1a'); if (r() < 0.5) ring(g, X + 9, Y + 7, 6, '#232323');
+add('tyre', 1, 1, 1, (g, X, Y, r) => {   // a stack of old tyres
+  const ox = r() < 0.5 ? 1 : 0;
+  disc(g, X + 8, Y + 9, 6, '#26262a'); R(g, X + 3, Y + 12, 2, 1, '#4a4a50'); R(g, X + 8, Y + 14, 3, 1, '#4a4a50');
+  disc(g, X + 7 + ox, Y + 7, 6, '#3a3a40'); ring(g, X + 7 + ox, Y + 7, 6, '#54545c'); ring(g, X + 7 + ox, Y + 7, 4, '#2c2c30'); disc(g, X + 7 + ox, Y + 7, 2, '#0c0c0e');
 });
-add('scrap', 1, 1, 1, (g, X, Y, r) => {
-  for (let k = 0; k < 7; k++) R(g, X + 1 + (r() * 10 | 0), Y + 1 + (r() * 10 | 0), 2 + (r() * 5 | 0), 1 + (r() * 3 | 0), pick(r, ['#6a6a6a', '#8a5a3a', '#4a4a4a', '#9a9a90', '#7a3a2a']));
+add('scrap', 1, 1, 0, (g, X, Y, r) => {   // flat litter of tin and boards: walked over
+  for (let k = 0; k < 7; k++) R(g, X + 1 + (r() * 10 | 0), Y + 1 + (r() * 10 | 0), 2 + (r() * 5 | 0), 1 + (r() * 2 | 0), pick(r, ['rgba(106,106,106,0.5)', 'rgba(138,90,58,0.5)', 'rgba(74,74,74,0.6)', 'rgba(130,130,122,0.45)', 'rgba(122,58,42,0.5)']));
 });
 add('tvpile', 1, 1, 1, (g, X, Y, r) => {
   for (let k = 0; k < 2; k++) { const x = X + 1 + k * 5, y = Y + 2 + k * 4; R(g, x, y, 10, 8, '#3a3a3a'); R(g, x + 1, y + 1, 6, 5, pick(r, ['#2a3a3a', '#4a5a5a'])); R(g, x + 8, y + 2, 1, 4, '#666'); }
@@ -207,9 +214,11 @@ add('cart', 1, 1, 1, (g, X, Y) => {
   R(g, X + 2, Y + 3, 12, 10, '#5a5a5e'); R(g, X + 3, Y + 4, 10, 8, '#3a3a3e'); R(g, X + 4, Y + 5, 5, 4, '#9a7a4a'); R(g, X + 8, Y + 7, 4, 4, '#8a6a3a'); R(g, X + 14, Y + 6, 2, 4, '#777');
 });
 add('crystal', 1, 1, 1, (g, X, Y, r) => {
+  R(g, X + 3, Y + 8, 10, 5, '#2c2038'); R(g, X + 5, Y + 6, 7, 3, '#3c2a4e'); R(g, X + 4, Y + 12, 8, 2, '#221a2c');
   for (let k = 0; k < 4; k++) { const x = X + 3 + (r() * 9 | 0), y = Y + 4 + (r() * 8 | 0); ln(g, x, y + 3, x + 1, y - 2, '#c080ff'); ln(g, x + 1, y + 3, x + 2, y - 1, '#8a40d0'); P(g, x + 1, y - 2, '#f0d0ff'); }
 }, { light: { r: 40, col: [180, 90, 255], i: 0.6, pulse: 1 } });
 add('meteor', 1, 1, 1, (g, X, Y, r) => {
+  disc(g, X + 8, Y + 8, 5, '#2a2626'); R(g, X + 4, Y + 3, 7, 3, '#4a4040'); R(g, X + 3, Y + 6, 4, 3, '#3e3636');
   for (let k = 0; k < 45; k++) { const a = r() * 6.28, d = r() * 6; P(g, X + 8 + Math.cos(a) * d, Y + 8 + Math.sin(a) * d, pick(r, ['#3a3434', '#4a4040', '#2a2626'])); }
   for (let k = 0; k < 6; k++) P(g, X + 5 + (r() * 7 | 0), Y + 5 + (r() * 7 | 0), pick(r, ['#ff8a30', '#ffc060']));
 }, { light: { r: 46, col: [255, 120, 40], i: 0.6, pulse: 1 } });
@@ -266,12 +275,12 @@ dec('straw', (g, x, y, r) => { for (let k = 0; k < 5; k++) P(g, x + (r() * 6 | 0
 dec('manure', (g, x, y) => { disc(g, x, y, 2, '#4a3218'); P(g, x, y - 1, '#5a4228'); });
 dec('blood', (g, x, y, r) => { for (let k = 0; k < 14; k++) P(g, x + (r() * 7 | 0) - 3, y + (r() * 7 | 0) - 3, pick(r, ['#5a1010', '#4a0c0c'])); });
 dec('glass', (g, x, y, r) => { for (let k = 0; k < 4; k++) P(g, x + (r() * 5 | 0), y + (r() * 5 | 0), '#b8d0d8'); });
-dec('oil', (g, x, y) => disc(g, x, y, 3, 'rgba(10,10,15,0.6)'));
+dec('oil', (g, x, y) => { for (const [a, b, w] of [[-3, -1, 5], [-2, 0, 7], [-4, 1, 6], [-1, 2, 3]]) R(g, x + a, y + b, w, 1, 'rgba(10,10,15,0.32)'); P(g, x, y, 'rgba(120,130,160,0.22)'); });
 dec('slime', (g, x, y, r) => { for (let k = 0; k < 9; k++) R(g, (x >> 1) * 2 + (r() * 5 - 2 | 0) * 2, (y >> 1) * 2 + (r() * 3 - 1 | 0) * 2, 2, 2, pick(r, ['rgba(40,130,54,0.7)', 'rgba(60,170,70,0.6)', 'rgba(24,80,34,0.7)'])); P(g, x, y, '#a0e090'); });
 dec('tentacle', (g, x, y, r) => { let a = r() * 6.28; for (let k = 0; k < 16; k++) { P(g, x, y, '#7a3a90'); P(g, x + 1, y, '#5a2a70'); a += r() - 0.5; x += Math.cos(a); y += Math.sin(a); } });
 dec('seeds', (g, x, y, r) => { for (let k = 0; k < 5; k++) P(g, x + (r() * 5 | 0), y + (r() * 4 | 0), '#3a2a1a'); });
 dec('ash', (g, x, y, r) => { for (let k = 0; k < 10; k++) P(g, x + (r() * 8 | 0) - 4, y + (r() * 6 | 0) - 3, pick(r, ['#2a2a2a', '#3a3a3a', '#555'])); });
-dec('rubble', (g, x, y, r) => { for (let k = 0; k < 7; k++) R(g, x + (r() * 10 | 0) - 5, y + (r() * 10 | 0) - 5, 1 + (r() * 3 | 0), 1 + (r() * 2 | 0), pick(r, ['#7a7a74', '#5a5a54', '#9a948a'])); });
+dec('rubble', (g, x, y, r) => { for (let k = 0; k < 7; k++) R(g, x + (r() * 10 | 0) - 5, y + (r() * 10 | 0) - 5, 1 + (r() * 2 | 0), 1, pick(r, ['rgba(122,122,116,0.5)', 'rgba(70,70,66,0.6)', 'rgba(140,134,124,0.45)'])); });
 dec('scorch', (g, x, y, r) => { for (let k = 0; k < 60; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 14; P(g, x + Math.cos(a) * d, y + Math.sin(a) * d, pick(r, ['rgba(10,8,6,0.6)', 'rgba(30,24,18,0.5)'])); } });
 dec('bulb', (g, x, y) => { P(g, x, y, '#fff0c0'); P(g, x - 1, y, '#e0c080'); P(g, x + 1, y, '#e0c080'); P(g, x, y - 1, '#555'); P(g, x, y - 2, '#444'); });
 dec('cable', (g, x, y, r, isFloor) => {
