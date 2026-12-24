@@ -26,14 +26,16 @@
 <div id="now">Nothing playing</div>
 <div id="list"></div>
 <button id="stop">■ STOP</button>
-<script src="audio.js?v=25"></script>
+<script src="audio.js?v=32"></script>
 <script>
 'use strict';
 const INFO = {
-  Magla: { use: 'NEW · Level 3 (forest, swamp, quarry)', desc: 'B minor, 118 bpm. Wet chorus guitar, singing bass, fog.' },
-  Reaktor: { use: 'NEW · Level 3 (dock, submarine, boss)', desc: 'F♯ phrygian, 121 bpm. Hypnotic dirty sequencer, dry drums, breath.' },
-  'Rešetke': { use: 'NEW · Level 4 (way in)', desc: 'E minor, 128 bpm. Octave bass, ticking sequencer, high melodic bass.' },
-  Pobuna: { use: 'NEW · Level 4 (riot, way back)', desc: 'D phrygian, 136 bpm. Hard body music.' },
+  Livnica: { use: 'NEW · Level 5 (gate to assembly)', desc: 'C♯ phrygian, 123 bpm. Hammer on a rail, grinding bass, low falling hook.' },
+  Srce: { use: 'NEW · Level 5 (test cells to the mother motor)', desc: 'F phrygian, 134 bpm. A limping heartbeat, tritones, dirt.' },
+  Magla: { use: 'Level 3 (forest, swamp, quarry)', desc: 'B minor, 118 bpm. Wet chorus guitar, singing bass, fog.' },
+  Reaktor: { use: 'Level 3 (dock, submarine, boss)', desc: 'F♯ phrygian, 121 bpm. Hypnotic dirty sequencer, dry drums, breath.' },
+  'Rešetke': { use: 'Level 4 (way in)', desc: 'E minor, 128 bpm. Octave bass, ticking sequencer, high melodic bass.' },
+  Pobuna: { use: 'Level 4 (riot, way back)', desc: 'D phrygian, 136 bpm. Hard body music.' },
   Devetina: { use: 'Level 1 (building) — now in the game', desc: 'A phrygian, 126 bpm. Menacing low hook, Am–B♭–Am–Dm–B♭–E.' },
   Podrum: { use: 'Not used in the game now', desc: 'E phrygian, 132 bpm. Hard, stabbing low riff with tritones.' },
   Hladno: { use: 'Not used in the game now', desc: 'D minor, 116 bpm. Slow, cold, mournful darkwave line.' },
@@ -43,7 +45,7 @@ const PARTS_CUSTOM = [['Intro', 0], ['Groove', 8], ['Hook', 16], ['Breakdown', 3
 const PARTS_WAVE = [['Intro', 0], ['Verse', 8], ['Hook', 24], ['Bridge', 40], ['Full', 48]];
 const partsOf = S => S.wave ? PARTS_WAVE : S.custom ? PARTS_CUSTOM : PARTS_OLD;
 const PARTS_OLD = [['Intro', 0], ['Beat', 4], ['Arp', 8], ['Lead', 12]];
-const order = ['Magla', 'Reaktor', 'Rešetke', 'Pobuna', 'Devetina', 'Pijaca', 'Podrum', 'Hladno'];
+const order = ['Livnica', 'Srce', 'Magla', 'Reaktor', 'Rešetke', 'Pobuna', 'Devetina', 'Pijaca', 'Podrum', 'Hladno'];
 const list = document.getElementById('list'), now = document.getElementById('now');
 let cur = -1;
 function play(si, bar) {

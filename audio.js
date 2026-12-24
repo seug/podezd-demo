@@ -89,6 +89,22 @@ const SONGS = [
     syn: seq16([[62, 2], [0, 2], [62, 2], [63, 2], [62, 8], [62, 2], [0, 2], [62, 2], [65, 2], [63, 8], [62, 2], [0, 2], [62, 2], [63, 2], [62, 4], [57, 4], [58, 4], [57, 4], [55, 8],
       [62, 2], [0, 2], [62, 2], [63, 2], [62, 8], [62, 2], [0, 2], [62, 2], [68, 2], [67, 8], [65, 4], [62, 4], [58, 8], [61, 4], [58, 4], [57, 8]]),
   },
+  { // "Livnica" — C# phrygian, 123 bpm: steel on steel, a bass that grinds, a hook that keeps falling back on the flat two. C#m C#m D C#m Bm Bm G G#
+    name: 'Livnica', bpm: 123, div: 4, wave: true, dirty: 4.4,
+    prog: [[25, 1], [25, 1], [26, 0], [25, 1], [23, 1], [23, 1], [31, 0], [32, 0]],
+    bass: [0, null, 0, 0, 12, null, 0, 1, 0, null, 0, 0, 12, 0, null, 1], bcut: 560, bq: 10, bwave: ['sawtooth', 'square'],
+    kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x.x.x.', rim: '......x..x......', anvil: '...x......x..x..', gate: 0.1, str: 0.013,
+    syn: seq16([[49, 3], [49, 3], [52, 2], [50, 8], [49, 3], [49, 3], [55, 2], [54, 4], [52, 4], [50, 3], [50, 3], [54, 2], [57, 4], [56, 4], [49, 12], [0, 4],
+      [47, 3], [47, 3], [50, 2], [48, 4], [47, 4], [47, 3], [47, 3], [53, 2], [52, 4], [50, 4], [55, 6], [53, 2], [50, 8], [56, 4], [54, 4], [51, 4], [50, 4]]),
+  },
+  { // "Srce" — F phrygian, 134 bpm: a heart with a limp, tritones, no comfort anywhere. Fm Fm Gb Fm Fm B Gb C
+    name: 'Srce', bpm: 134, div: 4, wave: true, breath: true, dirty: 5,
+    prog: [[29, 1], [29, 1], [30, 0], [29, 1], [29, 1], [23, 0], [30, 0], [24, 0]],
+    bass: [0, 0, null, 0, 0, null, 0, 0, 1, null, 0, 0, null, 12, 0, 0], bcut: 480, bq: 11, bwave: ['sawtooth'],
+    kick: 'x..x..x.x..x..x.', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.x.xo', rim: '..x....x..x....x', anvil: 'x.........x.....', clap: true, tom: true, gate: 0.14, str: 0.014,
+    syn: seq16([[53, 2], [0, 1], [53, 2], [0, 1], [54, 2], [53, 8], [53, 2], [0, 1], [53, 2], [0, 1], [59, 2], [58, 4], [54, 4], [54, 3], [54, 3], [58, 2], [61, 4], [60, 4], [53, 12], [0, 4],
+      [53, 2], [0, 1], [53, 2], [0, 1], [56, 2], [54, 4], [53, 4], [51, 3], [51, 3], [54, 2], [53, 4], [47, 4], [54, 6], [53, 2], [49, 8], [48, 4], [52, 4], [49, 4], [48, 4]]),
+  },
 ];
 function pulseWave(c, duty) {
   const n = 64, real = new Float32Array(n), imag = new Float32Array(n);
@@ -335,6 +351,7 @@ const AudioSys = {
     }
     if ((drums || sec === 'in' && bar >= 6) && on(S.hat, i)) this.noise(t, S.hat[i] === 'o' ? 0.12 : 0.022, (S.hat[i] === 'o' ? 0.05 : 0.04) * (i % 4 === 0 ? 0.7 : 1), 'highpass', S.hat[i] === 'o' ? 7000 : 9000, M);
     if (drums && sec !== 'vs' && on(S.rim, i)) this.tone('square', 1700, t, 0.018, 0.05, M, 900);
+    if (S.anvil && (drums || sec === 'br' && bar % 2 === 0) && on(S.anvil, i)) for (const [f, v] of [[523, 0.03], [811, 0.024], [1373, 0.016]]) this.voice(t, f * (i % 8 < 4 ? 1 : 0.84), st * 0.2, v, { waves: ['square'], cut: 3200, cutEnd: 900, q: 2, rel: 0.22, verb: 0.6, echo: 0.2 });   // hammer on a rail
     if (S.tom && last && i >= 10 && (drums || sec === 'br') && i % 2 === 0) { const f = [190, 150, 110][(i - 10) / 2]; this.tone('sine', f, t, 0.24, 0.42, M, f * 0.55); this.noise(t, 0.05, 0.1, 'lowpass', 900, M); }
     if (sec === 'br' && bar >= 46 && (i % 4 === 0 || bar === 47 && i % 2 === 0)) this.noise(t, 0.08, 0.05 + 0.1 * ((bar - 46) * 16 + i) / 32, 'bandpass', 1700, this.verbIn, 1);
     if (i === 0 && (bar === 8 || bar === 24 || bar === 48)) { this.noise(t, 1.8, 0.09, 'highpass', 5200, M); this.noise(t, 1.2, 0.08, 'highpass', 4200, this.verbIn); }
@@ -415,6 +432,11 @@ const AudioSys = {
       case 'bow': this.tone('triangle', 240, t, 0.08, 0.18, null, 80); this.noise(t, 0.05, 0.1, 'bandpass', 2000, null, 1); break;
       case 'lever': this.tone('square', 120, t, 0.09, 0.25, null, 60); this.noise(t + 0.08, 0.5, 0.3, 'lowpass', 600); this.tone('sawtooth', 60, t + 0.1, 0.5, 0.12, null, 45); break;
       case 'roar': this.tone('sawtooth', 70, t, 0.9, 0.3, null, 34); this.tone('square', 46, t, 0.9, 0.22, null, 28); this.noise(t, 0.9, 0.3, 'bandpass', 320, null, 1.5); break;
+      case 'rev': this.tone('sawtooth', 48, t, 0.5, 0.2, null, 105); this.tone('square', 36, t, 0.5, 0.12, null, 80); this.noise(t, 0.45, 0.16, 'bandpass', 260, null, 2); break;
+      case 'clank': this.tone('square', 760, t, 0.07, 0.07, null, 520); this.tone('triangle', 1430, t, 0.12, 0.1, null, 1200); this.noise(t, 0.04, 0.16, 'highpass', 3000); break;
+      case 'press': this.noise(t, 0.3, 0.6, 'lowpass', 700); this.tone('sine', 90, t, 0.35, 0.6, null, 30); this.tone('square', 410, t, 0.1, 0.06, null, 300); this.noise(t + 0.12, 0.4, 0.1, 'highpass', 3000); break;
+      case 'flame': this.noise(t, 0.4, 0.2, 'lowpass', 900); this.noise(t, 0.3, 0.09, 'bandpass', 2200, null, 0.7); break;
+      case 'nail': this.noise(t, 0.05, arg ? 0.2 : 0.3, 'highpass', 2400); this.tone('square', 520, t, 0.04, 0.12, null, 120); this.noise(t + 0.03, 0.09, 0.1, 'bandpass', 5000); break;
       case 'moo': this.tone('sawtooth', 130, t, 0.7, 0.12, null, 95, true); this.tone('square', 65, t, 0.7, 0.05, null, 48, true); break;
       case 'zap': this.noise(t, 0.08, 0.12, 'highpass', 4000); this.tone('square', 1800, t, 0.05, 0.05, null, 600); break;
       case 'thud': this.tone('triangle', 220, t, 0.1, 0.3, null, 70); break;
