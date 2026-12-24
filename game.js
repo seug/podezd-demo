@@ -459,6 +459,7 @@ function loadGear(b) {
   hazards = (b.hz || []).map(h => Object.assign({ ph: 'off', k: Math.random() * (h.off || 3), n: 0 }, h, h.t === 'arc' ? { set: new Set(h.cells.map(([x, y]) => x + y * mw)) } : null));
   gates = (b.gates || []).map(g => Object.assign({ open: false, s: 0 }, g)); levers = (b.levers || []).map(l => Object.assign({ on: false }, l)); traps = (b.traps || []).map(t => Object.assign({ shut: false }, t));
   for (const g of gates) for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) block[g.x + i + (g.y + j) * mw] = g.open ? 0 : 1;
+  weak = new Map((b.weak || []).map(w => [w.x + w.y * mw, Object.assign({ hp: 5 }, w)]));
   riotOn = !!b.riot; alarmCd = 0;
 }
 const inView = (o, pad = 40) => o.x > view.x - pad && o.x < view.x + W + pad && o.y > view.y - pad && o.y < view.y + H + pad;
@@ -489,7 +490,7 @@ function updateHazards(dt) {
       if (h.ph === 'warn' && Math.random() < 0.5) particles.push({ x: ox + h.dx * 7, y: oy + h.dy * 7, vx: h.dx * rand(20, 50) + rand(-12, 12), vy: h.dy * rand(20, 50) + rand(-12, 12), life: rand(0.2, 0.5), col: 'rgba(220,226,230,0.55)', size: 1 });
       if (h.ph === 'on') {
         for (let k = 0; k < 6; k++) { const v = rand(150, 330); particles.push({ x: ox + h.dx * 7 + rand(-2, 2), y: oy + h.dy * 7 + rand(-2, 2), vx: h.dx * v + h.dy * rand(-26, 26), vy: h.dy * v + h.dx * rand(-26, 26), life: rand(0.18, 0.2 + h.len * 0.07), col: ['rgba(236,240,244,0.75)', 'rgba(200,208,214,0.6)', 'rgba(170,180,188,0.5)'][k % 3], size: 2 + (k & 1) }); }
-        machineKill(o => { const rx = o.x - ox, ry = o.y - oy, al = rx * h.dx + ry * h.dy, sd = Math.abs(rx * h.dy - ry * h.dx); return al > 2 && al < L_ && sd < 6 + al * 0.05 + o.r * 0.5; }, 'steam');
+        machineKill(o => { const rx = o.x - ox, ry = o.y - oy, al = rx * h.dx + ry * h.dy, sd = Math.abs(rx * h.dy - ry * h.dx); return al > 2 && al < L_ && sd < 6 + al * 0.05 + o.r * 0.5; }, 'steam', h.byPlayer);
       }
     } else if (h.t === 'arc') {
       if (h.ph === 'warn' && Math.random() < 0.3) arcSpark(h, 3);
@@ -689,7 +690,7 @@ function drawGear(vis) {
     for (let y = y0; y <= y0 + 12; y++) for (let x = x0; x <= x0 + 20; x++) { const q = (map[y] || [])[x]; if (q !== 'W' && q !== 'w' && q !== 's') continue; const h = (x * 73 + y * 151 + tk * 37) % 23; if (h > 3) continue; ctx.fillStyle = q === 's' ? 'rgba(120,130,70,0.35)' : 'rgba(150,195,210,0.28)'; ctx.fillRect(x * T + (h * 5 + y * 3) % 11, y * T + (h * 7 + x * 5) % 14, q === 's' ? 2 : 5, 1); }
   }
   for (const h of hazards) {
-    if (h.t === 'steam') { const x = h.x * T + 8, y = h.y * T + 8; if (!vis({ x, y })) continue; ctx.fillStyle = '#14181a'; ctx.fillRect(x - 4 + h.dx * 3, y - 4 + h.dy * 3, 8, 8); ctx.fillStyle = h.ph === 'warn' ? '#c84a30' : '#6a7478'; ctx.fillRect(x - 3 + h.dx * 3, y - 3 + h.dy * 3, 6, 6); ctx.fillStyle = '#0a0c0e'; ctx.fillRect(x - 1 + h.dx * 5, y - 1 + h.dy * 5, 3, 3); }
+    if (h.t === 'steam' && !h.burst) { const x = h.x * T + 8, y = h.y * T + 8; if (!vis({ x, y })) continue; ctx.fillStyle = '#14181a'; ctx.fillRect(x - 4 + h.dx * 3, y - 4 + h.dy * 3, 8, 8); ctx.fillStyle = h.ph === 'warn' ? '#c84a30' : '#6a7478'; ctx.fillRect(x - 3 + h.dx * 3, y - 3 + h.dy * 3, 6, 6); ctx.fillStyle = '#0a0c0e'; ctx.fillRect(x - 1 + h.dx * 5, y - 1 + h.dy * 5, 3, 3); }
     if (h.t === 'arc' && (h.ph === 'on' || (h.ph === 'warn' && Math.random() < 0.4))) {
       ctx.fillStyle = h.ph === 'on' ? '#d8ecff' : 'rgba(150,190,255,0.5)';
       for (let n = 0; n < (h.ph === 'on' ? 5 : 2); n++) { const [cx, cy] = h.cells[Math.random() * h.cells.length | 0]; let x = cx * T + rand(0, 16), y = cy * T + rand(0, 16), a = Math.random() * TAU; for (let k = 0; k < 16; k++) { if (!h.set.has(Math.floor(x / T) + Math.floor(y / T) * mw)) break; ctx.fillRect(Math.round(x), Math.round(y), 2, 1); a += rand(-0.9, 0.9); x += Math.cos(a) * 2; y += Math.sin(a) * 2; } }
@@ -721,6 +722,7 @@ const WALLS = {
   brick:  { core: 'brick', b: ['#7e3c2a', '#8c4834', '#6c3022'], mort: '#9a8c7c', lip: '#a8583e', up: '#8e4632', low: '#7a3828', line: '#5a2a1e', kind: 'brick' },
   metal:  { core: 'conc', b: ['#4c5258', '#444a50', '#565c62'], mort: '#383d42', lip: '#7e8890', up: '#5e7884', low: '#4c6470', line: '#7a4a2c', kind: 'metal' },
   rock:   { core: 'conc', b: ['#7a6e56', '#6c614b', '#8a7d62'], mort: '#5a503e', lip: '#a09272', up: '#8c7f64', low: '#74684f', line: '#5a503e', kind: 'slab' },
+  shower: { core: 'conc', b: ['#4a5a4a', '#415041', '#546654'], mort: '#2c382c', lip: '#72826a', up: '#66785e', low: '#50624c', line: '#33422f', kind: 'tiles' },
   hull:   { core: 'conc', b: ['#2e3a3c', '#283234', '#364446'], mort: '#1c2426', lip: '#5e7074', up: '#4a5c60', low: '#3a4a4e', line: '#6a4028', kind: 'metal' },
   planks: { core: 'wood', b: ['#5e4630', '#6a5038', '#523c28'], mort: '#3a2a1c', lip: '#80643f', up: '#735634', low: '#654a2c', line: '#3a2a1c', kind: 'planks' },
 };
@@ -780,6 +782,10 @@ function drawWalls(px, rnd) {
       } else if (S.kind === 'metal') {
         for (let k = 0; k < T; k += 4) { px(X + k, F + 1, shade(S.up, 18), 1, FACE - 1); px(X + k + 2, F + 1, S.low, 2, FACE - 1); }
         for (let k = 0; k < 3; k++) if (rnd() < 0.5) px(X + (rnd() * 14 | 0), F + 2 + (rnd() * 4 | 0), S.line, 2, 1 + (rnd() * 4 | 0));   // rust runs
+      } else if (S.kind === 'tiles') {
+        for (let k = 0; k < T; k += 4) px(X + k, F + 1, S.line, 1, FACE - 1); for (let k = 3; k < FACE; k += 3) px(X, F + k, S.line, T, 1);
+        for (let k = 0; k < 5; k++) if (rnd() < 0.5) px(X + 1 + (rnd() * 3 | 0) * 4, F + 1 + (rnd() * 3 | 0) * 3, ['#3a4636', '#7c8c70', '#2a2f28'][rnd() * 3 | 0], 3, 2);   // missing and stained tiles
+        for (let k = 0; k < 2; k++) if (rnd() < 0.6) px(X + (rnd() * 15 | 0), F + 2, 'rgba(24,40,18,0.55)', 1, 3 + (rnd() * 4 | 0));
       } else if (S.kind === 'planks') {
         for (let k = 0; k < T; k += 4) { const col = shade(S.up, (rnd() * 24 | 0) - 14); px(X + k, F + 1, col, 3, FACE - 1); px(X + k + 3, F + 1, S.line, 1, FACE - 1); if (rnd() < 0.5) px(X + k + 1, F + 2, '#1a1410'); }
       } else { if (x % 3 === 0) px(X, F + 1, S.line, 1, FACE - 1); for (let k = 0; k < 6; k++) px(X + (rnd() * T | 0), F + 1 + (rnd() * 7 | 0), S.low, 2, 1); if (rnd() < 0.3) px(X + (rnd() * 14 | 0), F + 1, 'rgba(30,26,20,0.35)', 1, 4 + (rnd() * 4 | 0)); }
@@ -805,6 +811,7 @@ function drawGround(t, x, y, px, rnd, sp, isT) {
   else if (t === 'b') { px(X, Y, '#2a2016', T, T); for (let k = 0; k < 4; k++) { const c = ['#6e5636', '#7a6040', '#64502f'][rnd() * 3 | 0]; px(X + k * 4, Y, c, 3, T); px(X + k * 4, Y, shade(c, 14), 1, T); if (rnd() < 0.3) px(X + k * 4 + 1, Y + (rnd() * 14 | 0), '#2a2016', 1, 2); } }
   else if (t === 'g') { px(X, Y, '#2a3234', T, T); for (let k = 0; k < 16; k += 4) { px(X, Y + k, '#465256', T, 1); px(X + k, Y, '#3a464a', 1, T); } px(X, Y, '#566468', T, 1); sp(X, Y, 3, ['#5a3a24', '#1c2224']); }
   else if (t === 'v') { px(X, Y, '#4a5558', T, T); sp(X, Y, 10, ['#424c50', '#56646a']); for (let k = 0; k < 3; k++) { const w = 3 + (rnd() * 7 | 0); px(X + (rnd() * (T - w) | 0), Y + (rnd() * 15 | 0), 'rgba(150,190,210,0.35)', w, 1); } px(X, Y, 'rgba(20,40,60,0.35)', T, T); }
+  else if (t === 'q') { px(X, Y, '#5c6c58', T, T); for (let k = 0; k < 16; k += 4) { px(X + k, Y, '#36432f', 1, T); px(X, Y + k, '#36432f', T, 1); } for (let k = 0; k < 4; k++) px(X + 1 + (rnd() * 4 | 0) * 4, Y + 1 + (rnd() * 4 | 0) * 4, ['#4c5b48', '#69795f', '#465236', '#2f3a2c'][rnd() * 4 | 0], 3, 3); sp(X, Y, 5, ['#2c3a24', '#74826a', '#5a4a30']); }
   else if (t === 's') { px(X, Y, '#2c2f1c', T, T); sp(X, Y, 30, ['#24281a', '#363a22', '#3e4426', '#1e2216']); for (let k = 0; k < 3; k++) if (rnd() < 0.5) px(X + (rnd() * 12 | 0), Y + (rnd() * 14 | 0), '#56602e', 3, 2); if (rnd() < 0.4) px(X + (rnd() * 12 | 0), Y + (rnd() * 14 | 0), '#141810', 3, 1); }
   else if (t === 'w') { px(X, Y, '#2c4244', T, T); sp(X, Y, 16, ['#28393a', '#345052', '#3c5a58']); for (let k = 0; k < 2; k++) px(X + (rnd() * 9 | 0), Y + (rnd() * 15 | 0), 'rgba(150,190,190,0.3)', 5, 1); }
   else if (t === 'W') { px(X, Y, '#10232c', T, T); sp(X, Y, 12, ['#0d1c24', '#152c36', '#183440']); if (rnd() < 0.4) px(X + (rnd() * 9 | 0), Y + (rnd() * 15 | 0), 'rgba(110,160,180,0.25)', 5, 1); }
@@ -815,6 +822,35 @@ function drawGround(t, x, y, px, rnd, sp, isT) {
     const col = { '"': '#2e3c24', p: '#4a3a26', i: '#a08c60', w: '#2c4244', s: '#2c2f1c' }[q] || '#4a463c';
     for (let k = 0; k < T; k += 2) { const h = 1 + (rnd() * 4 | 0); if (dy) px(X + k, dy < 0 ? Y : Y + T - h, col, 2, h); else px(dx < 0 ? X : X + T - h, Y + k, col, h, 2); if (dy < 0) px(X + k, Y + h, 'rgba(0,0,0,0.4)', 2, 1); }
   }
+}
+// ---- walls that come down: cracked plaster with a pipe or a cable showing
+let weak = new Map();
+function drawWeak(px, w) {
+  const X = w.x * T, Y = w.y * T, r = mkRng(w.x * 91 + w.y * 37), v = !!w.dx;   // v: the wall runs north-south
+  for (let k = 0; k < 9; k++) { const o = k - 4, h = 2 + (r() * 3 | 0); if (v) px(X + 8 - h, Y + 8 + o, '#1c1614', h * 2, 1); else px(X + 8 + o, Y + 8 - h, '#1c1614', 1, h * 2); }
+  const line = (o, col, n) => v ? px(X + 7 + o, Y + 3, col, n, 10) : px(X + 3, Y + 7 + o, col, 10, n);
+  if (w.t === 'steam') { line(-1, '#5a4030', 4); line(0, '#9a7a5a', 1); } else { line(-1, '#0c0c0e', 1); line(1, '#8a2018', 1); line(2, '#b08a20', 1); }
+  for (let s = 0; s < 3; s++) { let cx = X + 8, cy = Y + 8; const a = r() * TAU; for (let k = 0; k < 9; k++) { cx += Math.cos(a + (r() - 0.5) * 1.6); cy += Math.sin(a + (r() - 0.5) * 1.6); px(clamp(Math.round(cx), X, X + T - 1), clamp(Math.round(cy), Y, Y + T - 1), 'rgba(8,6,8,0.75)'); } }
+}
+// (dx, dy): the way the blow went. The pipe blows, or the cable falls, on the far side
+function hitWeak(tx, ty, dmg, ux, uy, byPlayer) {
+  const w = weak.get(tx + ty * mw); if (!w) return false;
+  w.hp -= dmg; if (w.hp > 0) return false;
+  weak.delete(tx + ty * mw);
+  const s = (w.dx ? ux : uy) < 0 ? -1 : 1, dx = w.dx * s, dy = w.dy * s, X = tx * T, Y = ty * T, cx = X + 8, cy = Y + 8, f = map[ty + dy][tx + dx];
+  map[ty][tx] = 'v'.includes(f) ? ',' : f; flowTimer = 0; lightCache.clear(); dctx.clearRect(X, Y, T, T);
+  const old = levelCanvas, g = old.getContext('2d'); buildLevelCanvas(); g.drawImage(levelCanvas, X - T, Y - T, T * 3, T * 3, X - T, Y - T, T * 3, T * 3); levelCanvas = old;
+  // ragged ends, and what was inside
+  const col = (WALLS[styleAt(tx, ty)] || WALLS.beton).b, px = (x, y, c, a = 1, b = 1) => { g.fillStyle = c; g.fillRect(x, y, a, b); };
+  for (let k = 0; k < T; k += 2) for (const e of [0, 1]) { const h = randi(0, 4); if (!h) continue; const c = col[k % 3]; if (w.dx) { px(X + k, e ? Y + T - h : Y, c, 2, h); px(X + k, e ? Y + T - h : Y + h - 1, '#15121a', 2, 1); } else { px(e ? X + T - h : X, Y + k, c, h, 2); px(e ? X + T - h : X + h - 1, Y + k, '#15121a', 1, 2); } }
+  const pc = w.t === 'steam' ? '#8a6a4c' : '#141416'; if (w.dx) { px(X + 7, Y, pc, 2, 4); px(X + 7, Y + 12, pc, 2, 4); } else { px(X, Y + 7, pc, 4, 2); px(X + 12, Y + 7, pc, 4, 2); }
+  for (let k = 0; k < 9; k++) { const x = cx + rand(-11, 11) + dx * rand(-3, 12), y = cy + rand(-11, 11) + dy * rand(-3, 12); if (!isWall(Math.floor(x / T), Math.floor(y / T))) DECOR.rubble(dctx, x, y, mkRng(Math.random() * 1e9 | 0)); }
+  for (let k = 0; k < 46; k++) particles.push({ x: cx + rand(-6, 6), y: cy + rand(-6, 6), vx: dx * rand(0, 130) + rand(-60, 60), vy: dy * rand(0, 130) + rand(-60, 60), life: rand(0.2, 0.7), col: k % 3 ? col[k % 3] : 'rgba(190,182,170,0.6)', decal: k % 4 === 0, size: 1 + (k & 1) });
+  AudioSys.sfx('crack'); AudioSys.sfx('thud'); AudioSys.sfx('chop'); shake = Math.max(shake, 4); makeNoise(cx, cy, 200);
+  const h = { t: w.t, burst: true, x: tx, y: ty, dx, dy, ph: 'warn', k: 0.45, on: w.t === 'steam' ? 2.6 : 2.2, off: 1, last: true, n: 0, byPlayer, cx, cy };
+  if (w.t === 'steam') { let n = 0; while (n < 4 && !opaque(tx + dx * (n + 1), ty + dy * (n + 1))) n++; h.len = n + 0.5; }
+  else { h.cells = [[tx, ty]]; h.set = new Set([tx + ty * mw]); for (let q = 0; q < h.cells.length; q++) { const [a, b] = h.cells[q]; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = a + i, y = b + j, id = x + y * mw; if (h.set.has(id) || solid(x, y) || (x - tx) * dx + (y - ty) * dy < 1 || Math.abs(x - tx) + Math.abs(y - ty) > 3) continue; h.set.add(id); h.cells.push([x, y]); } } for (const [a, b] of h.cells) DECOR.puddle(dctx, a * T + rand(4, 12), b * T + rand(4, 12), mkRng(Math.random() * 1e9 | 0)); }
+  hazards.push(h); return true;
 }
 function buildLevelCanvas() {
   const c = document.createElement('canvas'); c.width = mw * T; c.height = mh * T;
@@ -850,7 +886,7 @@ function buildLevelCanvas() {
   const isFloorPx = (x, y) => !isWall(Math.floor(x / T), Math.floor(y / T));
   for (const d of L.decor) { const f = DECOR[d.type]; if (f) f(g, d.x, d.y, mkRng(d.x * 73 + d.y * 151 + 1), isFloorPx); }
   for (const p of L.props) PROPS[p.type].draw(g, p.x * T, p.y * T, mkRng(p.x * 977 + p.y * 331 + 7), p.v);
-  drawWalls(px, rnd); drawCrowns(g, rnd);
+  drawWalls(px, rnd); drawCrowns(g, rnd); for (const w of weak.values()) drawWeak(px, w);
   levelCanvas = c;
 }
 
@@ -1448,7 +1484,7 @@ const PROP_FX = {
   fridge: 'metal', stove: 'metal', bike: 'metal', scrap: 'metal', container: 'metal', gatepost: 'metal', cart: 'metal', lift: 'metal', liftopen: 'metal',
   booth: 'glassbox', sofa: 'stuffing', bed: 'feathers', wardrobe: 'wood', table: 'wood', counter: 'wood', bench: 'wood', fence: 'wood',
   plant: 'plant', crate: 'produce', sack: 'grain', hay: 'straw', cage: 'cage', carcass: 'meat', butcher: 'meat', tyre: 'rubber',
-  tent: 'stuffing', bunk: 'stuffing', log: 'wood', stump: 'wood', boat: 'wood', tree: 'wood', birch: 'wood', boulder: 'rock', campfire: 'embers', crane: 'metal', torpedo: 'metal', console: 'elec', washer: 'water', boiler: 'embers', panel: 'panel', pump: 'pump', netfence: 'metal', tower: 'wood', steeltable: 'metal', sub: 'metal', reactor: 'metal',
+  tent: 'stuffing', bunk: 'stuffing', log: 'wood', stump: 'wood', boat: 'wood', tree: 'wood', birch: 'wood', boulder: 'rock', campfire: 'embers', crane: 'metal', torpedo: 'metal', console: 'elec', washer: 'water', stall: 'rock', showerpost: 'water', boiler: 'embers', panel: 'panel', pump: 'pump', netfence: 'metal', tower: 'wood', steeltable: 'metal', sub: 'metal', reactor: 'metal',
   barrel: 'oil', barrelfire: 'embers', crystal: 'crystal', meteor: 'rock', rubble: 'rock', alienjar: 'slime', alienbody: 'slime',
 };
 function propAt(x, y) {
@@ -1647,6 +1683,7 @@ function explode(x, y, byPlayer, atk, R = 46) {
   for (const e of enemies) if (hit(e)) kill(e, Math.atan2(e.y - y, e.x - x), 'boom', byPlayer);
   for (const n of npcs) if (hit(n)) killNpc(n, Math.atan2(n.y - y, n.x - x), byPlayer);
   if (hit(player)) killPlayer(Math.atan2(player.y - y, player.x - x));
+  for (const w of [...weak.values()]) { const wx = w.x * T + 8, wy = w.y * T + 8, s = (w.dx ? wx - x : wy - y) < 0 ? -1 : 1; if (dist(x, y, wx, wy) < R + 6 && los(x, y, wx - w.dx * s * 12, wy - w.dy * s * 12)) hitWeak(w.x, w.y, 9, wx - x, wy - y, byPlayer); }
   burnMark(splat(x, y, R * 0.62), R * 0.62);
   for (const pr of liveProps) { const P = PROPS[pr.type], px = (pr.x + P.w / 2) * T, py = (pr.y + P.h / 2) * T; if (dist(x, y, px, py) < R + 10) propHit(pr, px, py, Math.atan2(y - py, x - px), true); }
   for (let k = 0; k < 40; k++) { const a = Math.random() * TAU, s = rand(30, 200); particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.1, 0.5), col: ['#ffd040', '#ff8a20', '#e04010', '#555'][k % 4], size: k % 3 ? 1 : 2 }); }
@@ -2242,7 +2279,7 @@ function updateBullets(dt) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
       const tix = Math.floor(b.x / T) + Math.floor(b.y / T) * mw;
       if (opaqueAt(b.x, b.y)) {
-        if (isWall(Math.floor(b.x / T), Math.floor(b.y / T)) && punchWall(b)) continue;
+        if (isWall(Math.floor(b.x / T), Math.floor(b.y / T))) { if (hitWeak(Math.floor(b.x / T), Math.floor(b.y / T), 1, b.vx, b.vy, b.isPlayer)) { b.life = 0; break; } if (punchWall(b)) continue; }
         atkNow = b.atk || null; const pr = propAt(b.x, b.y); if (pr) propHit(pr, b.x, b.y, Math.atan2(b.vy, b.vx), false);
         if (b.flare) { b.x -= b.vx * 0.02; b.y -= b.vy * 0.02; }
         for (let k = 0; k < 5; k++) particles.push({ x: b.x - b.vx * 0.005, y: b.y - b.vy * 0.005, vx: rand(-60, 60), vy: rand(-60, 60), life: rand(0.05, 0.15), col: '#ffd080', size: 1 });
@@ -2393,6 +2430,8 @@ function updateWorldFx(dt) {
       for (let k = 0; k < 8; k++) particles.push({ x: e.x, y: e.y, vx: rand(-90, 90), vy: rand(-90, 90), life: rand(0.05, 0.2), col: Math.random() < 0.5 ? '#bfe0ff' : '#ffffff', size: 1 });
       tempLights.push({ x: e.x, y: e.y, r: 55, i: 0.9, ttl: 0.08, col: [140, 190, 255] });
       if (player && dist(e.x, e.y, player.x, player.y) < 140) AudioSys.sfx('zap');
+    } else if (e.type === 'shower' && e.t <= 0) {   // a tap nobody turns off
+      e.t = 0.05; const x = e.x + rand(-4, 4), y = e.y + rand(-3, 4); particles.push({ x, y: y - 5, vx: 0, vy: 45, life: 0.12, col: 'rgba(168,196,176,0.55)', size: 1 }); if (Math.random() < 0.4) particles.push({ x, y, vx: rand(-22, 22), vy: rand(-16, 12), life: 0.1, col: 'rgba(200,220,200,0.5)', size: 1 });
     } else if (e.type === 'fire' && e.t <= 0) {
       e.t = 0.06;
       particles.push({ x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), vx: rand(-8, 8), vy: rand(-30, -14), life: rand(0.3, 0.7), col: Math.random() < 0.5 ? '#ff8a20' : '#ffd040', size: 1 });
@@ -2875,7 +2914,7 @@ function frame(now) {
 loadSection(0, 0, { weapon: 'knife', ammo: 0 }); phase = 'title'; hideMsg(); $('banner').classList.remove('on'); buildMenu();
 requestAnimationFrame(frame);
 
-window.__game = { solid, hold(v) { mouse.down = v; }, get riot() { return { riotOn, phaseTimer, vip, traps }; }, mkEnemy, killNpc, gear: () => ({ hazards, gates, levers, traps, vip, globs }), pull: l => pullLever(l), groundAt, getSprite, lookFor, PAL,
+window.__game = { solid, hold(v) { mouse.down = v; }, get riot() { return { riotOn, phaseTimer, vip, traps }; }, mkEnemy, killNpc, gear: () => ({ weak, hazards, gates, levers, traps, vip, globs }), pull: l => pullLever(l), groundAt, getSprite, lookFor, PAL,
   get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires, liveProps, emitters, blasts, pools, bullets, corpses }; }, get view() { return view; }, explode, propHit, isWall,
   goto(li, si) { tiedDone = true; loadSection(li, si, { weapon: 'knife', ammo: 0 }); },
   step(n, input) { for (let i = 0; i < n; i++) { if (input) input(i); if (hitstop > 0) hitstop -= 1 / 60; else update(1 / 60); } render(); updateHud(); },
