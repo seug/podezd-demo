@@ -377,7 +377,7 @@ function idleAI(e, dt) {
   let gx, gy;
   if (j.to) { gx = j.to.x; gy = j.to.y; j.to = { x: j.hx, y: j.hy }; j.hx = gx; j.hy = gy; }
   else { gx = j.hx + rand(-j.R, j.R) * T; gy = j.hy + rand(-j.R, j.R) * T; }
-  if (solidAt(gx, gy)) { j.t = 0.1; return; }
+  if (solidAt(gx, gy) || (!e.aqua && !e.mud && groundAt(gx, gy) === 's')) { j.t = 0.1; return; }   // nobody goes for a walk into the mire
   if (enemies.some(o => o !== e && o.alive && dist(o.x, o.y, gx, gy) < 30)) { j.t = 0.2; return; }   // not into somebody's face
   if (phaseTimer < 9 && dist(gx, gy, player.x, player.y) < 200) { j.t = 0.4; return; }   // the hero gets a moment to look around
   const path = findPath(e, gx, gy); if (!path || !path.length || path.length > 15) return;
@@ -622,6 +622,14 @@ function drawLurker(e) {   // only ripples and a pair of eyes, now and then
 }
 function drawSink(a) {   // the mire closes over him
   const r = 8 - 6 * a.sink; for (let k = 0; k < 30; k++) { const an = k / 30 * TAU, rr = r + 1 + (k * 7 % 4); ctx.fillStyle = ['#2c2f1c', '#363a22', '#24281a'][k % 3]; ctx.fillRect(Math.round(a.x + Math.cos(an) * rr) - 1, Math.round(a.y + Math.sin(an) * rr) - 1, 3, 3); }
+}
+function drawSunk(c) {   // mud closing over a body, block by block, only where there is mire
+  const X = Math.floor(c.x / 2) * 2, Y = Math.floor(c.y / 2) * 2;
+  for (let j = -18; j <= 18; j += 2) for (let i = -18; i <= 18; i += 2) {
+    const x = X + i, y = Y + j, d = Math.hypot(i, j) / 18, h = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
+    if (d > 1 || h * 0.75 + (1 - d) * 0.25 > c.sink * 1.05 || groundAt(x, y) !== 's') continue;
+    ctx.fillStyle = h < 0.3 ? '#2c2f1c' : h < 0.6 ? '#24281a' : '#363a22'; ctx.fillRect(x, y, 2, 2);
+  }
 }
 function drawShield(a) { if (a.down > 0) return; ctx.save(); ctx.translate(sn(a.x), sn(a.y)); ctx.rotate(a.ang + (a.stun > 0 ? 0.8 : 0)); ctx.fillStyle = '#0c0e10'; ctx.fillRect(7, -9, 3, 18); ctx.fillStyle = '#5a6a74'; ctx.fillRect(7.5, -8.5, 2, 17); ctx.fillStyle = '#a8c0cc'; ctx.fillRect(8, -3, 1, 6); ctx.restore(); }
 
@@ -1922,6 +1930,12 @@ function throwWeapon(p) {
 }
 
 // ---------------------------------------------------------------- update
+const looking = () => !!(keys.ShiftLeft || keys.ShiftRight);
+function lookLead() {   // how far the camera runs ahead: a little towards the cursor; with Shift almost a whole screen, by cursor or arrow keys
+  const mx = mouse.x - W / 2, my = mouse.y - H / 2; if (!looking()) return [mx * 0.35, my * 0.35];
+  const ax = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), ay = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
+  return ax || ay ? [ax * 142, ay * 72] : [clamp(mx * 1.1, -142, 142), clamp(my * 1.1, -72, 72)];
+}
 function updatePlayer(dt) {
   const p = player; if (!p.alive) { clickQ = rightQ = swapQ = bashQ = false; return; }
   if (p.tied) {
@@ -1936,8 +1950,9 @@ function updatePlayer(dt) {
   if (p.wound) bleed(p, dt);
   if (p.stomp) { p.cd -= dt; p.flash -= dt; p.bashCd = (p.bashCd || 0) - dt; p.moving = false; updateStomp(p, dt); clickQ = rightQ = swapQ = bashQ = false; return; }
   let mx = 0, my = 0;
-  if (keys.KeyW || keys.ArrowUp) my--; if (keys.KeyS || keys.ArrowDown) my++;
-  if (keys.KeyA || keys.ArrowLeft) mx--; if (keys.KeyD || keys.ArrowRight) mx++;
+  const ar = !looking();   // with Shift the arrow keys turn the view, not the hero
+  if (keys.KeyW || (ar && keys.ArrowUp)) my--; if (keys.KeyS || (ar && keys.ArrowDown)) my++;
+  if (keys.KeyA || (ar && keys.ArrowLeft)) mx--; if (keys.KeyD || (ar && keys.ArrowRight)) mx++;
   const len = Math.hypot(mx, my), sp = p.trap > 0 ? 0 : p.wound && p.wound.t < 0.5 ? 55 : p.sink > 0.6 ? 74 : 100;   // staggers for a moment after the hit
   p.moving = !!len; p.trap -= dt;
   if (len) { moveActor(p, mx / len * sp * dt, my / len * sp * dt); p.walk += sp * dt * 0.16; }
@@ -1948,7 +1963,7 @@ function updatePlayer(dt) {
   } else p.sink = Math.max(0, p.sink - dt * 1.6);
   p.cd -= dt; p.swing -= dt; p.flash -= dt; p.bashCd = (p.bashCd || 0) - dt; p.bash = (p.bash || 0) - dt;
   const w = WEAP[p.weapon || 'none'];
-  if (w.auto ? (mouse.down || clickQ) : clickQ) playerAttack(clickQ);
+  if ((w.auto || w.melee) && mouse.down || clickQ) playerAttack(clickQ);   // held: blades and fists keep going, like automatic fire
   clickQ = false;
   if (rightQ) { rightQ = false; if (p.weapon) throwWeapon(p); else { const it = nearestItem(p, 16); if (it) take(p, it); } }
   if (bashQ) { bashQ = false; playerBash(); }
@@ -2057,6 +2072,31 @@ function unarmedAI(e, dt, dP) {
   if (gun && e.coward > 0 && dP < 240) { e.coward -= dt; e.scared = 0.2; if (fleeStep(e, 88 * dt)) return true; if (dP > 34) { e.ang = turnTo(e.ang, Math.atan2(p.y - e.y, p.x - e.x), 0.2); return true; } }
   return false;   // cornered, brave, or nothing to fear: fists
 }
+// the mire takes everybody the way it takes the hero: slowly while he walks, fast while he stands, faster still when he lies in it
+function mireAI(e, dt) {
+  const still = e.lx !== undefined && dist(e.x, e.y, e.lx, e.ly) < 12 * dt; e.lx = e.x; e.ly = e.y;
+  if (e.aqua || e.mud || e.leap || groundAt(e.x, e.y) !== 's') { e.sink = Math.max(0, e.sink - dt * 1.6); e.wade = null; return false; }
+  e.sink += dt * (e.down > 0 ? 0.75 : still ? 0.5 : 0.1);
+  if (Math.random() < 0.25) particles.push({ x: e.x + rand(-7, 7), y: e.y + rand(-6, 6), vx: 0, vy: rand(-6, -2), life: rand(0.2, 0.5), col: '#6a7440', size: Math.random() < 0.3 ? 2 : 1 });
+  if (e.sink >= 1) { kill(e, 0, 'drown', e.down > 0); return true; }
+  if (e.nerve === undefined) e.nerve = e.dog ? 0.25 : Math.random() < 0.15 ? 0.93 : rand(0.3, 0.6);   // some notice too late
+  if (e.down > 0 || e.stun > 0 || e.getup || (e.sink < e.nerve && !e.wade)) return false;
+  // wades to the nearest firm ground and forgets everything else
+  if (!e.wade || !e.wade.length) e.wade = wayOut(e); if (!e.wade || !e.wade.length) return false;
+  const i = e.wade[0], cx = (i % mw) * T + 8, cy = ((i / mw) | 0) * T + 8;
+  if (dist(e.x, e.y, cx, cy) < 3) { e.wade.shift(); return true; }
+  e.windup = 0; e.scared = 0.2; if (e.state === 'idle') e.job = null; e.ang = turnTo(e.ang, Math.atan2(cy - e.y, cx - e.x), dt * 9); stepToward(e, cx, cy, Math.max(80, e.speed) * dt);
+  return true;
+}
+function wayOut(e) {
+  const s0 = Math.floor(e.x / T) + Math.floor(e.y / T) * mw, prev = new Map([[s0, -1]]), q = [s0];
+  for (let h = 0; h < q.length && h < 500; h++) {
+    const i = q[h], x = i % mw, y = (i / mw) | 0;
+    if (map[y][x] !== 's') { const path = []; for (let c = i; c !== s0; c = prev.get(c)) path.unshift(c); return path; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = x + dx + (y + dy) * mw; if (!solid(x + dx, y + dy) && !prev.has(n)) { prev.set(n, i); q.push(n); } }
+  }
+  return null;
+}
 function updateEnemies(dt) {
   const p = player;
   for (const e of enemies) {
@@ -2080,7 +2120,7 @@ function updateEnemies(dt) {
       if (hitsWall(e.x, e.y, e.r)) e.getup = freeNear(e, 6);
     }
     if (e.state !== 'idle' && !e.leap && !e.getup && p.alive) { const d = dist(e.x, e.y, p.x, p.y); if (d < 9) { const an = d < 0.5 ? e.ang + Math.PI : Math.atan2(e.y - p.y, e.x - p.x); moveActor(e, Math.cos(an) * 60 * dt, Math.sin(an) * 60 * dt); } }   // nobody stands inside the hero
-    if (e.down > 0 && !e.aqua && groundAt(e.x, e.y) === 's') { e.sink += dt * 0.75; if (e.sink >= 1) { kill(e, 0, 'drown', true); continue; } } else if (e.sink > 0) e.sink = Math.max(0, e.sink - dt);
+    if (mireAI(e, dt)) continue;
     if (e.job && e.state !== 'idle') { if (hitsWall(e.x, e.y, e.r)) e.getup = freeNear(e); e.job = null; }
     if (e.leap && (e.down > 0 || e.stun > 0)) { e.leap = null; e.leapCd = 1; }
     if (e.down > 0) { e.down -= dt; if (e.down <= 0) { e.state = 'hunt'; e.react = 0.2; } continue; }
@@ -2348,7 +2388,9 @@ function updateItems(dt) {
   }
 }
 function updateCorpses(dt) {
+  let gone = false;
   for (const c of corpses) {
+    if (!c.hydra && !blasts.length && groundAt(c.x, c.y) === 's') { c.sink = (c.sink || 0) + dt * 0.2; if (c.sink >= 1) gone = true; }   // the mire keeps the dead
     if (!c.vx && !c.vy) continue;
     const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt, bn = c.head ? -0.4 : 0;   // a head bounces off walls
     if (solidAt(nx, c.y)) c.vx *= bn; else c.x = nx;
@@ -2358,6 +2400,7 @@ function updateCorpses(dt) {
     const f = Math.exp((c.head ? -3 : -7) * dt); c.vx *= f; c.vy *= f;
     if (Math.hypot(c.vx, c.vy) < 3) c.vx = c.vy = 0;
   }
+  if (gone) corpses = corpses.filter(c => !(c.sink >= 1));
 }
 function updateParticles(dt) {
   for (const q of particles) {
@@ -2455,7 +2498,7 @@ function update(dt) {
   updateEnemies(dt); updateNpcs(dt); crowd(); crowd();
   if (player.alive) trackFeet(player); for (const e of enemies) if (e.alive && !e.dog) trackFeet(e); for (const n of npcs) if (n.alive && n.human) trackFeet(n); updateBullets(dt); updateThrows(dt); updateHazards(dt); updateGear(dt); updateBlasts(dt); updatePools(dt); updateItems(dt); updateParticles(dt); updateCorpses(dt); updateWorldFx(dt); if (redFlash > 0) redFlash -= dt;
   if (player.alive) {
-    const tx = player.x + (mouse.x - W / 2) * 0.35, ty = player.y + (mouse.y - H / 2) * 0.35;
+    const [lx, ly] = lookLead(), tx = player.x + lx, ty = player.y + ly;
     const k = Math.min(1, dt * 8); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
   }
   // rounded as one: the hero's dot plus a steady offset. Rounded apart, hero and world step in turns and he shivers
@@ -2814,7 +2857,7 @@ function render() {
   const bw = Math.min(W + 17, levelCanvas.width - bx), bh = Math.min(H + 17, levelCanvas.height - by);
   if (bw > 0 && bh > 0) { ctx.drawImage(levelCanvas, bx, by, bw, bh, bx, by, bw, bh); ctx.drawImage(decal, bx, by, bw, bh, bx, by, bw, bh); }
   const vis = o => o.x > view.x - 24 && o.x < view.x + W + 24 && o.y > view.y - 24 && o.y < view.y + H + 24;
-  for (const c of corpses) if (vis(c)) { if (c.hydra) drawHydra(c, true); else if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, c.head ? 'headonly' : 'dead' + (c.v || 0) + (c.nohead ? 'x' : c.crush ? 'c' : c.loll ? 't' : ''), true, c.scale); if (c.cut || c.pin) drawWound(c); }
+  for (const c of corpses) if (vis(c)) { if (c.hydra) drawHydra(c, true); else if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, c.head ? 'headonly' : 'dead' + (c.v || 0) + (c.nohead ? 'x' : c.crush ? 'c' : c.loll ? 't' : ''), true, c.scale); if (c.cut || c.pin) drawWound(c);  if (c.sink > 0) drawSunk(c); }
   drawGear(vis);
   for (const q of pools) drawPool(q);
   for (const b of blasts) if (vis(b.c)) {   // about to blow
@@ -2832,13 +2875,14 @@ function render() {
   for (const e of enemies) if (e.alive && e.down > 0 && vis(e)) {
     if (e.dog) drawAnimal({ kind: 'rott', x: e.x, y: e.y, ang: e.ang, walk: 0 }, true);
     else { const a0 = e.ang, u = Math.max(0, e.jolt || 0) / 0.12; e.ang += 0.16 * u * (e.joltD || 1); drawActor(e, e.pal, 'dead0', true, e.scale); e.ang = a0; }
+    if (e.sink > 0.04) drawSunk(e);
     if (e.held > 0) continue;
     ctx.fillStyle = '#ffe060';
     for (let k = 0; k < 2; k++) ctx.fillRect(Math.round(e.x + Math.cos(time * 7 + k * Math.PI) * 5), Math.round(e.y + Math.sin(time * 7 + k * Math.PI) * 3) - 5, 1, 1);
   }
   for (const e of enemies) if (e.alive && e.down <= 0 && vis(e)) {
     if (hidden(e)) drawLurker(e); else if (e.kind === 'hidra') drawHydra(e, false);
-    else if (e.dog) drawAnimal({ kind: 'rott', x: e.x, y: e.y, ang: e.ang, walk: e.walk, state: e.state, atk: e.atk, atkT: e.atkT, leap: e.leap, dog: true }, false);
+    else if (e.dog) drawAnimal({ kind: 'rott', x: e.x, y: e.y, ang: e.ang, walk: e.walk, state: e.state, atk: e.atk, atkT: e.atkT, leap: e.leap, dog: true }, false), e.sink > 0.04 && drawSink(e);
     else if (e.job && e.job.act) drawResting(e);
     else if (e.reload > 0) drawReload(e);
     else drawActor(e, e.pal, e.weapon || 'none', false, e.scale);
@@ -2886,7 +2930,7 @@ function drawTitle() {
   const cur = menuItems[menuSel];
   if (menuPage === 'main') {
     PX.logo(ctx, W / 2, 14); PX.text(ctx, 'grad N. · jesen 1997', W / 2, 61, { a: 0, c: '#a8a098' });
-    [['WASD', 'MOVE', 'MOUSE', 'AIM'], ['LMB', 'ATTACK / SHOOT', 'RMB', 'THROW / PICK UP'], ['F', 'BASH', 'E', 'SWAP WEAPON'], ['R', 'RESTART', 'M', 'MUSIC'], ['ESC', 'MENU']].forEach((r, i) => { const y = 73 + i * 9; r.forEach((s, k) => PX.text(ctx, s, [92, 98, 200, 206][k], y, { a: k % 2 ? -1 : 1, flat: true, c: k % 2 ? '#a09890' : '#e8c060' })); });
+    [['WASD', 'MOVE', 'MOUSE', 'AIM'], ['LMB', 'ATTACK / SHOOT', 'RMB', 'THROW / PICK UP'], ['F', 'BASH', 'E', 'SWAP WEAPON'], ['R', 'RESTART', 'M', 'MUSIC'], ['ESC', 'MENU', 'SHIFT', 'LOOK AROUND']].forEach((r, i) => { const y = 73 + i * 9; r.forEach((s, k) => PX.text(ctx, s, [92, 98, 200, 206][k], y, { a: k % 2 ? -1 : 1, flat: true, c: k % 2 ? '#a09890' : '#e8c060' })); });
     menuItems.forEach((b, i) => { const on = i === menuSel; if (on) { ctx.fillStyle = 'rgba(150,20,28,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h - 1); PX.text(ctx, '▶', b.x + 2, b.y + 4, { c: '#ff4050' }); } PX.text(ctx, b.t, W / 2, b.y + 4, { a: 0, c: on ? '#ffffff' : b.c || '#ffd860' }); });
     return;
   }
