@@ -195,6 +195,15 @@ const WNAME = { knife: 'KNIFE', pipe: 'PIPE', bat: 'BAT', cleaver: 'CLEAVER', ba
   aksu: 'AKS-74U', ak: 'AK-47', ak47: 'AK-47', ak74: 'AK-74', rifle: 'RIFLE', ray: 'RAY GUN', axe: 'AXE', shank: 'SHANK', harpoon: 'HARPOON GUN', crossbow: 'CROSSBOW', flare: 'FLARE GUN', pkm: 'PKM', grenade: 'GRENADE', molotov: 'MOLOTOV', none: 'FISTS' };
 const ANIMALS = { cow: { r: 7, speed: 20 }, dog: { r: 3.5, speed: 45 }, cat: { r: 3, speed: 40 }, chicken: { r: 2.5, speed: 32 } };
 
+// ---------------------------------------------------------------- difficulty
+// hard: the game as it was made. Otherwise: a heart at the start of every part that also stops blades, teeth and blasts,
+// a quarter fewer enemies, slower to react and to shoot, less accurate
+const HARD_KEY = 'podezd.hard';
+let hard = false; try { hard = localStorage.getItem(HARD_KEY) === '1'; } catch (e) { /* private mode */ }
+function setHard(v) { hard = v; try { localStorage.setItem(HARD_KEY, v ? '1' : '0'); } catch (e) { /* ignore */ } }
+const ez = (h, e) => hard ? h : e;
+const leapWind = S => S.wind * ez(1, 1.35);
+
 // ---------------------------------------------------------------- state
 let L = null, levelIdx = 0, sectionIdx = 0;
 let map = null, block = null, mw = 0, mh = 0, levelCanvas = null, decal = null, dctx = null;
@@ -233,7 +242,7 @@ function loadSection(li, si, carry) {
     const i = q[h], x = i % mw, y = (i / mw) | 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!solid(nx, ny) && !reach[nx + ny * mw]) { reach[nx + ny * mw] = 1; q.push(nx + ny * mw); } }
   }
-  enemies = b.enemies.filter(s => s.lurk || s.fixed || reach[Math.floor(s.x / T) + Math.floor(s.y / T) * mw]).map(mkEnemy);
+  enemies = b.enemies.filter((s, k) => hard || k % 4 !== 3 || s.fixed).filter(s => s.lurk || s.fixed || reach[Math.floor(s.x / T) + Math.floor(s.y / T) * mw]).map(mkEnemy);
   loadGear(b);
   npcs = b.npcs.map(mkNpc);
   items = []; bullets = []; particles = []; corpses = []; tempLights = []; throws = []; fires = []; blasts = []; pools = []; atkNow = null; lightCache.clear(); globs = [];
@@ -242,7 +251,7 @@ function loadSection(li, si, carry) {
   triggers = b.triggers;
   const tied = !!b.start.tied && !tiedDone; vip = npcs.find(n => n.vip) || null;
   player = { x: b.start.x, y: b.start.y, r: 4.5, ang: b.start.ang || 0, weapon: carry.weapon, ammo: carry.ammo,
-    alive: true, cd: 0, swing: 0, walk: 0, flash: 0, tied, cuts: 0, shield: !!carry.shield, wound: null, passed: null, tox: 0, stomp: null, sink: 0, trap: 0 };
+    alive: true, cd: 0, swing: 0, walk: 0, flash: 0, tied, cuts: 0, shield: !hard || !!carry.shield, safe: 0, wound: null, passed: null, tox: 0, stomp: null, sink: 0, trap: 0 };
   assignJobs(reach); for (let k = 0; k < 30; k++) crowd(3);
   sectionStart = { score, weapon: carry.weapon, ammo: carry.ammo, shield: !!carry.shield };
   buildLevelCanvas();
@@ -263,7 +272,7 @@ function mkEnemy(s) {
   const a = s.ang ?? Math.floor(Math.random() * 4) * Math.PI / 2;
   const weapon = s.weapon !== undefined && s.weapon !== null ? s.weapon : et.weapons[Math.random() * et.weapons.length | 0];
   const seed = Math.random() * 1e6 | 0; if (weapon === 'none') s = Object.assign({}, s, { fists: true });
-  return { kind: s.kind, pal: lookFor(s.kind, seed), sense: !!et.sense, magma: !!et.magma, mud: !!et.mud, fireproof: !!et.fireproof, faction: et.faction, aqua: !!et.aqua, boss: !!et.boss, toxic: !!et.toxic, shieldman: !!et.shieldman, lurk: s.lurk || null, maxHp: et.hp || 1, sink: 0, dog: !!et.dog, hp: et.hp || 1, scale: et.scale || 1, speed: et.speed || 84,
+  return { kind: s.kind, pal: lookFor(s.kind, seed), sense: !!et.sense, magma: !!et.magma, mud: !!et.mud, fireproof: !!et.fireproof, faction: et.faction, aqua: !!et.aqua, boss: !!et.boss, toxic: !!et.toxic, shieldman: !!et.shieldman, lurk: s.lurk || null, maxHp: et.boss ? Math.round(et.hp * ez(1, 0.7)) : et.hp || 1, sink: 0, dog: !!et.dog, hp: et.boss ? Math.round(et.hp * ez(1, 0.7)) : et.hp || 1, scale: et.scale || 1, speed: et.speed || 84,
     x: s.x, y: s.y, r: et.r || 4.5, ang: a, look: a, weapon: s.fists ? null : weapon, reload: 0, ammo: et.ammo || (weapon && WEAP[weapon] && WEAP[weapon].gun ? loaded(s.kind, WEAP[weapon]) : 0), alive: true, war: !!s.war, state: 'idle', cd: 0, react: 0, down: 0, stun: 0,
     swing: 0, windup: 0, walk: 0, flash: 0, seed: Math.random() * 10, pid: Math.random() * 997 | 0, flank: Math.random() < 0.5 ? 1 : -1, scan: Math.random() * 0.3, target: null, burst: 0,
     patrol: s.patrol ? { ax: s.x, ay: s.y, bx: s.patrol.x, by: s.patrol.y, toB: true, t: 0 } : null };
@@ -272,7 +281,7 @@ function mkNpc(s) {
   const an = ANIMALS[s.kind];
   return { kind: s.kind, human: !an, pal: PAL[s.kind] || PAL.buyer, x: s.x, y: s.y, r: an ? an.r : 4.5,
     speed: an ? an.speed : 28, ang: s.ang ?? Math.random() * TAU, baseAng: s.ang ?? 0, role: s.role || 'wander', act: s.act || null, ft: Math.random(),
-    vip: !!s.vip, hp: s.vip ? 4 : 1, free: !!s.free, caged: !!s.caged, bary: s.bary || s.y, state: 'calm', t: Math.random() * 2, alive: true, walk: 0, homeX: s.x, homeY: s.y, wr: (s.wr || 3) * T, moving: false, fx: 0, fy: 0 };
+    vip: !!s.vip, hp: s.vip ? ez(4, 7) : 1, free: !!s.free, caged: !!s.caged, bary: s.bary || s.y, state: 'calm', t: Math.random() * 2, alive: true, walk: 0, homeX: s.x, homeY: s.y, wr: (s.wr || 3) * T, moving: false, fx: 0, fy: 0 };
 }
 const mkItem = (type, x, y, ammo) => ({ type, x, y, ammo, vx: 0, vy: 0, rot: Math.random() * TAU, spin: 0, flying: false, t: 0 });
 
@@ -420,9 +429,9 @@ function startLeap(e, tg, d) {
 function updateLeap(e, dt) {
   const S = LEAPS[e.kind], l = e.leap; l.t += dt;
   if (l.ph === 'crouch') {
-    if (l.t < S.wind - 0.08) l.ang = turnTo(l.ang, Math.atan2(l.tg.y - e.y, l.tg.x - e.x), dt * 7);
+    if (l.t < leapWind(S) - 0.08) l.ang = turnTo(l.ang, Math.atan2(l.tg.y - e.y, l.tg.x - e.x), dt * 7);
     e.ang = turnTo(e.ang, l.ang, dt * 14);
-    if (l.t >= S.wind) { l.ph = 'air'; l.t = 0; l.go = 0; e.ang = l.ang; AudioSys.sfx('swing'); }
+    if (l.t >= leapWind(S)) { l.ph = 'air'; l.t = 0; l.go = 0; e.ang = l.ang; AudioSys.sfx('swing'); }
     return;
   }
   if (l.ph === 'rest') { if (l.t >= S.rest) { e.leap = null; e.leapCd = rand(S.cd[0], S.cd[1]); e.flank = Math.random() < 0.5 ? 1 : -1; } return; }
@@ -1198,9 +1207,9 @@ function openMenu(page) {
     if (sv) menuSel = sv.li * 9 + sv.si;
     return;
   }
-  const add = (t, go, c) => { const w = PX.width(t) + 16; it.push({ x: (W - w) / 2, y: 118 + it.length * 12, w, h: 12, t, go, c }); };
+  const add = (t, go, c) => { const w = PX.width(t) + 16; it.push({ x: (W - w) / 2, y: 117 + it.length * 12, w, h: 12, t, go, c }); };
   if (sv && (sv.li > 0 || sv.si > 0)) add(`CONTINUE · ${LEVELS[sv.li].name} · ${sectionLabel(sv.li, sv.si)}`, 'C', '#ff4050');
-  add('NEW GAME', 'N'); add('SELECT LEVEL', 'L');
+  add('NEW GAME', 'N'); add('SELECT LEVEL', 'L'); add('HARD MODE: ' + (hard ? 'YES' : 'NO'), 'H', hard ? '#ff4050' : '#ffd860');
   if (sv) add(resetArmed ? 'RESET PROGRESS? AGAIN TO CONFIRM' : 'RESET PROGRESS', 'R', resetArmed ? '#ff4050' : '#6e6670');
 }
 const menuHit = () => menuItems.findIndex(b => inBox(b, 2));
@@ -1211,7 +1220,8 @@ function menuGo(b) {
     if (!resetArmed) { resetArmed = true; openMenu('main'); menuSel = menuItems.length - 1; return; }
     try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
     resetArmed = false; openMenu('main');
-  } else if (b.go === 'L') openMenu('levels');
+  } else if (b.go === 'H') { setHard(!hard); openMenu('main'); menuSel = menuItems.findIndex(q => q.go === 'H'); }
+  else if (b.go === 'L') openMenu('levels');
   else if (b.go === 'B') { openMenu('main'); menuSel = menuItems.findIndex(q => q.go === 'L'); }
   else if (b.go === 'S') { if (b.open) startGame(b.li, b.si); else AudioSys.sfx('click'); }
   else if (b.go === 'C') { const sv = readSave(); if (sv) startGame(sv.li, sv.si); }
@@ -1385,13 +1395,13 @@ function scare(x, y, r) {
 
 // ---------------------------------------------------------------- combat
 function fireBullet(a, ang, isPlayer, w, atk, shot) {
-  const sp = isPlayer ? w.speed : Math.min(w.speed * 0.56, 420);
+  const sp = isPlayer ? w.speed : Math.min(w.speed * 0.56, 420) * ez(1, 0.85);
   const x = a.x + Math.cos(ang) * 6, y = a.y + Math.sin(ang) * 6;
   bullets.push({ x, y, px: x, py: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, isPlayer, shooter: a, life: w.life * (isPlayer ? 1 : 1.6), col: w.col, pen: w.pen || 0, atk, shot, pierce: w.pierce ? new Set() : null, flare: !!w.flare });
 }
 function shoot(a, wname, ang, isPlayer) {
   const w = WEAP[wname], atk = isPlayer ? { n: 0 } : null, shot = {};
-  for (let k = 0; k < w.pellets; k++) fireBullet(a, ang + rand(-1, 1) * (w.spread + (isPlayer ? 0 : 0.04)), isPlayer, w, atk, shot);
+  for (let k = 0; k < w.pellets; k++) fireBullet(a, ang + rand(-1, 1) * (w.spread + (isPlayer ? 0 : ez(0.04, 0.09))), isPlayer, w, atk, shot);
   if (!w.silent) particles.push({ x: a.x, y: a.y, vx: Math.cos(ang + 1.6) * rand(40, 70), vy: Math.sin(ang + 1.6) * rand(40, 70), life: rand(0.15, 0.3), col: wname === 'shotgun' ? '#c03020' : '#d4a640', decal: true, size: 1 });
   if (!w.silent) tempLights.push({ x: a.x + Math.cos(ang) * 10, y: a.y + Math.sin(ang) * 10, r: wname === 'shotgun' ? 90 : 70, i: 1, ttl: 0.06 });
   if (!w.silent) a.flash = 0.05;
@@ -1637,6 +1647,7 @@ function knockDown(e, ang) {
 }
 function killPlayer(ang, how) {
   const p = player; if (!p.alive || (window.__game.god && (window.__game.god.push(how || 'hit'), true))) return;
+  if (!hard && how !== 'drown') { if (p.safe > 0) return; if (p.shield) { woundPlayer(ang); return; } }
   p.alive = false;
   if (how === 'drown') { splash(p.x, p.y, '#2c2f1c'); AudioSys.sfx('splash'); AudioSys.sfx('die'); shake = 3; if (phase === 'play') { phase = 'dead'; phaseTimer = 0; showMsg('DEAD', '[R]'); } return; }
   corpses.push({ v: randi(0, 2), x: p.x, y: p.y, ang: ang + rand(-0.4, 0.4), pal: PAL.player });
@@ -1652,9 +1663,13 @@ function creditKill() {
   player.shield = true;
 }
 function shotPlayer(b, ang) {   // returns true if the bullet stops here
-  const p = player; if (b.shot && b.shot === p.passed) return false;   // other pellets of the shot he already took
+  const p = player; if (p.safe > 0 || (b.shot && b.shot === p.passed)) return false;   // other pellets of the shot he already took
   if (!p.shield) { killPlayer(ang); return true; }
-  p.shield = false; p.passed = b.shot; p.wound = { t: 0, ang };
+  p.passed = b.shot; woundPlayer(ang);
+  return false;   // it leaves through his back and flies on
+}
+function woundPlayer(ang) {   // the heart takes the blow
+  const p = player; p.shield = false; p.wound = { t: 0, ang }; p.safe = ez(0, 0.9); if (!hard) p.stomp = null;
   const c = Math.cos(ang), sn = Math.sin(ang);
   bloodSplat(p.x + c * 7, p.y + sn * 7, ang, 2.2); bloodSplat(p.x - c * 3, p.y - sn * 3, ang + Math.PI, 0.8);   // exit wound, entry wound
   gibs(p.x + c * 5, p.y + sn * 5, ang, 9);
@@ -1662,7 +1677,6 @@ function shotPlayer(b, ang) {   // returns true if the bullet stops here
   heroBlood = p.blood = 4.9;
   moveActor(p, c * 5, sn * 5);
   redFlash = 0.3; shake = Math.max(shake, 6); hitstop = Math.max(hitstop, 0.12); AudioSys.sfx('stab'); AudioSys.sfx('death');
-  return false;   // it leaves through his back and flies on
 }
 const WOUND_T = 3.5;
 function bleed(p, dt) {   // the wound pumps hard at first, then drips along his way
@@ -1947,7 +1961,7 @@ function updatePlayer(dt) {
     clickQ = rightQ = swapQ = bashQ = false;
     return;
   }
-  if (p.wound) bleed(p, dt);
+  if (p.wound) bleed(p, dt); p.safe -= dt;
   if (p.stomp) { p.cd -= dt; p.flash -= dt; p.bashCd = (p.bashCd || 0) - dt; p.moving = false; updateStomp(p, dt); clickQ = rightQ = swapQ = bashQ = false; return; }
   let mx = 0, my = 0;
   const ar = !looking();   // with Shift the arrow keys turn the view, not the hero
@@ -1975,7 +1989,7 @@ function updatePlayer(dt) {
 
 function seesPlayer(e, d, toP) {
   if (!player.alive || phaseTimer < startGrace() || player.tied) return false;
-  if (d > ((e.dog || e.sense) && e.state !== 'idle' ? 230 : 180)) return false;
+  if (d > ((e.dog || e.sense) && e.state !== 'idle' ? 230 : ez(180, 165))) return false;
   // close range: footsteps / breathing — noticed from any side. Dogs sense you much further; once they are after you they see all around.
   const near = e.dog ? (player.moving ? 120 : 70) : e.sense ? (player.moving ? 90 : 50) : (player.moving ? 42 : 24);
   if (d > near && !(e.dog && e.state !== 'idle')) {
@@ -2152,7 +2166,7 @@ function updateEnemies(dt) {
         else if (e.heard > (e.job && e.job.type === 'sit' ? 1.1 : 0.6)) e.ang = turnTo(e.ang, toP, dt * 5); else listening = false;
       } else e.heard = Math.max(0, (e.heard || 0) - dt);
     }
-    if (tgt) { if (e.state !== 'alert') { e.state = 'alert'; e.react = e.dog ? rand(0.04, 0.1) : rand(0.18, 0.34); } e.target = tgt; }
+    if (tgt) { if (e.state !== 'alert') { e.state = 'alert'; e.react = (e.dog ? rand(0.04, 0.1) : rand(0.18, 0.34)) + ez(0, 0.22); } e.target = tgt; }
     else if (e.state === 'alert') { e.state = 'hunt'; e.target = null; }
 
     const tg = e.state === 'alert' ? e.target : p;
@@ -2182,7 +2196,7 @@ function updateEnemies(dt) {
           if (!(fires.length && fireDanger(e.x + Math.cos(a) * 12, e.y + Math.sin(a) * 12) > 0) && tryMove(e, a, sp)) e.walk += sp * 0.16; else { e.flank = -e.flank; if (tg === p) followFlow(e, sp); else stepToward(e, tg.x, tg.y, sp); }
         }
         else if (d > reach - 3) { if (tg === p && fires.length && fireDanger(e.x + (tg.x - e.x) * 0.5, e.y + (tg.y - e.y) * 0.5, 14) > 0) followFlow(e, sp); else stepToward(e, tg.x, tg.y, sp); }
-        if (d < reach + (tg.r || 4.5) && e.cd <= 0) { e.windup = e.dog ? 0.12 : 0.17; e.cd = e.dog ? 0.5 : 0.6; e.wt = tg; e.atk = pickAtk(e); e.atkT = 0; }
+        if (d < reach + (tg.r || 4.5) && e.cd <= 0) { e.windup = (e.dog ? 0.12 : 0.17) * ez(1, 1.5); e.cd = e.dog ? 0.5 : 0.6; e.wt = tg; e.atk = pickAtk(e); e.atkT = 0; }
       } else if (w.throwable) {
         if (d > 150) stepToward(e, tg.x, tg.y, 55 * dt);
         else if (d < 45) stepToward(e, e.x * 2 - tg.x, e.y * 2 - tg.y, 60 * dt);
@@ -2199,6 +2213,7 @@ function updateEnemies(dt) {
           shoot(e, e.weapon, e.ang, false); e.ammo--;
           if (w.burst) { if (e.burst <= 0) e.burst = randi(w.burst[0], w.burst[1]); e.burst--; e.cd = e.burst > 0 ? rand(w.ecd[0], w.ecd[1]) : rand(w.pause[0], w.pause[1]); }
           else e.cd = rand(w.ecd[0], w.ecd[1]);
+          if (!hard && !(e.burst > 0)) e.cd *= 1.4;
           if (e.ammo <= 0) startReload(e);
         }
       }
@@ -2634,7 +2649,7 @@ function drawActor(a, pal, wk, dead, scale) {
   if (!dead && a.hop) ctx.scale(1 + a.hop, 1 + a.hop);
   if (!dead && a.leap) {
     const l = a.leap, S = LEAPS[a.kind];
-    if (l.ph === 'crouch') { const u = Math.min(1, l.t / S.wind); ctx.translate(-4 * u, 0); ctx.scale(1 - 0.16 * u, 1 + 0.08 * u); }
+    if (l.ph === 'crouch') { const u = Math.min(1, l.t / leapWind(S)); ctx.translate(-4 * u, 0); ctx.scale(1 - 0.16 * u, 1 + 0.08 * u); }
     else if (l.ph === 'air') { const u = 1 + (S.charge ? 0.05 : 0.3) * Math.sin(Math.min(1, l.go / l.len) * Math.PI); ctx.scale(u, u); if (S.fly) { drawLeg(11, 2, pal); drawLeg(8, -3, pal); } }
     else ctx.scale(0.92, 1.04);
   }
@@ -2979,7 +2994,7 @@ function frame(now) {
 loadSection(0, 0, { weapon: 'knife', ammo: 0 }); toTitle();
 requestAnimationFrame(frame);
 
-window.__game = { solid, hold(v) { mouse.down = v; }, get riot() { return { riotOn, phaseTimer, vip, traps }; }, mkEnemy, killNpc, gear: () => ({ weak, hazards, gates, levers, traps, vip, globs }), pull: l => pullLever(l), groundAt, getSprite, lookFor, PAL,
+window.__game = { get hard() { return hard; }, set hard(v) { hard = v; }, killPlayer, solid, hold(v) { mouse.down = v; }, get riot() { return { riotOn, phaseTimer, vip, traps }; }, mkEnemy, killNpc, gear: () => ({ weak, hazards, gates, levers, traps, vip, globs }), pull: l => pullLever(l), groundAt, getSprite, lookFor, PAL,
   get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires, liveProps, emitters, blasts, pools, bullets, corpses }; }, get view() { return view; }, explode, propHit, isWall,
   goto(li, si) { tiedDone = true; loadSection(li, si, { weapon: 'knife', ammo: 0 }); },
   step(n, input) { for (let i = 0; i < n; i++) { if (input) input(i); if (hitstop > 0) hitstop -= 1 / 60; else update(1 / 60); } render(); drawUI(n / 60); }, get ui() { return { menuItems, menuSel, menuPage, paused, pauseSel, bannerT, msg }; },
