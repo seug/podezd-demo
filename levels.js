@@ -174,6 +174,7 @@ function buildKhrushchevka(si) {
     for (let t = 0; t < 6 && !s; t++) s = flatSpot(pick(rng, okFlats));
     if (s) m.enemy(kind, s.x, s.y, null, o);
   };
+  if (n === 1) { m.enemies.push({ kind: 'nacelnik', x: 5 * 16, y: 16 * 16, ang: 0, fixed: true }); for (const y of [15, 16]) for (const x of [4, 5]) m.occ[x + y * m.w] = 2; m.vents = [{ x: 34, y: 10 }, { x: 32, y: 10 }]; }   // the chief himself holds the front door
   if (ar.type === 'tied') m.enemies[0].kind = 'thug';
   for (const [kind, cnt] of Object.entries(KH_EN[n])) for (let k = 0; k < cnt; k++) placeOne(kind);
   // neutral residents, each busy with something: TV, cooking, washing, eating, on the toilet, smoking, drinking
@@ -372,7 +373,11 @@ function marketBlock(z, rng, o) {
   if (o.last) for (let y = 0; y < H; y++) for (let x = 17; x < W; x++) m.res(x, y);
   const lay = o.layout || 'stalls';
   if (lay === 'stalls') FILL[z.fill](m, x0, rng, z);
-  else marketLayout(m, z, rng, lay);
+  else if (lay === 'arena') {   // an empty square at the end of the line, four kiosks to run into
+    m.carve(x0, 1, 19, 20, fl); for (const [x, y] of [[4, 4], [15, 4], [4, 16], [15, 16], [9, 7], [9, 14]]) m.wall(x, y, 2, 2);
+    for (const [t, x, y] of [['crystal', 1, 1], ['alienjar', 18, 1], ['crystal', 1, 20], ['alienbody', 17, 20], ['barrelfire', 7, 2], ['barrelfire', 12, 19]]) m.prop(t, x, y);
+    m.enemies.push({ kind: 'kentaur', x: 16 * 16, y: 11.5 * 16, ang: Math.PI, fixed: true }); for (let y = 10; y < 13; y++) for (let x = 12; x < 18; x++) m.occ[x + y * W] = 2;
+  } else marketLayout(m, z, rng, lay);
   scatterZone(m, x0, rng, z.dec, 30);
   // start block: 2 knife/pipe guys, away from the entrance; later blocks: some of the zone's crew
   const crew = [];
@@ -492,8 +497,9 @@ function buildMarket(si) {
   for (const [a, b] of edges) { a.conn[side(a, b)] = true; b.conn[side(b, a)] = true; }
   for (const n of nodes) {
     const [cx, cy] = n.c, ox = cx * PG.cw, oy = cy * PG.ch;
-    const layout = n.first || n.last ? 'stalls' : pick(rng, ['stalls', 'yard', 'hall', 'yard']);
+    const layout = si === 8 && n.last ? 'arena' : n.first || n.last ? 'stalls' : pick(rng, ['stalls', 'yard', 'hall', 'yard']);
     blit(m, marketBlock(n.z, rng, { conn: n.conn, first: n.first, last: n.last, exit: P.exit, crew: n.side ? 2 : 3, layout }), ox, oy);
+    if (layout === 'arena') m.vents = [[2, 3], [18, 3], [2, 18], [18, 18]].map(([x, y]) => ({ x: ox + x, y: oy + y }));
     if (n.first) m.start = { x: (ox + 2) * 16 + 8, y: (oy + 11) * 16 + 8, ang: n.conn.E ? 0 : n.conn.N ? -Math.PI / 2 : n.conn.S ? Math.PI / 2 : Math.PI };
   }
   for (const [a, b] of edges) {   // open the shared walls

@@ -227,6 +227,7 @@ function buildKorovniki(si) {
     m.npcs = m.npcs.filter(n => !n.caged); m.npc('vip', E[0], E[1] + 1, { vip: true, free: true, role: 'wander' });
     const av = { x: E[0], y: E[1], d: 16 }, crew = []; for (const [kind, n] of Object.entries(m.riotCrew)) for (let q = 0; q < n; q++) crew.push(kind);
     m.enemies = []; for (const kind of crew) { const s = m.freeSpot(1, 1, m.w - 2, m.h - 2, r2, av); if (s) m.enemy(kind, s.x, s.y, null, { ang: r2() * 6.28, war: true }); }
+    if (si === 8) m.enemies.push({ kind: 'robokop', x: 31 * 16, y: 16 * 16, ang: 0, fixed: true });   // the last guard of the last gate
     for (let q = 0; q < 5; q++) { const s = m.freeSpot(1, 1, m.w - 2, m.h - 2, r2, av); if (s && roomy(m, s)) m.prop('barrelfire', s.x, s.y); }
     for (let q = 0; q < 160; q++) m.deco(pick(r2, ['blood', 'blood', 'trash', 'paper', 'clothes', 'glass', 'ash', 'shoes', 'shell']), r2() * m.w * 16, r2() * m.h * 16);
     m.lights.forEach((l, q) => { if (q % 2) { l.col = [255, 50, 40]; l.pulse = 1; l.flicker = 0; } else l.flicker = 1; });
@@ -264,8 +265,8 @@ function prisonGate(rng) {
   steam(m, 38, 21, 0, 1, 7, 2.4); wetFloor(m, 34, 13, 5, 6, 33, 11, rng, 4.6);
   hall(m, [6, 16, 22, 30, 37, 43, 50, 58], 15.5); hall(m, [18, 30, 40], 5, 70); hall(m, [18, 30, 41], 26, 70);
   m.start = { x: 2 * 16 + 8, y: 15 * 16 + 8, ang: 0 }; m.occ[2 + 15 * m.w] = 2; m.inAt = [1, 14, 1, 4]; m.exitAt = [60, 15]; m.trigger(62, 14, 2, 4, 'next'); for (let y = 14; y < 18; y++) for (let x = 46; x < 64; x++) m.res(x, y);
-  const av = { x: 2, y: 15, d: 9 }; guardCrew(m, rng, ['cuvar', 'cuvar'], 13, 10, 25, 21, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 14, 3, 24, 8, av); guardCrew(m, rng, ['cuvar'], 14, 23, 25, 28, av); guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar'], 28, 11, 44, 20, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 28, 3, 44, 9, av); guardCrew(m, rng, ['cuvar', 'dog', 'cuvar', 'dog'], 47, 9, 61, 22, av);
-  m.riotCrew = { zatvorenik: 11, cuvar: 6, omon: 4, stitar: 2 };
+  const av = { x: 2, y: 15, d: 9 }; guardCrew(m, rng, ['cuvar', 'cuvar'], 13, 10, 25, 21, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 14, 3, 24, 8, av); guardCrew(m, rng, ['cuvar'], 14, 23, 25, 28, av); guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar'], 28, 11, 44, 20, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 28, 3, 44, 9, av); guardCrew(m, rng, ['cuvar', 'cop', 'cuvar', 'cop'], 47, 9, 61, 22, av);
+  m.riotCrew = { zatvorenik: 11, cuvar: 6, omon: 4, stitar: 2, cop: 2 };
   scatterP(m, rng); return m;
 }
 function scatterP(m, rng) { for (let k = 0; k < 130; k++) m.deco(pick(rng, ['dirt', 'butt', 'paper', 'trash', 'rust', 'puddle', 'cable']), rng() * m.w * 16, rng() * m.h * 16); }
@@ -285,8 +286,8 @@ function prisonYard(rng) {
    steam(m, 27, 31, 1, 0, 3.5, 2.4); wetFloor(m, 50, 18, 5, 4, 49, 24, rng, 4.4);
   hall(m, [3, 12, 26, 40, 54, 63], 20); for (const [x, y] of [[21, 7], [36, 12], [36, 27], [21, 36], [56, 12], [56, 31], [10, 10], [10, 32]]) m.light(x * 16, y * 16, 74, [255, 220, 150], 0.55, rng() < 0.3 ? 1 : 0);
   m.start = { x: 2 * 16 + 8, y: 19 * 16 + 8, ang: 0 }; m.occ[2 + 19 * m.w] = 2; m.inAt = [1, 17, 1, 6]; m.carve(65, 18, 5, 4, ','); m.exitAt = [66, 19]; m.trigger(68, 18, 2, 4, 'next'); for (let y = 18; y < 22; y++) for (let x = 55; x < 70; x++) m.res(x, y);
-  const av = { x: 2, y: 19, d: 13 }; guardCrew(m, rng, ['cuvar', 'dog', 'cuvar', 'cuvar', 'dog'], 18, 4, 46, 23, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar', 'dog'], 18, 24, 46, 37, av); guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar', 'dog', 'cuvar'], 50, 5, 63, 36, av);
-  m.riotCrew = { zatvorenik: 13, cuvar: 6, omon: 4, stitar: 2, dog: 2 };
+  const av = { x: 2, y: 19, d: 13 }; guardCrew(m, rng, ['cuvar', 'cop', 'cuvar', 'cuvar', 'cop'], 18, 4, 46, 23, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar', 'cop'], 18, 24, 46, 37, av); guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar', 'cop', 'cuvar'], 50, 5, 63, 36, av);
+  m.riotCrew = { zatvorenik: 13, cuvar: 6, omon: 4, stitar: 2, cop: 3 };
   scatterP(m, rng); return m;
 }
 function prisonBlock(rng) {
@@ -306,8 +307,8 @@ function prisonBlock(rng) {
   steam(m, 46, 30, 0, 1, 7, 2.6);
   hall(m, [3, 10, 18, 26, 33, 40, 48, 56, 63, 70], 19.5); hall(m, [8, 22, 36, 50, 60], 5.5, 66); hall(m, [28, 37, 48, 55, 62], 33, 72);
   m.start = { x: 2 * 16 + 8, y: 19 * 16 + 8, ang: 0 }; m.occ[2 + 19 * m.w] = 2; m.inAt = [1, 18, 1, 3]; m.exitAt = [69, 19]; m.trigger(71, 18, 2, 3, 'next'); for (let x = 60; x < 73; x++) for (let y = 18; y < 21; y++) m.res(x, y);
-  const av = { x: 2, y: 19, d: 11 }; guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar'], 12, 17, 35, 21, av); guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar'], 40, 17, 66, 21, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'cuvar'], 12, 3, 60, 8, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 23, 30, 42, 36, av); guardCrew(m, rng, ['cuvar', 'dog'], 44, 30, 58, 36, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 68, 17, 72, 21, av);
-  m.riotCrew = { zatvorenik: 18, cuvar: 6, omon: 4, stitar: 3 };
+  const av = { x: 2, y: 19, d: 11 }; guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar'], 12, 17, 35, 21, av); guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar'], 40, 17, 66, 21, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'cuvar'], 12, 3, 60, 8, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 23, 30, 42, 36, av); guardCrew(m, rng, ['cuvar', 'cop'], 44, 30, 58, 36, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 68, 17, 72, 21, av);
+  m.riotCrew = { zatvorenik: 18, cuvar: 6, omon: 4, stitar: 3, cop: 2 };
   scatterP(m, rng); return m;
 }
 function prisonBoiler(rng) {
@@ -322,8 +323,8 @@ function prisonBoiler(rng) {
   steam(m, 32, 2, 0, 1, 7, 2.2);
   hall(m, [4, 13, 21, 30, 39, 50, 56, 63], 19.5, 74); hall(m, [12, 20, 30, 40, 49, 56], 7, 62); hall(m, [12, 20, 31, 40, 49, 56], 31, 66);
   m.start = { x: 2 * 16 + 8, y: 19 * 16 + 8, ang: 0 }; m.occ[2 + 19 * m.w] = 2; m.inAt = [1, 17, 1, 6]; m.exitAt = [63, 19]; m.trigger(65, 17, 2, 5, 'next'); for (let y = 17; y < 22; y++) for (let x = 60; x < 67; x++) m.res(x, y);
-  const av = { x: 2, y: 19, d: 11 }; guardCrew(m, rng, ['cuvar', 'cuvar'], 10, 4, 24, 16, av); guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar'], 12, 19, 24, 35, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar'], 27, 4, 43, 22, av); guardCrew(m, rng, ['cuvar', 'dog', 'cuvar'], 27, 25, 43, 34, av); guardCrew(m, rng, ['cuvar', 'stitar'], 46, 4, 57, 17, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'omon'], 46, 21, 57, 34, av);
-  m.riotCrew = { zatvorenik: 14, cuvar: 7, omon: 4, stitar: 2 };
+  const av = { x: 2, y: 19, d: 11 }; guardCrew(m, rng, ['cuvar', 'cuvar'], 10, 4, 24, 16, av); guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar'], 12, 19, 24, 35, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar'], 27, 4, 43, 22, av); guardCrew(m, rng, ['cuvar', 'cop', 'cuvar'], 27, 25, 43, 34, av); guardCrew(m, rng, ['cuvar', 'stitar'], 46, 4, 57, 17, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'omon'], 46, 21, 57, 34, av);
+  m.riotCrew = { zatvorenik: 14, cuvar: 7, omon: 4, stitar: 2, cop: 2 };
   scatterP(m, rng); return m;
 }
 function prisonIso(rng) {
@@ -343,7 +344,7 @@ function prisonIso(rng) {
    steam(m, 39, 23, -1, 0, 6.5, 2.2);
   hall(m, [3, 11, 19, 27, 36, 44, 52, 61], 17.5); hall(m, [36, 45, 52], 5, 66); hall(m, [16, 26, 36, 46, 56], 30.5, 68);
   m.start = { x: 3 * 16 + 8, y: 17 * 16 + 8, ang: 0 }; m.occ[3 + 17 * m.w] = 2; m.inAt = [1, 15, 1, 5]; m.trigger(1, 15, 1, 5, 'next'); m.exitAt = [60, 17];
-  const av = { x: 3, y: 17, d: 11 }; guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar'], 14, 15, 32, 19, av); guardCrew(m, rng, ['cuvar', 'omon'], 33, 10, 38, 24, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar'], 40, 15, 55, 19, av); guardCrew(m, rng, ['omon', 'cuvar'], 41, 3, 55, 8, av); guardCrew(m, rng, ['cuvar'], 13, 3, 31, 7, av); guardCrew(m, rng, ['cuvar', 'dog'], 13, 27, 31, 33, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 41, 28, 60, 33, av);
+  const av = { x: 3, y: 17, d: 11 }; guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar'], 14, 15, 32, 19, av); guardCrew(m, rng, ['cuvar', 'omon'], 33, 10, 38, 24, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar'], 40, 15, 55, 19, av); guardCrew(m, rng, ['omon', 'cuvar'], 41, 3, 55, 8, av); guardCrew(m, rng, ['cuvar'], 13, 3, 31, 7, av); guardCrew(m, rng, ['cuvar', 'cop'], 13, 27, 31, 33, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 41, 28, 60, 33, av);
   m.reinforce = [['omon', 2, 16], ['stitar', 3, 18], ['omon', 4, 16]].map(([kind, x, y]) => ({ kind, x: x * 16 + 8, y: y * 16 + 8, ang: 0 }));
   scatterP(m, rng); return m;
 }
