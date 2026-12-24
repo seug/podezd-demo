@@ -6,83 +6,25 @@
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;user-select:none}
   body.menu,body.menu *{cursor:default!important}
-  #wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:14px}
+  #wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
   canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
   #crt{position:absolute;inset:0;pointer-events:none;
     background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.25) 3px)}
   #tracking{position:absolute;left:0;right:0;height:7%;pointer-events:none;
     background:linear-gradient(transparent,rgba(255,255,255,.06),transparent);animation:track 9s linear infinite}
   @keyframes track{from{top:-10%}to{top:110%}}
-  .hud{position:absolute;font-family:'Courier New',monospace;font-weight:bold;color:#e8e0d0;
-    text-shadow:.08em 0 rgba(255,40,90,.6),-.08em 0 rgba(40,200,255,.6),0 0 .3em #000;
-    text-transform:uppercase;letter-spacing:.08em;pointer-events:none;white-space:nowrap}
-  #hl{left:2.5%;top:3%}
-  #hs{right:2.5%;top:3%;text-align:right}
-  #hg{left:2.5%;top:9%;font-size:.8em;color:#ffd060;opacity:.85}
-  #hw{left:2.5%;bottom:4%;font-size:1.3em}
-  #hh{left:2.5%;bottom:12%;font-size:2em;line-height:1;color:#d01818;text-shadow:0 0 .15em #000;display:none}
-  #hc{right:2.5%;top:9%;color:#ffd060}
-  #rec{right:2.5%;bottom:4%;opacity:.8}
-  #rec b{color:#ff3040}
-  #msg,#banner{left:0;right:0;top:40%;text-align:center;display:none}
-  #banner{top:17%}
-  #msg .t,#banner .t{font-size:2.6em;color:#fff}
-  #msg .s,#banner .s{font-size:1em;margin-top:.5em;opacity:.85}
-  #banner.on{display:block;animation:fade 2.6s forwards}
-  @keyframes fade{0%{opacity:0}10%{opacity:1}75%{opacity:1}100%{opacity:0}}
-  #title{left:0;right:0;top:0;bottom:0;background:rgba(5,4,8,.78);display:flex;flex-direction:column;
-    align-items:center;justify-content:center;text-align:center}
-  #title .name{font-size:4em;color:#fff;letter-spacing:.2em}
-  #title .sub{opacity:.75;margin:.4em 0 1.6em}
-  #title .ctl{font-size:.85em;line-height:1.7;opacity:.9}
-  #title .go{margin-top:1.6em;color:#ff3040;animation:blink 1s steps(2) infinite}
-  @keyframes blink{50%{opacity:0}}
-  #menu{margin-top:1.4em;display:flex;flex-direction:column;align-items:center;gap:.45em}
-  #menu .lv{font-size:.95em;opacity:.85}
-  #menu .hot{color:#ffd860;opacity:1}
-  #menu .locked{opacity:.28}
-  #menu .lv.sel{color:#a8a098}
-  #menu .lv.reset{font-size:.7em;opacity:.5;margin-top:.8em}
-  #menu .go{margin-top:.2em;animation:pulse 1.2s steps(2) infinite}
-  @keyframes pulse{50%{opacity:.45}}
-  #menu .cur{color:#fff;opacity:1;text-decoration:underline;text-underline-offset:.25em}
-  #pause{left:0;right:0;top:0;bottom:0;background:rgba(5,4,8,.72);display:none;flex-direction:column;align-items:center;justify-content:center}
-  #pause.on{display:flex}
-  #pause .name{font-size:2.6em;color:#fff;letter-spacing:.3em;margin-bottom:.9em}
-  #pmenu{display:flex;flex-direction:column;align-items:center;gap:.6em}
-  #pmenu div{opacity:.7}
-  #pmenu div.sel{opacity:1;color:#ffd860}
-  #pmenu div.sel::before{content:'▶ ';color:#ff3040}
 </style>
 </head>
 <body>
 <div id="wrap">
   <canvas id="game" width="320" height="180"></canvas>
   <div id="crt"></div><div id="tracking"></div>
-  <div class="hud" id="hl"></div>
-  <div class="hud" id="hs"></div>
-  <div class="hud" id="hc"></div>
-  <div class="hud" id="hw"></div>
-  <div class="hud" id="hh">♥</div>
-  <div class="hud" id="rec"><b>●</b> REC <span id="clock"></span></div>
-  <div class="hud" id="banner"><div class="t"></div><div class="s"></div></div>
-  <div class="hud" id="msg"><div class="t"></div><div class="s"></div></div>
-  <div class="hud" id="pause"><div class="name">PAUSE</div><div id="pmenu"></div></div>
-  <div class="hud" id="title">
-    <div class="name">ПОДЪЕЗД</div>
-    <div class="sub">grad N. · jesen 1997</div>
-    <div class="ctl">
-      WASD — move &nbsp;·&nbsp; mouse — aim<br>
-      LMB — attack / shoot / throw &nbsp;·&nbsp; RMB — throw weapon / pick up<br>
-      F — bash &nbsp;·&nbsp; E — swap weapon &nbsp;·&nbsp; R — restart &nbsp;·&nbsp; M — music &nbsp;·&nbsp; ESC — menu
-    </div>
-    <div id="menu"></div>
-  </div>
 </div>
-<script src="audio.js?v=27"></script>
-<script src="props.js?v=27"></script>
-<script src="levels.js?v=27"></script>
-<script src="levels2.js?v=27"></script>
-<script src="game.js?v=27"></script>
+<script src="audio.js?v=28"></script>
+<script src="props.js?v=28"></script>
+<script src="levels.js?v=28"></script>
+<script src="levels2.js?v=28"></script>
+<script src="ui.js?v=28"></script>
+<script src="game.js?v=28"></script>
 </body>
 </html>

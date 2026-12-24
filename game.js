@@ -12,6 +12,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
+const sn = v => Math.round(v * 2) / 2;   // the screen has two dots per world pixel
 function angDiff(a, b) { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
 const turnTo = (a, target, step) => a + clamp(angDiff(a, target), -step, step);
 
@@ -199,7 +200,7 @@ let L = null, levelIdx = 0, sectionIdx = 0;
 let map = null, block = null, mw = 0, mh = 0, levelCanvas = null, decal = null, dctx = null;
 let liveProps = [], propGrid = null;
 let player = null, enemies = [], npcs = [], items = [], bullets = [], particles = [], corpses = [], lights = [], tempLights = [], emitters = [], triggers = [], throws = [], fires = [];
-const cam = { x: 0, y: 0 }, view = { x: 0, y: 0 };
+const cam = { x: 0, y: 0 }, view = { x: 0, y: 0 }, lead = { x: 0, y: 0 };
 let shake = 0, hitstop = 0, time = 0, fadeIn = 0, redFlash = 0, heroBlood = 0, atkNow = null, blasts = [], pools = [], bloodMap = null, bmw = 0, bmh = 0;
 let score = 0, combo = 0, comboTimer = 0, note = '', noteTimer = 0;
 let phase = 'title', phaseTimer = 0, flow = null, flowTimer = 0, pending = null, zoneIdx = -1, tiedDone = false, cleared = false;
@@ -602,7 +603,7 @@ function hydraAI(e, dt) {
   e.hx = e.x + Math.cos(S.ang) * HY_REACH * Math.max(0.2, S.ext); e.hy = e.y + Math.sin(S.ang) * HY_REACH * Math.max(0.2, S.ext);
 }
 function drawHydra(e, dead) {
-  const X = Math.round(e.x), Y = Math.round(e.y), q = (x, y, w, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round((x - w / 2) * 2) / 2, Math.round((y - w / 2) * 2) / 2, w, w); };
+  const X = sn(e.x), Y = sn(e.y), q = (x, y, w, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round((x - w / 2) * 2) / 2, Math.round((y - w / 2) * 2) / 2, w, w); };
   for (let k = 0; k < 26; k++) { const a = k * 2.4, r = Math.sqrt(k / 26) * 10; q(X + Math.cos(a) * r, Y + Math.sin(a) * r * 0.85, 4, dead ? '#26362a' : k % 5 === 0 ? '#4a6a3c' : k % 3 ? '#2e4a34' : '#22382a'); }
   const heads = dead ? 3 : Math.max(1, e.hp);
   for (let h = 0; h < heads; h++) {
@@ -615,14 +616,14 @@ function drawHydra(e, dead) {
   }
 }
 function drawLurker(e) {   // only ripples and a pair of eyes, now and then
-  const X = Math.round(e.x), Y = Math.round(e.y), k = (time * 0.6 + e.seed) % 2.4, mud = groundAt(e.x, e.y) === 's';
+  const X = sn(e.x), Y = sn(e.y), k = (time * 0.6 + e.seed) % 2.4, mud = groundAt(e.x, e.y) === 's';
   if (k < 1.1) { ctx.fillStyle = mud ? 'rgba(110,120,70,0.5)' : 'rgba(150,190,200,0.4)'; const r = 3 + k * 7; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + e.seed; ctx.fillRect(Math.round(X + Math.cos(a) * r), Math.round(Y + Math.sin(a) * r * 0.6), 2, 1); } }
   if (Math.sin(time * 0.9 + e.seed * 3) > 0.1) { ctx.fillStyle = '#0a1210'; ctx.fillRect(X - 3, Y - 1, 7, 3); ctx.fillStyle = e.kind === 'zabac' ? '#d8c840' : '#b8d0c0'; ctx.fillRect(X - 2, Y, 1, 1); ctx.fillRect(X + 2, Y, 1, 1); }
 }
 function drawSink(a) {   // the mire closes over him
   const r = 8 - 6 * a.sink; for (let k = 0; k < 30; k++) { const an = k / 30 * TAU, rr = r + 1 + (k * 7 % 4); ctx.fillStyle = ['#2c2f1c', '#363a22', '#24281a'][k % 3]; ctx.fillRect(Math.round(a.x + Math.cos(an) * rr) - 1, Math.round(a.y + Math.sin(an) * rr) - 1, 3, 3); }
 }
-function drawShield(a) { if (a.down > 0) return; ctx.save(); ctx.translate(Math.round(a.x), Math.round(a.y)); ctx.rotate(a.ang + (a.stun > 0 ? 0.8 : 0)); ctx.fillStyle = '#0c0e10'; ctx.fillRect(7, -9, 3, 18); ctx.fillStyle = '#5a6a74'; ctx.fillRect(7.5, -8.5, 2, 17); ctx.fillStyle = '#a8c0cc'; ctx.fillRect(8, -3, 1, 6); ctx.restore(); }
+function drawShield(a) { if (a.down > 0) return; ctx.save(); ctx.translate(sn(a.x), sn(a.y)); ctx.rotate(a.ang + (a.stun > 0 ? 0.8 : 0)); ctx.fillStyle = '#0c0e10'; ctx.fillRect(7, -9, 3, 18); ctx.fillStyle = '#5a6a74'; ctx.fillRect(7.5, -8.5, 2, 17); ctx.fillStyle = '#a8c0cc'; ctx.fillRect(8, -3, 1, 6); ctx.restore(); }
 
 // ---------------------------------------------------------------- the captain: grown together with his reactor
 // While the cooling pumps run, almost nothing hurts him. Every broken pump drops him to his knees for a few seconds.
@@ -1106,35 +1107,30 @@ let paused = false, pauseSel = 0;
 const PAUSE_ITEMS = [
   ['RESUME', () => setPause(false)],
   ['RESTART', () => { setPause(false); restart(); }],
-  [() => 'MUSIC: ' + (AudioSys.musicOn ? 'ON' : 'OFF'), () => { AudioSys.toggleMusic(); drawPause(); }],
+  [() => 'MUSIC: ' + (AudioSys.musicOn ? 'ON' : 'OFF'), () => AudioSys.toggleMusic()],
   ['MAIN MENU', () => { setPause(false); toTitle(); }],
 ];
-function drawPause() {
-  const m = $('pmenu'); m.innerHTML = '';
-  PAUSE_ITEMS.forEach(([t], i) => { const d = document.createElement('div'); d.textContent = typeof t === 'function' ? t() : t; if (i === pauseSel) d.className = 'sel'; m.appendChild(d); });
-}
 function setPause(on) {
   if (on && (phase === 'title' || phase === 'trans')) return;
-  paused = on; pauseSel = 0; $('pause').classList.toggle('on', on);
+  paused = on; pauseSel = 0;
   for (const k in keys) keys[k] = false; mouse.down = false; clickQ = rightQ = swapQ = bashQ = false;
-  if (on) drawPause();
 }
-function pauseHit(e) {
-  const els = $('pmenu').children;
-  for (let i = 0; i < els.length; i++) { const r = els[i].getBoundingClientRect(); if (e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4 && e.clientX >= r.left - 30 && e.clientX <= r.right + 30) return i; }
-  return -1;
-}
-function toTitle() {
-  phase = 'title'; hideMsg(); $('banner').classList.remove('on');
-  $('title').style.display = ''; buildMenu();
+const inBox = (b, pad = 0) => mouse.x >= b.x - pad && mouse.x <= b.x + b.w + pad && mouse.y >= b.y && mouse.y < b.y + b.h;
+const pauseBox = i => ({ x: W / 2 - 50, y: 80 + i * 14, w: 100, h: 14 });
+const pauseHit = () => PAUSE_ITEMS.findIndex((_, i) => inBox(pauseBox(i)));
+function toTitle() { phase = 'title'; hideMsg(); bannerT = 0; openMenu('main'); }
+function pointAt(e) {
+  const r = cvs.getBoundingClientRect();
+  mouse.x = clamp((e.clientX - r.left) / r.width * W, 0, W - 1);
+  mouse.y = clamp((e.clientY - r.top) / r.height * H, 0, H - 1);
 }
 
 addEventListener('keydown', e => {
   if (phase === 'title') { if (!e.repeat) titleKey(e); return; }
   if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) setPause(!paused); return; }
   if (paused) {
-    if (e.code === 'KeyW' || e.code === 'ArrowUp') { pauseSel = (pauseSel + PAUSE_ITEMS.length - 1) % PAUSE_ITEMS.length; drawPause(); }
-    if (e.code === 'KeyS' || e.code === 'ArrowDown') { pauseSel = (pauseSel + 1) % PAUSE_ITEMS.length; drawPause(); }
+    if (e.code === 'KeyW' || e.code === 'ArrowUp') { pauseSel = (pauseSel + PAUSE_ITEMS.length - 1) % PAUSE_ITEMS.length; }
+    if (e.code === 'KeyS' || e.code === 'ArrowDown') { pauseSel = (pauseSel + 1) % PAUSE_ITEMS.length; }
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); PAUSE_ITEMS[pauseSel][1](); }
     return;
   }
@@ -1149,16 +1145,14 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('mousemove', e => {
-  if (paused) { const i = pauseHit(e); if (i >= 0 && i !== pauseSel) { pauseSel = i; drawPause(); } }
-  if (phase === 'title') { const go = menuHit(e), it = titleItems(), i = it.findIndex(el => el.dataset.go === go); if (i >= 0 && i !== titleSel) { titleSel = i; markTitleSel(); } }
-  const r = cvs.getBoundingClientRect();
-  mouse.x = clamp((e.clientX - r.left) / r.width * W, 0, W - 1);
-  mouse.y = clamp((e.clientY - r.top) / r.height * H, 0, H - 1);
+  pointAt(e);
+  if (paused) { const i = pauseHit(); if (i >= 0) pauseSel = i; }
+  else if (phase === 'title') { const i = menuHit(); if (i >= 0) menuSel = i; }
 });
 addEventListener('mousedown', e => {
-  AudioSys.init();
-  if (paused) { const i = pauseHit(e); if (i >= 0 && e.button === 0) PAUSE_ITEMS[i][1](); return; }
-  if (phase === 'title') { titleClick(e); return; }
+  AudioSys.init(); pointAt(e);
+  if (paused) { const i = pauseHit(); if (i >= 0 && e.button === 0) PAUSE_ITEMS[i][1](); return; }
+  if (phase === 'title') { if (e.button === 0) titleClick(); return; }
   if (e.button === 0) { mouse.down = true; clickQ = true; }
   if (e.button === 2) rightQ = true;
 });
@@ -1170,75 +1164,73 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.do
 const SAVE_KEY = 'podezd.save.v1';
 let saveOn = false;
 function readSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || null; } catch (e) { return null; } }
+// open[li]: one bit per part the player has walked into; load: what he carried when he got there
+const opened = (sv, li) => {
+  if (sv && sv.open) return (sv.open[li] || 0) | (li ? 0 : 1);
+  const top = sv ? Math.max(sv.unlocked || 0, sv.li) : 0;   // saves from before the level select: everything up to the furthest point
+  return li < top ? 511 : li > top ? 0 : (2 << (sv && sv.li === top ? sv.si : 0)) - 1;
+};
+const isOpen = (sv, li, si) => !!(opened(sv, li) >> si & 1);
 function writeSave(li, si, carry) {
   try {
-    const old = readSave() || {};
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ li, si, weapon: carry.weapon || 'knife', ammo: carry.ammo || 0, shield: !!carry.shield, unlocked: Math.max(old.unlocked || 0, li) }));
+    const old = readSave(), open = LEVELS.map((_, i) => opened(old, i)), kit = { weapon: carry.weapon || 'knife', ammo: carry.ammo || 0, shield: !!carry.shield }; open[li] |= 1 << si;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign({ li, si, open, load: Object.assign({}, old && old.load, { [li + '-' + si]: kit }) }, kit)));
   } catch (e) { /* private mode etc. */ }
 }
-function sectionLabel(li, si) { return li === 0 ? `${9 - si}. sprat` : LEVELS[li].build(si).label; }
-// title menu: CONTINUE (if there's progress) + every level reached so far
-let resetArmed = false;
-function buildMenu() {
-  const sv = readSave(), m = $('menu'); m.innerHTML = '';
-  const add = (cls, text, go) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; if (go) d.dataset.go = go; m.appendChild(d); return d; };
-  const hasCont = sv && (sv.li > 0 || sv.si > 0);
-  if (hasCont) add('go', `▶ CONTINUE · ${LEVELS[sv.li].name} · ${sectionLabel(sv.li, sv.si)}`, 'c');
-  add(hasCont ? 'lv hot' : 'go', '▶ NEW GAME', 'L0');
-  const row = add('lv sel', 'LEVEL: ');
-  LEVELS.forEach((L, i) => {
-    const open = true;   // demo: every level can be tried
-    const sp = document.createElement('span'); sp.className = open ? 'hot' : 'locked'; sp.textContent = `${i + 1}. ${L.name}`;
-    if (open) sp.dataset.go = 'L' + i;
-    if (i) row.appendChild(i % 2 ? document.createTextNode('  ·  ') : document.createElement('br'));
-    row.appendChild(sp);
-  });
-  if (sv) add('lv reset', resetArmed ? 'RESET PROGRESS? AGAIN TO CONFIRM' : 'RESET PROGRESS', 'R');
-  markTitleSel();
-}
-let titleSel = 0;
-const titleItems = () => [...$('menu').querySelectorAll('[data-go]')];
-function markTitleSel() {
-  const it = titleItems(); titleSel = Math.max(0, Math.min(titleSel, it.length - 1));
-  it.forEach((el, i) => el.classList.toggle('cur', i === titleSel));
-}
-function titleGo(go) {
-  if (go === 'R') {
-    if (!resetArmed) { resetArmed = true; buildMenu(); return; }
-    try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
-    resetArmed = false; titleSel = 0; buildMenu(); return;
+const labels = {};
+const sectionLabel = (li, si) => labels[li + '-' + si] || (labels[li + '-' + si] = li === 0 ? `${9 - si}. sprat` : LEVELS[li].build(si).label);
+// ---- title: the main list and the level select. Everything is laid out in game pixels and hit-tested there
+let resetArmed = false, menuPage = 'main', menuSel = 0, menuItems = [];
+const CELL = { x: 60, y: 41, dx: 26, dy: 29, w: 22, h: 14 };
+function openMenu(page) {
+  const sv = readSave(), it = menuItems = []; menuPage = page; menuSel = 0;
+  if (page === 'levels') {
+    LEVELS.forEach((_, li) => { for (let si = 0; si < 9; si++) it.push({ x: CELL.x + si * CELL.dx, y: CELL.y + li * CELL.dy, w: CELL.w, h: CELL.h, li, si, open: isOpen(sv, li, si), go: 'S' }); });
+    it.push({ x: W / 2 - 30, y: 165, w: 60, h: 11, t: 'BACK', go: 'B' });
+    if (sv) menuSel = sv.li * 9 + sv.si;
+    return;
   }
-  if (resetArmed) { resetArmed = false; buildMenu(); }
-  if (go) startGame(go);
+  const add = (t, go, c) => { const w = PX.width(t) + 16; it.push({ x: (W - w) / 2, y: 118 + it.length * 12, w, h: 12, t, go, c }); };
+  if (sv && (sv.li > 0 || sv.si > 0)) add(`CONTINUE · ${LEVELS[sv.li].name} · ${sectionLabel(sv.li, sv.si)}`, 'C', '#ff4050');
+  add('NEW GAME', 'N'); add('SELECT LEVEL', 'L');
+  if (sv) add(resetArmed ? 'RESET PROGRESS? AGAIN TO CONFIRM' : 'RESET PROGRESS', 'R', resetArmed ? '#ff4050' : '#6e6670');
+}
+const menuHit = () => menuItems.findIndex(b => inBox(b, 2));
+function menuGo(b) {
+  if (!b) return;
+  if (b.go !== 'R') resetArmed = false;
+  if (b.go === 'R') {
+    if (!resetArmed) { resetArmed = true; openMenu('main'); menuSel = menuItems.length - 1; return; }
+    try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
+    resetArmed = false; openMenu('main');
+  } else if (b.go === 'L') openMenu('levels');
+  else if (b.go === 'B') { openMenu('main'); menuSel = menuItems.findIndex(q => q.go === 'L'); }
+  else if (b.go === 'S') { if (b.open) startGame(b.li, b.si); else AudioSys.sfx('click'); }
+  else if (b.go === 'C') { const sv = readSave(); if (sv) startGame(sv.li, sv.si); }
+  else startGame(0, 0, true);
 }
 function titleKey(e) {
-  const it = titleItems(), n = it.length;
-  if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'ArrowLeft' || e.code === 'KeyA') { titleSel = (titleSel + n - 1) % n; markTitleSel(); }
-  else if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'Tab') { e.preventDefault(); titleSel = (titleSel + 1) % n; markTitleSel(); }
-  else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); AudioSys.init(); titleGo(it[titleSel] && it[titleSel].dataset.go); }
-  else if (e.code === 'KeyN') { AudioSys.init(); titleGo('L0'); }
-  else if (e.code === 'KeyC' && readSave()) { AudioSys.init(); const sv = readSave(); titleGo(sv.li > 0 || sv.si > 0 ? 'c' : 'L0'); }
+  const c = e.code, dx = c === 'KeyD' || c === 'ArrowRight' ? 1 : c === 'KeyA' || c === 'ArrowLeft' ? -1 : 0, dy = c === 'KeyS' || c === 'ArrowDown' ? 1 : c === 'KeyW' || c === 'ArrowUp' ? -1 : 0, n = menuItems.length;
+  if (c === 'Tab') { e.preventDefault(); menuSel = (menuSel + 1) % n; }
+  else if (dx || dy) {
+    e.preventDefault();
+    if (menuPage === 'main') menuSel = (menuSel + (dx || dy) + n) % n;
+    else { const rows = LEVELS.length, back = n - 1; let r = menuSel === back ? rows : menuSel / 9 | 0, k = menuSel === back ? menuCol : menuSel % 9; if (r < rows) k = (k + dx + 9) % 9; r = (r + dy + rows + 1) % (rows + 1); menuCol = k; menuSel = r === rows ? back : r * 9 + k; }
+  } else if (c === 'Enter' || c === 'Space') { e.preventDefault(); AudioSys.init(); menuGo(menuItems[menuSel]); }
+  else if (c === 'Escape' && menuPage === 'levels') menuGo({ go: 'B' });
+  else if (menuPage === 'main' && c === 'KeyN') { AudioSys.init(); menuGo({ go: 'N' }); }
+  else if (menuPage === 'main' && c === 'KeyC' && readSave()) { AudioSys.init(); menuGo({ go: 'C' }); }
 }
-function menuHit(e) {
-  for (const el of $('menu').querySelectorAll('[data-go]')) {
-    const r = el.getBoundingClientRect();
-    if (e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4) return el.dataset.go;
-  }
-  return null;
+let menuCol = 0;
+function titleClick() {
+  const i = menuHit(); if (i >= 0) { menuSel = i; menuGo(menuItems[i]); return; }
+  if (menuPage === 'main' && !readSave()) startGame(0, 0, true);   // first time ever: click anywhere starts
 }
-function titleClick(e) {
-  const go = menuHit(e);
-  if (go) { titleGo(go); return; }
-  if (!readSave()) startGame('L0');   // first time ever: click anywhere starts
-}
-function startGame(go) {
-  const sv = readSave();
-  if (!go) go = sv && (sv.li > 0 || sv.si > 0) ? 'c' : 'L0';
-  $('title').style.display = 'none';
+function startGame(li, si, fresh) {
+  const sv = readSave(), kit = !fresh && sv ? (sv.load && sv.load[li + '-' + si]) || (sv.li === li && sv.si === si ? sv : null) : null;
   AudioSys.startMusic();
-  score = 0; saveOn = true;
-  if (go === 'c' && sv) { tiedDone = true; loadSection(sv.li, sv.si, { weapon: sv.weapon, ammo: sv.ammo, shield: sv.shield }); }
-  else { const li = +go.slice(1) || 0; tiedDone = li > 0; loadSection(li, 0, { weapon: 'knife', ammo: 0 }); }
+  score = 0; saveOn = true; tiedDone = li > 0 || si > 0;
+  loadSection(li, si, kit ? { weapon: kit.weapon, ammo: kit.ammo, shield: kit.shield } : { weapon: 'knife', ammo: 0 });
 }
 function restart() {
   if (phase === 'title' || phase === 'trans') return;
@@ -2466,7 +2458,9 @@ function update(dt) {
     const tx = player.x + (mouse.x - W / 2) * 0.35, ty = player.y + (mouse.y - H / 2) * 0.35;
     const k = Math.min(1, dt * 8); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
   }
-  view.x = Math.round(cam.x - W / 2); view.y = Math.round(cam.y - H / 2);
+  // rounded as one: the hero's dot plus a steady offset. Rounded apart, hero and world step in turns and he shivers
+  const ox = cam.x - player.x, oy = cam.y - player.y; if (Math.abs(ox - lead.x) > 0.5) lead.x = sn(ox); if (Math.abs(oy - lead.y) > 0.5) lead.y = sn(oy);
+  view.x = sn(player.x) + lead.x - W / 2; view.y = sn(player.y) + lead.y - H / 2;
   shake = Math.max(0, shake - dt * 12);
 
   const zi = zoneAt(player.x);
@@ -2493,7 +2487,7 @@ const vignette = (() => {
   g.fillStyle = 'rgba(0,0,0,0.09)'; for (let y = 0; y < H; y += 2) g.fillRect(0, y, W, 1);   // CRT lines
   return c;
 })();
-const lightCvs = document.createElement('canvas'); lightCvs.width = W; lightCvs.height = H;
+const lightCvs = document.createElement('canvas'); lightCvs.width = W + 1; lightCvs.height = H + 1;
 const lctx = lightCvs.getContext('2d');
 
 const lightCache = new Map();
@@ -2517,11 +2511,11 @@ function blockLight(x, y, r) {
 }
 function renderLighting() {
   const amb = ambientDark(); if (amb <= 0.01) return;
-  lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, W, H);
-  lctx.fillStyle = `rgba(4,3,10,${amb})`; lctx.fillRect(0, 0, W, H);
+  lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, W + 1, H + 1); const vx = Math.floor(view.x), vy = Math.floor(view.y);
+  lctx.fillStyle = `rgba(4,3,10,${amb})`; lctx.fillRect(0, 0, W + 1, H + 1);
   lctx.globalCompositeOperation = 'destination-out';
   const punch = (x, y, r, i) => {
-    const sx = x - view.x, sy = y - view.y; if (sx < -r || sy < -r || sx > W + r || sy > H + r || i <= 0) return;
+    const sx = x - vx, sy = y - vy; if (sx < -r || sy < -r || sx > W + r || sy > H + r || i <= 0) return;
     const g = lctx.createRadialGradient(sx, sy, 0, sx, sy, r);
     g.addColorStop(0, `rgba(0,0,0,${Math.min(1, i)})`); g.addColorStop(1, 'rgba(0,0,0,0)');
     lctx.fillStyle = g; lctx.fillRect(sx - r, sy - r, r * 2, r * 2);
@@ -2529,10 +2523,10 @@ function renderLighting() {
   if (player.alive) punch(player.x, player.y, 64, 0.8);
   for (const l of lights) punch(l.x, l.y, l.r, l.cur);
   const off = (x, y, r) => x < view.x - r || y < view.y - r || x > view.x + W + r || y > view.y + H + r;
-  const blocks = (g, x, y, r, col, a) => { if (!off(x, y, r)) for (const [bx, by, w, k] of blockLight(x, y, r)) { g.fillStyle = `rgba(${col},${Math.min(1, a * k).toFixed(2)})`; g.fillRect(bx - view.x, by - view.y, w, 4); } };
+  const blocks = (g, x, y, r, col, a) => { const X = g === lctx ? vx : view.x, Y = g === lctx ? vy : view.y; if (!off(x, y, r)) for (const [bx, by, w, k] of blockLight(x, y, r)) { g.fillStyle = `rgba(${col},${Math.min(1, a * k).toFixed(2)})`; g.fillRect(bx - X, by - Y, w, 4); } };
   for (const t of tempLights) if (t.px) blocks(lctx, t.x, t.y, t.r, '0,0,0', t.i); else punch(t.x, t.y, t.r, t.i);
   for (const f of fires) blocks(lctx, f.x, f.y, f.r * 3 + 30, '0,0,0', 0.95 + Math.random() * 0.15);
-  ctx.drawImage(lightCvs, 0, 0);
+  ctx.drawImage(lightCvs, vx - view.x, vy - view.y);
   ctx.globalCompositeOperation = 'lighter';
   const glow = (x, y, r, col, a) => {
     const sx = x - view.x, sy = y - view.y; if (sx < -r || sy < -r || sx > W + r || sy > H + r) return;
@@ -2550,12 +2544,12 @@ function renderLighting() {
 function drawFires() {
   const rows = ['#fff6c0', '#ffe070', '#ffb030', '#ff7a18', '#e8400c', '#a81c08'];
   for (const f of fires) {
-    const ox = f.x - view.x, oy = f.y - view.y;
+    const ox = sn(f.x) - view.x, oy = sn(f.y) - view.y;
     if (ox < -60 || oy < -60 || ox > W + 60 || oy > H + 60) continue;
     const k = f.r / f.R, fade = Math.min(1, f.t);
     for (const t of f.tongues) {
       if (t.rr > k + 0.05) continue;
-      const bx = Math.round(ox + t.dx * f.R), by = Math.round(oy + t.dy * f.R);
+      const bx = ox + Math.round(t.dx * f.R), by = oy + Math.round(t.dy * f.R);
       const fl = 0.55 + 0.45 * Math.sin(time * 13 + t.ph) * Math.sin(time * 7.3 + t.ph * 2);
       const h = Math.max(2, Math.round(t.h * (0.55 + 0.6 * fl) * (1.15 - t.rr * 0.5) * fade));
       const sw = Math.sin(time * 9 + t.ph) * 2;
@@ -2584,8 +2578,8 @@ function drawPool(q) {
   }
 }
 function drawActor(a, pal, wk, dead, scale) {
-  if (!dead) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(Math.round(a.x) + 1, Math.round(a.y) + 1.5, 5.5 * (scale || 1), 5 * (scale || 1), 0, 0, TAU); ctx.fill(); }
-  ctx.save(); ctx.translate(Math.round(a.x), Math.round(a.y));
+  if (!dead) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(sn(a.x) + 1, sn(a.y) + 1.5, 5.5 * (scale || 1), 5 * (scale || 1), 0, 0, TAU); ctx.fill(); }
+  ctx.save(); ctx.translate(sn(a.x), sn(a.y));
   let ang = a.ang; const ps = !dead && a.atk ? atkPose(a) : null;
   const hurtK = !dead && a.wound ? Math.max(0, 1 - a.wound.t / 0.9) : 0;   // doubled over, swaying
   if (hurtK) ang += Math.sin(a.wound.t * 13) * 0.3 * hurtK;
@@ -2668,7 +2662,7 @@ function strikeFx(a, wk, v) {
 }
 function drawAnimal(n, dead) {
   const s = animalSprite(n.kind);
-  ctx.save(); ctx.translate(Math.round(n.x), Math.round(n.y)); ctx.rotate(n.ang + (dead ? 0.4 : 0));
+  ctx.save(); ctx.translate(sn(n.x), sn(n.y)); ctx.rotate(n.ang + (dead ? 0.4 : 0));
   if (!dead && n.atk) { const ps = atkPose(n); ctx.translate(ps.dx, 0); ctx.rotate(ps.rot); }
   if (!dead && n.leap) { const l = n.leap; if (l.ph === 'crouch') ctx.scale(0.8, 1.12); else if (l.ph === 'air') { const u = 1 + 0.35 * Math.sin(Math.min(1, l.go / l.len) * Math.PI); ctx.scale(u * 1.12, u); } }
   if (!dead && n.kind === 'chicken' && n.state === 'flee') ctx.translate(0, Math.round(Math.sin(time * 40)));
@@ -2680,20 +2674,20 @@ function drawAnimal(n, dead) {
 function drawNpc(n) {
   if (!n.human) { drawAnimal(n, false); return; }
   if (n.state === 'cower') {
-    ctx.save(); ctx.translate(Math.round(n.x + Math.sin(time * 50) * 0.6), Math.round(n.y)); ctx.rotate(n.ang);
+    ctx.save(); ctx.translate(Math.round(n.x + Math.sin(time * 50) * 0.6), sn(n.y)); ctx.rotate(n.ang);
     ctx.drawImage(getSprite(n.pal, 'tied'), -16, -16, 32, 32); ctx.restore(); return;
   }
   if (n.caged) { drawActor(n, n.pal, 'none', n.act === 'sit'); return; }
   const seated = (n.role === 'sitter' && n.state !== 'flee') || (n.role === 'act' && /^(tv|eat|toilet|drink)$/.test(n.act));
   drawActor(n, n.pal, n.vip && n.gun ? n.gun : n.role === 'act' && n.act === 'smoke' ? (smokeUp(n) ? 'mouth' : 'rest') : 'none', seated);
   if (n.role === 'act') drawAct(n);
-  if (n.state === 'flee' && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ff3030'; const X = Math.round(n.x), Y = Math.round(n.y) - 11; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
+  if (n.state === 'flee' && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ff3030'; const X = sn(n.x), Y = sn(n.y) - 11; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
 }
 // changing the magazine: the weapon tilted in front of the chest, the hand goes to the belt and back with a new one
 function drawReload(e) {
   const u = clamp(1 - e.reload / e.reloadT, 0, 1), far = u < 0.5 ? u * 2 : 2 - u * 2, k = e.scale || 1;
   drawActor(e, e.pal, far > 0.6 ? 'beltR' : 'grab', false, e.scale);
-  ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(e.ang); ctx.scale(k, k);
+  ctx.save(); ctx.translate(sn(e.x), sn(e.y)); ctx.rotate(e.ang); ctx.scale(k, k);
   ctx.save(); ctx.translate(6.5, -1); ctx.rotate(-0.75); drawWeaponShape(e.weapon); ctx.restore();
   if (u > 0.4 && u < 0.92) { ctx.fillStyle = '#0a0a0c'; ctx.fillRect(6 - 6 * far, 2 + 4 * far, 2.5, 3.5); ctx.fillStyle = e.weapon === 'ak74' ? '#9a4a1e' : '#4a4a52'; ctx.fillRect(6.5 - 6 * far, 2.5 + 4 * far, 1.5, 2.5); }
   ctx.restore();
@@ -2702,13 +2696,13 @@ function drawReload(e) {
 function drawResting(e) {
   const sit = e.job.type === 'sit';
   drawActor(e, e.pal, e.job.act === 'smoke' && smokeUp({ homeX: e.seed * 9 }) ? 'mouth' : 'rest', sit, e.scale);
-  if (e.weapon && e.weapon !== 'none' && e.weapon !== 'claw') { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(e.ang); ctx.translate(sit ? 5 : -4, 0); ctx.rotate(Math.PI / 2 - (sit ? 0.2 : 0.6)); drawWeaponShape(e.weapon); ctx.restore(); }
+  if (e.weapon && e.weapon !== 'none' && e.weapon !== 'claw') { ctx.save(); ctx.translate(sn(e.x), sn(e.y)); ctx.rotate(e.ang); ctx.translate(sit ? 5 : -4, 0); ctx.rotate(Math.PI / 2 - (sit ? 0.2 : 0.6)); drawWeaponShape(e.weapon); ctx.restore(); }
   drawAct({ x: e.x, y: e.y, ang: e.ang, homeX: e.seed * 9, act: e.job.act, pal: e.pal });
 }
 const smokeUp = n => Math.sin((time + (n.homeX || 0) * 0.37) * 0.9) > 0.7;   // takes a drag
 // what a busy resident holds / does, drawn in their own rotated frame
 function drawAct(n) {
-  ctx.save(); ctx.translate(Math.round(n.x), Math.round(n.y)); ctx.rotate(n.ang);
+  ctx.save(); ctx.translate(sn(n.x), sn(n.y)); ctx.rotate(n.ang);
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
   const ph = time + n.homeX * 0.37;
   switch (n.act) {
@@ -2753,8 +2747,8 @@ function drawWeaponShape(type) {
   else if (type === 'molotov') { R(-3, -1, 5, 3, '#3a6a3a'); R(2, 0, 2, 1, '#c8a060'); R(4, 0, 1, 1, '#ff8a20'); }
 }
 function drawItem(it) {
-  ctx.save(); ctx.translate(Math.round(it.x), Math.round(it.y)); ctx.rotate(it.rot); drawWeaponShape(it.type); ctx.restore();
-  if (!it.flying && Math.sin(time * 6 + it.x) > 0.85) { ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(it.x), Math.round(it.y) - 4, 1, 1); }
+  ctx.save(); ctx.translate(sn(it.x), sn(it.y)); ctx.rotate(it.rot); drawWeaponShape(it.type); ctx.restore();
+  if (!it.flying && Math.sin(time * 6 + it.x) > 0.85) { ctx.fillStyle = '#fff'; ctx.fillRect(sn(it.x), sn(it.y) - 4, 1, 1); }
 }
 function drawCursor() {
   const x = Math.round(mouse.x), y = Math.round(mouse.y);
@@ -2816,8 +2810,8 @@ function render() {
   if (!map) return;
   const sx = shake > 0 ? Math.round(rand(-shake, shake)) : 0, sy = shake > 0 ? Math.round(rand(-shake, shake)) : 0;
   ctx.translate(-view.x + sx, -view.y + sy);
-  const bx = clamp(view.x - 8, 0, levelCanvas.width), by = clamp(view.y - 8, 0, levelCanvas.height);
-  const bw = Math.min(W + 16, levelCanvas.width - bx), bh = Math.min(H + 16, levelCanvas.height - by);
+  const bx = clamp(Math.floor(view.x) - 8, 0, levelCanvas.width), by = clamp(Math.floor(view.y) - 8, 0, levelCanvas.height);
+  const bw = Math.min(W + 17, levelCanvas.width - bx), bh = Math.min(H + 17, levelCanvas.height - by);
   if (bw > 0 && bh > 0) { ctx.drawImage(levelCanvas, bx, by, bw, bh, bx, by, bw, bh); ctx.drawImage(decal, bx, by, bw, bh, bx, by, bw, bh); }
   const vis = o => o.x > view.x - 24 && o.x < view.x + W + 24 && o.y > view.y - 24 && o.y < view.y + H + 24;
   for (const c of corpses) if (vis(c)) { if (c.hydra) drawHydra(c, true); else if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, c.head ? 'headonly' : 'dead' + (c.v || 0) + (c.nohead ? 'x' : c.crush ? 'c' : c.loll ? 't' : ''), true, c.scale); if (c.cut || c.pin) drawWound(c); }
@@ -2848,12 +2842,12 @@ function render() {
     else if (e.job && e.job.act) drawResting(e);
     else if (e.reload > 0) drawReload(e);
     else drawActor(e, e.pal, e.weapon || 'none', false, e.scale);
-    if (e.scared > 0 && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ffd040'; const X = Math.round(e.x), Y = Math.round(e.y) - 12; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
+    if (e.scared > 0 && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ffd040'; const X = sn(e.x), Y = sn(e.y) - 12; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
   }
   drawHazards();
   if (player.alive) drawActor(player, PAL.player, player.tied ? 'tied' : player.stomp ? stompLook(player) : (player.weapon || 'none'), false);
   for (const it of items) if (it.flying) drawItem(it);
-  for (const o of throws) { ctx.save(); ctx.translate(Math.round(o.x), Math.round(o.y)); ctx.rotate(o.rot); drawWeaponShape(o.type); ctx.restore(); }
+  for (const o of throws) { ctx.save(); ctx.translate(sn(o.x), sn(o.y)); ctx.rotate(o.rot); drawWeaponShape(o.type); ctx.restore(); }
   for (const b of bullets) {
     ctx.fillStyle = b.col || (b.isPlayer ? '#fff2a0' : '#ffb060');
     if (b.pierce) { const v = Math.hypot(b.vx, b.vy); b.px = b.x - b.vx / v * 11; b.py = b.y - b.vy / v * 11; }
@@ -2869,36 +2863,63 @@ function render() {
   drawGuide();
   const fa = phase === 'trans' ? Math.min(1, phaseTimer / 0.3) : fadeIn / 0.35;
   if (fa > 0) { ctx.fillStyle = `rgba(0,0,0,${fa})`; ctx.fillRect(0, 0, W, H); }
-  if (phase !== 'title') drawCursor();
+  if (phase !== 'title' && !paused) drawCursor();
 }
 
 // ---------------------------------------------------------------- HUD
-function showMsg(t, s) { const m = $('msg'); m.querySelector('.t').textContent = t; m.querySelector('.s').textContent = s; m.style.display = 'block'; }
-function hideMsg() { $('msg').style.display = 'none'; }
-function banner(t, s) {
-  const b = $('banner'); b.querySelector('.t').textContent = t; b.querySelector('.s').textContent = s;
-  b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+let msg = null, bannerT = 0, bannerA = '', bannerB = '';
+function showMsg(t, s) { msg = [t, s]; }
+function hideMsg() { msg = null; }
+function banner(t, s) { bannerA = t; bannerB = s; bannerT = 2.6; }
+function drawHud() {
+  const def = LEVELS[levelIdx], where = L.zones ? L.zones[Math.max(0, zoneIdx)].name : L.label, p = player, dim = '#b8b0a4';
+  PX.text(ctx, `${def.name} · ${where}`, 7, 8); PX.text(ctx, String(score).padStart(6, '0'), W - 7, 8, { a: 1 });
+  if (noteTimer > 0) PX.text(ctx, note, W - 7, 20, { a: 1, c: '#ff6060' }); else if (comboTimer > 0 && combo > 1) PX.text(ctx, `x${combo} combo`, W - 7, 20, { a: 1, c: '#ffd060' });
+  const w = p.weapon || 'none', G_ = WEAP[w];
+  PX.text(ctx, WNAME[w] + (G_.gun ? ` ${p.ammo}/${G_.mag}` : G_.throwable ? ` ×${p.ammo}` : ''), 7, H - 17, { k: 2 });
+  if (p.shield && p.alive) PX.icon(ctx, 'heart', 7, H - 36, 2);
+  const sec = 23 * 3600 + 41 * 60 + Math.floor(time), z = v => String(v).padStart(2, '0'), t = `REC 12.10.97 ${z(Math.floor(sec / 3600) % 24)}:${z(Math.floor(sec / 60) % 60)}:${z(sec % 60)}`;
+  PX.icon(ctx, 'rec', W - 14 - PX.width(t), H - 11); PX.text(ctx, t, W - 7, H - 12, { a: 1, c: dim });
 }
-function updateHud() {
-  if (phase === 'title' || !player) return;
-  const def = LEVELS[levelIdx];
-  const where = L.zones ? L.zones[Math.max(0, zoneIdx)].name : L.label;
-  $('hl').textContent = `${def.name} · ${where}`;
-  $('hs').textContent = String(score).padStart(6, '0');
-  $('hc').textContent = noteTimer > 0 ? note : (comboTimer > 0 && combo > 1 ? `x${combo} combo` : '');
-  $('hc').style.color = noteTimer > 0 ? '#ff6060' : '#ffd060';
-  const w = player.weapon || 'none', W_ = WEAP[w];
-  $('hw').textContent = WNAME[w] + (W_.gun ? ` ${player.ammo}/${W_.mag}` : W_.throwable ? ` ×${player.ammo}` : '');
-  $('hh').style.display = player.shield && player.alive ? 'block' : 'none';
-  const sec = 23 * 3600 + 41 * 60 + Math.floor(time), hh = Math.floor(sec / 3600) % 24, mm = Math.floor(sec / 60) % 60, ss = sec % 60;
-  $('clock').textContent = `12.10.97 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+function drawTitle() {
+  ctx.fillStyle = 'rgba(5,4,8,0.8)'; ctx.fillRect(0, 0, W, H);
+  const cur = menuItems[menuSel];
+  if (menuPage === 'main') {
+    PX.logo(ctx, W / 2, 14); PX.text(ctx, 'grad N. · jesen 1997', W / 2, 61, { a: 0, c: '#a8a098' });
+    [['WASD', 'MOVE', 'MOUSE', 'AIM'], ['LMB', 'ATTACK / SHOOT', 'RMB', 'THROW / PICK UP'], ['F', 'BASH', 'E', 'SWAP WEAPON'], ['R', 'RESTART', 'M', 'MUSIC'], ['ESC', 'MENU']].forEach((r, i) => { const y = 73 + i * 9; r.forEach((s, k) => PX.text(ctx, s, [92, 98, 200, 206][k], y, { a: k % 2 ? -1 : 1, flat: true, c: k % 2 ? '#a09890' : '#e8c060' })); });
+    menuItems.forEach((b, i) => { const on = i === menuSel; if (on) { ctx.fillStyle = 'rgba(150,20,28,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h - 1); PX.text(ctx, '▶', b.x + 2, b.y + 4, { c: '#ff4050' }); } PX.text(ctx, b.t, W / 2, b.y + 4, { a: 0, c: on ? '#ffffff' : b.c || '#ffd860' }); });
+    return;
+  }
+  PX.text(ctx, 'SELECT LEVEL', W / 2, 11, { a: 0, k: 2, c: '#ffffff' });
+  const sv = readSaveCached();
+  LEVELS.forEach((d, li) => { const any = menuItems[li * 9].open; PX.text(ctx, li + 1, 40, CELL.y + li * CELL.dy - 5, { k: 3, a: 0, flat: !any, c: any ? '#e8e0d0' : '#4a434e' }); PX.text(ctx, d.name, CELL.x, CELL.y + li * CELL.dy - 8, { flat: !any, c: any ? '#ffd860' : '#6a626e' }); });
+  menuItems.forEach((b, i) => {
+    const on = i === menuSel;
+    if (b.go === 'B') { if (on) { ctx.fillStyle = 'rgba(150,20,28,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h); } PX.text(ctx, b.t, W / 2, b.y + 3, { a: 0, c: on ? '#ffffff' : '#ffd860' }); return; }
+    ctx.fillStyle = on ? '#f0e8d8' : b.open ? '#8a2a2c' : '#2a252e'; ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = on && b.open ? '#b01820' : b.open ? '#341418' : '#141118'; ctx.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+    if (b.open) { PX.text(ctx, b.li ? b.si + 1 : 9 - b.si, b.x + b.w / 2, b.y + 5, { a: 0, flat: true, c: on ? '#ffffff' : '#e8e0d0' }); if (sv && sv.li === b.li && sv.si === b.si) { ctx.fillStyle = '#ffd860'; ctx.fillRect(b.x + b.w - 5, b.y + 2, 3, 3); } }
+    else PX.icon(ctx, 'lock', b.x + 9, b.y + 4);
+  });
+  if (cur && cur.go === 'S') PX.text(ctx, cur.open ? sectionLabel(cur.li, cur.si) : 'LOCKED · NOT REACHED YET', W / 2, 155, { a: 0, c: cur.open ? '#ffffff' : '#8a8088' });
+}
+let svC = null, svT = -1; const readSaveCached = () => { if (Math.abs(time - svT) > 0.5) { svT = time; svC = readSave(); } return svC; };
+function drawUI(dt) {
+  if (phase === 'title') { drawTitle(); return; }
+  if (!player) return;
+  drawHud();
+  if (bannerT > 0) { if (!paused) bannerT -= dt; const al = Math.ceil(clamp(Math.min((2.6 - bannerT) / 0.26, bannerT / 0.65), 0, 1) * 4) / 4; if (al > 0) { PX.text(ctx, bannerA, W / 2, 32, { a: 0, k: PX.width(bannerA, 3) > W - 20 ? 2 : 3, c: '#ffffff', al }); PX.text(ctx, bannerB, W / 2, 55, { a: 0, al }); } }
+  if (msg) { PX.text(ctx, msg[0], W / 2, 76, { a: 0, k: PX.width(msg[0], 4) > W - 20 ? 3 : 4, c: '#ffffff' }); PX.text(ctx, msg[1], W / 2, 104, { a: 0, k: 2 }); }
+  if (paused) {
+    ctx.fillStyle = 'rgba(5,4,8,0.76)'; ctx.fillRect(0, 0, W, H); PX.text(ctx, 'PAUSE', W / 2, 46, { a: 0, k: 4, c: '#ffffff' });
+    PAUSE_ITEMS.forEach(([t], i) => { const b = pauseBox(i), on = i === pauseSel; if (on) { ctx.fillStyle = 'rgba(150,20,28,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h - 1); PX.text(ctx, '▶', b.x + 3, b.y + 5, { c: '#ff4050' }); } PX.text(ctx, typeof t === 'function' ? t() : t, W / 2, b.y + 5, { a: 0, c: on ? '#ffffff' : '#b8b0a4' }); });
+  }
 }
 
 function fit() {
   const s = Math.min(innerWidth / W, innerHeight / H);
   const si = s >= 1 ? Math.floor(s) : s;
   wrap.style.width = W * si + 'px'; wrap.style.height = H * si + 'px';
-  wrap.style.fontSize = Math.max(8, si * 6) + 'px';
 }
 addEventListener('resize', fit); fit();
 
@@ -2908,16 +2929,16 @@ function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000); last = now;
   requestAnimationFrame(frame);   // schedule first: one bad frame must never freeze the game
   const inMenu = phase === 'title' || paused; if (document.body.classList.contains('menu') !== inMenu) document.body.classList.toggle('menu', inMenu);
-  try { if (!paused) { if (hitstop > 0) hitstop -= dt; else update(dt); } render(); updateHud(); }
+  try { if (!paused) { if (hitstop > 0) hitstop -= dt; else update(dt); } render(); drawUI(dt); }
   catch (err) { console.error(err); }
 }
-loadSection(0, 0, { weapon: 'knife', ammo: 0 }); phase = 'title'; hideMsg(); $('banner').classList.remove('on'); buildMenu();
+loadSection(0, 0, { weapon: 'knife', ammo: 0 }); toTitle();
 requestAnimationFrame(frame);
 
 window.__game = { solid, hold(v) { mouse.down = v; }, get riot() { return { riotOn, phaseTimer, vip, traps }; }, mkEnemy, killNpc, gear: () => ({ weak, hazards, gates, levers, traps, vip, globs }), pull: l => pullLever(l), groundAt, getSprite, lookFor, PAL,
   get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires, liveProps, emitters, blasts, pools, bullets, corpses }; }, get view() { return view; }, explode, propHit, isWall,
   goto(li, si) { tiedDone = true; loadSection(li, si, { weapon: 'knife', ammo: 0 }); },
-  step(n, input) { for (let i = 0; i < n; i++) { if (input) input(i); if (hitstop > 0) hitstop -= 1 / 60; else update(1 / 60); } render(); updateHud(); },
+  step(n, input) { for (let i = 0; i < n; i++) { if (input) input(i); if (hitstop > 0) hitstop -= 1 / 60; else update(1 / 60); } render(); drawUI(n / 60); }, get ui() { return { menuItems, menuSel, menuPage, paused, pauseSel, bannerT, msg }; },
   give(w, ammo) { player.weapon = w; player.ammo = ammo; },
   aim(x, y) { mouse.x = clamp(x - view.x, 0, W - 1); mouse.y = clamp(y - view.y, 0, H - 1); },
   click() { clickQ = true; }, keys,
