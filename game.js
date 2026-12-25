@@ -308,7 +308,7 @@ function loadSection(li, si, carry) {
   const tied = !!b.start.tied && !tiedDone; vip = npcs.find(n => n.vip) || null;
   player = { x: b.start.x, y: b.start.y, r: 4.5, ang: b.start.ang || 0, weapon: carry.weapon, ammo: carry.ammo,
     alive: true, cd: 0, swing: 0, walk: 0, flash: 0, tied, cuts: 0, shield: !hard || !!carry.shield, safe: 0, wound: null, passed: null, tox: 0, stomp: null, sink: 0, trap: 0 };
-  assignJobs(reach); for (let k = 0; k < 30; k++) crowd(3);
+  armBoss(b, reach); assignJobs(reach); for (let k = 0; k < 30; k++) crowd(3);
   sectionStart = { score, weapon: carry.weapon, ammo: carry.ammo, shield: !!carry.shield };
   buildLevelCanvas();
   decal = document.createElement('canvas'); decal.width = mw * T; decal.height = mh * T; dctx = decal.getContext('2d');
@@ -764,6 +764,30 @@ let blowW = null;   // the weapon that is landing right now
 // Nobody has to fight a boss with empty hands for long: when the hero has no loaded gun, and none lies near,
 // one of the boss's men comes in with a full magazine. The gun has to be taken from him.
 const BOSS_HELP = { nacelnik: ['omon', 'aksu'], kentaur: ['bratok', 'aksu'], kapetan: ['mornar', 'ak74'], robokop: ['cuvar', 'aksu'], majka: ['vohra', 'aksu'] };
+// what one bullet does to a boss; and how much gets through while he is not open (blades keep their own numbers)
+const BOSS_SHOT = { shotgun: 1, tt: 1.7, aksu: 1.7, ak47: 2.2, ak74: 2.1, pkm: 2.1, rifle: 4, crossbow: 4, harpoon: 5 };
+const shotDmg = w => BOSS_SHOT[w] || 1.3;
+function shotSoft(e, ang) { return e.groggy > 0 ? 1 : e.kind === 'nacelnik' ? (front(e, ang) ? 0.6 : 0.9) : e.kind === 'robokop' ? (front(e, ang) ? 0.4 : 0.8) : e.kind === 'kentaur' ? 0.7 : pumpsLeft() ? 0.35 : 0.8; }
+// The guns to kill him with are on the level from the start: armed men are added round the boss until what they carry
+// is several times what he can take. Counts only guns near him, and more than needed, since the men shoot too.
+const BOSS_CREW = {
+  nacelnik: [['omon', 'ak74'], ['omon', 'aksu']], kentaur: [['vet', 'ak47'], ['bratok', 'aksu']], kapetan: [['mornar', 'ak74'], ['mornar', 'pkm']],
+  robokop: [['omon', 'ak74'], ['cuvar', 'aksu']], majka: [['vohra', 'ak74'], ['vohra', 'pkm']],
+};
+const BOSS_SUPPLY = 6;
+const gunPower = e => { const w = WEAP[e.weapon]; return w && w.gun ? w.mag * w.pellets * shotDmg(e.weapon) : 0; };
+function armBoss(b, reach) {
+  const M = enemies.find(e => e.boss), crew = M && BOSS_CREW[M.kind]; if (!crew) return;
+  const near = o => dist(o.x, o.y, M.x, M.y) < 22 * T; let have = 0; for (const e of enemies) if (!e.boss && !e.aqua && near(e)) have += gunPower(e);
+  const spots = []; for (let i = 0; i < reach.length; i++) {
+    if (!reach[i]) continue; const x = i % mw * T + 8, y = (i / mw | 0) * T + 8, d = dist(x, y, M.x, M.y);
+    if (d < 5.5 * T || d > 18 * T || 'Wws'.includes(map[i / mw | 0][i % mw]) || dist(x, y, b.start.x, b.start.y) < 11 * T || hitsWall(x, y, 6)) continue; spots.push({ x, y });
+  }
+  for (let k = 0; (k < 3 || have < M.maxHp * BOSS_SUPPLY) && k < 12 && spots.length; k++) {
+    let best = null, bd = -1; for (let q = 0; q < 14; q++) { const s = spots[Math.random() * spots.length | 0]; let d = 1e9; for (const e of enemies) d = Math.min(d, dist(e.x, e.y, s.x, s.y)); if (d > bd) { bd = d; best = s; } }   // spread out
+    const [kind, weapon] = crew[k % crew.length], m = mkEnemy({ kind, weapon, x: best.x, y: best.y }); m.ammo = WEAP[weapon].mag; m.loyal = true; enemies.push(m); have += gunPower(m);
+  }
+}
 function bossHelp(dt) {
   const b = theBoss(), p = player; if (!b || b.state === 'idle' || b.dyingT !== undefined || !p.alive || !BOSS_HELP[b.kind]) return;
   const near = o => dist(o.x, o.y, p.x, p.y) < 220, gun = (w, n) => WEAP[w] && WEAP[w].gun && n > 0;
@@ -772,10 +796,10 @@ function bossHelp(dt) {
   b.helpT = (b.helpT === undefined ? ez(5, 3) : b.helpT) - dt; if (b.helpT > 0 || enemies.filter(e => e.alive && e.help).length > 1) return;
   const far = (L.vents || []).filter(v => !solid(v.x, v.y) && dist(v.x * T + 8, v.y * T + 8, p.x, p.y) > 95).sort((a, c) => dist(a.x * T, a.y * T, p.x, p.y) - dist(c.x * T, c.y * T, p.x, p.y));
   const v = far.find(q => !los(q.x * T + 8, q.y * T + 8, p.x, p.y)) || far[far.length - 1]; if (!v) return;
-  b.helpT = ez(14, 8); const [kind, weapon] = BOSS_HELP[b.kind], m = mkEnemy({ kind, weapon, x: v.x * T + 8, y: v.y * T + 8 }); m.ammo = WEAP[weapon].mag; m.state = 'hunt'; m.help = true; enemies.push(m); AudioSys.sfx('shout');
+  b.helpT = ez(14, 8); const [kind, weapon] = BOSS_HELP[b.kind], m = mkEnemy({ kind, weapon, x: v.x * T + 8, y: v.y * T + 8 }); m.ammo = WEAP[weapon].mag; m.state = 'hunt'; m.help = m.loyal = true; enemies.push(m); AudioSys.sfx('shout');
 }
-function bossHit(e, dmg, ang, byPlayer) {
-  if (DUEL.has(e.kind)) dmg *= duelSoft(e, ang, dmg) * (byPlayer ? 1 : 0.25); else if (e.groggy > 0) dmg *= 1; else dmg *= pumpsLeft() ? 0.12 : 0.6;
+function bossHit(e, dmg, ang, byPlayer, shot) {
+  if (shot) dmg = shotDmg(shot) * shotSoft(e, ang) * (byPlayer ? 1 : 0.25); else if (DUEL.has(e.kind)) dmg *= duelSoft(e, ang, dmg) * (byPlayer ? 1 : 0.25); else if (e.groggy > 0) dmg *= 1; else dmg *= pumpsLeft() ? 0.12 : 0.6;
   e.hp -= dmg; e.blood = Math.min(4, 4 * (1 - e.hp / e.maxHp)); if (e.state === 'idle') e.state = 'hunt';
   if (dmg >= 0.5) { bloodSplat(e.x + rand(-6, 6), e.y + rand(-6, 6), ang, 0.4); if (Math.random() < 0.3) gibs(e.x, e.y, ang, 2); } else particles.push({ x: e.x - Math.cos(ang) * 9, y: e.y - Math.sin(ang) * 9, vx: -Math.cos(ang) * 60 + rand(-50, 50), vy: -Math.sin(ang) * 60 + rand(-50, 50), life: 0.15, col: '#ffe080', size: 1 });
   AudioSys.sfx(dmg >= 0.5 ? 'stab' : 'thud');
@@ -1009,9 +1033,9 @@ function drawPresses(vis) {
 // ---------------------------------------------------------------- the mother motor: too big to move, never alone
 // Four red pumps feed her. While they run, iron shutters cover the burner; every broken pump makes her stall with the shutters open.
 const MOM = { w: 58, h: 50 }, momEdge = a => Math.min(MOM.w / Math.max(1e-6, Math.abs(Math.cos(a))), MOM.h / Math.max(1e-6, Math.abs(Math.sin(a))));
-function motherHit(x, y, ang, dmg) {
+function motherHit(x, y, ang, dmg, shot) {
   const e = enemies.find(o => o.kind === 'majka' && o.alive); if (!e || e.dyingT !== undefined) return;
-  dmg *= e.groggy > 0 ? 1 : pumpsLeft() ? 0.1 : 0.5; e.hp -= dmg; if (e.state === 'idle') { e.state = 'hunt'; e.cd = 1; AudioSys.sfx('rev'); }
+  dmg *= shot ? shotSoft(e, ang) : e.groggy > 0 ? 1 : pumpsLeft() ? 0.1 : 0.5; e.hp -= dmg; if (e.state === 'idle') { e.state = 'hunt'; e.cd = 1; AudioSys.sfx('rev'); }
   const back = ang + Math.PI; for (let k = 0; k < (dmg >= 0.5 ? 9 : 4); k++) { const a = back + rand(-1, 1), v = rand(30, 130); particles.push({ x: x + Math.cos(back) * 3, y: y + Math.sin(back) * 3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.08, 0.35), col: dmg < 0.5 ? (k % 2 ? '#ffe080' : '#ffffff') : ['#1a1614', '#0e0c10', '#ff8a20', '#ffb040'][k % 4], decal: dmg >= 0.5 && k % 2 === 0, size: k % 3 ? 1 : 2 }); }
   AudioSys.sfx(dmg >= 0.5 ? 'press' : 'clank'); if (e.hp <= 0) { e.dyingT = 0; e.bs = null; globs = []; AudioSys.sfx('roar'); AudioSys.sfx('siren'); for (const h of hazards) if (h.hold && h.ph !== 'off') { h.ph = 'off'; h.k = 99; } }
 }
@@ -1872,14 +1896,14 @@ function scare(x, y, r) {
 }
 
 // ---------------------------------------------------------------- combat
-function fireBullet(a, ang, isPlayer, w, atk, shot) {
+function fireBullet(a, ang, isPlayer, w, atk, shot, wname) {
   const sp = isPlayer ? w.speed : Math.min(w.speed * 0.56, 420) * ez(1, 0.85);
   const x = a.x + Math.cos(ang) * 6, y = a.y + Math.sin(ang) * 6;
-  bullets.push({ x, y, px: x, py: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, isPlayer, shooter: a, life: w.life * (isPlayer ? 1 : 1.6), col: w.col, pen: w.pen || 0, atk, shot, pierce: w.pierce ? new Set() : null, flare: !!w.flare });
+  bullets.push({ x, y, px: x, py: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, isPlayer, shooter: a, life: w.life * (isPlayer ? 1 : 1.6), col: w.col, pen: w.pen || 0, atk, shot, pierce: w.pierce ? new Set() : null, flare: !!w.flare, w: wname || 'pm' });
 }
 function shoot(a, wname, ang, isPlayer) {
   const w = WEAP[wname], atk = isPlayer ? { n: 0 } : null, shot = {};
-  for (let k = 0; k < w.pellets; k++) fireBullet(a, ang + rand(-1, 1) * (w.spread + (isPlayer ? 0 : ez(0.04, 0.09))), isPlayer, w, atk, shot);
+  for (let k = 0; k < w.pellets; k++) fireBullet(a, ang + rand(-1, 1) * (w.spread + (isPlayer ? 0 : ez(0.04, 0.09))), isPlayer, w, atk, shot, wname);
   if (!w.silent) particles.push({ x: a.x, y: a.y, vx: Math.cos(ang + 1.6) * rand(40, 70), vy: Math.sin(ang + 1.6) * rand(40, 70), life: rand(0.15, 0.3), col: wname === 'shotgun' ? '#c03020' : '#d4a640', decal: true, size: 1 });
   if (!w.silent) tempLights.push({ x: a.x + Math.cos(ang) * 10, y: a.y + Math.sin(ang) * 10, r: wname === 'shotgun' ? 90 : 70, i: 1, ttl: 0.06 });
   if (!w.silent) a.flash = 0.05;
@@ -1991,7 +2015,7 @@ function propHit(pr, x, y, ang, big) {
   };
   const scatter = (type, cnt, rad, ox = cx, oy = cy) => {
     for (let k = 0; k < cnt * n; k++) { const a = Math.random() * TAU, d = rad * (0.4 + Math.random() * 0.8);
-      const px = ox + Math.cos(a) * d, py = oy + Math.sin(a) * d; if (!isWall(Math.floor(px / T), Math.floor(py / T)) && !propAt(px, py) && los(ox, oy, px, py)) DECOR[type](dctx, px, py, mkRng(Math.random() * 1e9 | 0)); }
+      const px = ox + Math.cos(a) * d, py = oy + Math.sin(a) * d; if (!isWall(Math.floor(px / T), Math.floor(py / T)) && !propAt(px, py) && los(ox, oy, px, py)) DECOR[type](dctx, px, py, mkRng(Math.random() * 1e9 | 0), (a, b) => !isWall(Math.floor(a / T), Math.floor(b / T))); }
   };
   const hole = () => { dpx(x, y, '#120e0c', 1); dpx(x + 1, y, 'rgba(0,0,0,0.5)', 1); };
   const killLight = () => { for (const l of lights) if (dist(l.x, l.y, cx, cy) < 14) { l.i = 0; l.cur = 0; l.flicker = 0; l.pulse = 0; } };
@@ -2018,7 +2042,7 @@ function propHit(pr, x, y, ang, big) {
       break;
     case 'panel':
       spray(['#bfe0ff', '#ffffff', '#ffe080'], 16, 150, 0.25, false); AudioSys.sfx('zap'); if (first) shortCircuit(pr); break;
-    case 'mother': motherHit(x, y, ang, big ? 3 : 1); return;
+    case 'mother': motherHit(x, y, ang, big ? 3 : 1); return;   // blasts; bullets and blades: see updateBullets, meleeProp
     case 'gas': spray(['#ffe080', '#ffffff'], 6, 140, 0.15, false); if (first) redBarrel(pr); break;
     case 'pump':
       spray(pr.type === 'feeder' ? ['#ff9a30', '#ffe080', '#2a1a14'] : ['#7ad0e8', '#d8f4ff', '#ffffff'], 14, 130, 0.4, false); hole(); AudioSys.sfx('thud');
@@ -2089,9 +2113,9 @@ function kill(e, ang, how, byPlayer) {
   scare(e.x, e.y, 260);
 }
 // returns true if the hit killed
-function hurt(e, ang, how, byPlayer) {
+function hurt(e, ang, how, byPlayer, shot) {
   if (!e.alive) return false;
-  if (e.boss) { bossHit(e, how === 'melee' || how === 'fire' ? byPlayer && BOSS_BLOW[blowW] || 2 : how === 'harpoon' ? 4 : 1, ang, byPlayer); return !e.alive; }
+  if (e.boss) { if (shot) { bossHit(e, 1, ang, byPlayer, shot); return !e.alive; } bossHit(e, how === 'melee' || how === 'fire' ? byPlayer && BOSS_BLOW[blowW] || 2 : how === 'harpoon' ? 4 : 1, ang, byPlayer); return !e.alive; }
   if (how === 'melee' && blocked(e, ang)) { e.stun = 0.3; return false; }
   if (how === 'harpoon') { kill(e, ang, 'gun', byPlayer); return true; }
   if (how !== 'boom' && how !== 'fire' && e.hp > 1) {
@@ -2643,7 +2667,7 @@ function updateEnemies(dt) {
     let tgt = null;
     if (e.scan <= 0) { e.scan = 0.25; e.foe = findHostile(e); }
     const foe = e.foe && e.foe.alive && dist(e.foe.x, e.foe.y, p.x, p.y) < WAR_VIEW ? e.foe : null;
-    if (vip && vip.free && vip.alive && L.riot !== undefined && e.scan === 0.25) e.vipT = e.faction === 'cop' && !e.help && Math.random() < 0.12 && dist(e.x, e.y, vip.x, vip.y) < 110 && los(e.x, e.y, vip.x, vip.y) ? 1 : (e.vipT || 0) - 0.25;
+    if (vip && vip.free && vip.alive && L.riot !== undefined && e.scan === 0.25) e.vipT = e.faction === 'cop' && !e.loyal && Math.random() < 0.12 && dist(e.x, e.y, vip.x, vip.y) < 110 && los(e.x, e.y, vip.x, vip.y) ? 1 : (e.vipT || 0) - 0.25;
     if (e.vipT > 0 && e.state !== 'idle' && vip && vip.alive) tgt = vip;
     else if (seesPlayer(e, dP, toP)) tgt = foe && dist(e.x, e.y, foe.x, foe.y) < dP * 0.6 ? foe : p;   // whoever is the closer problem
     else tgt = foe;
@@ -2818,7 +2842,7 @@ function updateBullets(dt) {
       const tix = Math.floor(b.x / T) + Math.floor(b.y / T) * mw;
       if (opaqueAt(b.x, b.y)) {
         if (isWall(Math.floor(b.x / T), Math.floor(b.y / T))) { if (hitWeak(Math.floor(b.x / T), Math.floor(b.y / T), 1, b.vx, b.vy, b.isPlayer)) { b.life = 0; break; } if (punchWall(b)) continue; }
-        atkNow = b.atk || null; const pr = propAt(b.x, b.y); if (pr) propHit(pr, b.x, b.y, Math.atan2(b.vy, b.vx), false);
+        atkNow = b.atk || null; const pr = propAt(b.x, b.y); if (pr && pr.type === 'majka') motherHit(b.x, b.y, Math.atan2(b.vy, b.vx), shotDmg(b.w) * (b.isPlayer ? 1 : 0.25), true); else if (pr) propHit(pr, b.x, b.y, Math.atan2(b.vy, b.vx), false);
         if (b.flare) { b.x -= b.vx * 0.02; b.y -= b.vy * 0.02; }
         for (let k = 0; k < 5; k++) particles.push({ x: b.x - b.vx * 0.005, y: b.y - b.vy * 0.005, vx: rand(-60, 60), vy: rand(-60, 60), life: rand(0.05, 0.15), col: '#ffd080', size: 1 });
         b.life = 0; break;
@@ -2828,7 +2852,7 @@ function updateBullets(dt) {
         b.lt = tix; const pr = propAt(b.x, b.y);
         if (pr && PROPS[pr.type].block === 1 && (/^(alienjar|pump|panel|feeder|gasbarrel|acidvat|embrion)$/.test(pr.type) || Math.random() < 0.5)) propHit(pr, b.x, b.y, ang, false);
       }
-      for (const e of enemies) if (e.alive && e !== b.shooter && !hidden(e) && !(b.pierce && b.pierce.has(e)) && (dist(b.x, b.y, e.x, e.y) < e.r + 1 || e.kind === 'kentaur' && e.hx !== undefined && dist(b.x, b.y, e.hx, e.hy) < 9)) { if (blocked(e, ang)) { b.life = 0; break; } if (b.shooter && b.shooter.faction && b.shooter.faction !== e.faction) startWar(e.x, e.y, 260); hurt(e, ang, b.pierce ? 'harpoon' : 'gun', b.isPlayer); if (b.pierce) b.pierce.add(e); else b.life = 0; break; }
+      for (const e of enemies) if (e.alive && e !== b.shooter && !hidden(e) && !(b.pierce && b.pierce.has(e)) && (dist(b.x, b.y, e.x, e.y) < e.r + 1 || e.kind === 'kentaur' && e.hx !== undefined && dist(b.x, b.y, e.hx, e.hy) < 9)) { if (blocked(e, ang)) { b.life = 0; break; } if (b.shooter && b.shooter.faction && b.shooter.faction !== e.faction) startWar(e.x, e.y, 260); hurt(e, ang, b.pierce ? 'harpoon' : 'gun', b.isPlayer, b.w); if (b.pierce) b.pierce.add(e); else b.life = 0; break; }
       if (b.life > 0 && !b.isPlayer && !b.shooter.vip && player.alive && dist(b.x, b.y, player.x, player.y) < player.r) { if (shotPlayer(b, ang)) b.life = 0; }
       if (b.life > 0) for (const n of npcs) if (n.alive && !(n.vip && b.shooter && b.shooter.boss) && dist(b.x, b.y, n.x, n.y) < n.r + 0.5) { killNpc(n, ang, b.isPlayer); b.life = 0; break; }
     }
