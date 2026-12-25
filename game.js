@@ -758,6 +758,22 @@ function drawShield(a) { if (a.down > 0) return; ctx.save(); ctx.translate(sn(a.
 // While the cooling pumps run, almost nothing hurts him. Every broken pump drops him to his knees for a few seconds.
 const pumpsLeft = () => liveProps.filter(p => (p.type === 'pump' || p.type === 'feeder') && !p.broken).length;
 const theBoss = () => enemies.find(e => e.boss && e.alive);
+// what one blow of the hero does to a boss: heavy ones are slow, light ones are quick, so all of them kill in about the same time
+const BOSS_BLOW = { none: 2, shank: 2.3, knife: 3, cleaver: 3.4, baton: 3.8, wrench: 3.8, torch: 4, pipe: 4.4, bat: 4.6, axe: 5.2 };
+let blowW = null;   // the weapon that is landing right now
+// Nobody has to fight a boss with empty hands for long: when the hero has no loaded gun, and none lies near,
+// one of the boss's men comes in with a full magazine. The gun has to be taken from him.
+const BOSS_HELP = { nacelnik: ['omon', 'aksu'], kentaur: ['bratok', 'aksu'], kapetan: ['mornar', 'ak74'], robokop: ['cuvar', 'aksu'], majka: ['vohra', 'aksu'] };
+function bossHelp(dt) {
+  const b = theBoss(), p = player; if (!b || b.state === 'idle' || b.dyingT !== undefined || !p.alive || !BOSS_HELP[b.kind]) return;
+  const near = o => dist(o.x, o.y, p.x, p.y) < 220, gun = (w, n) => WEAP[w] && WEAP[w].gun && n > 0;
+  if (gun(p.weapon, p.ammo) || items.some(i => gun(i.type, i.ammo - 3) && near(i) && flow && flow[Math.floor(i.x / T) + Math.floor(i.y / T) * mw] >= 0)) return;
+  if (enemies.some(e => e.alive && !e.boss && !hidden(e) && e.weapon && WEAP[e.weapon].gun && near(e))) dt *= 0.35;   // there is a gun to take, but he may be out of reach
+  b.helpT = (b.helpT === undefined ? ez(5, 3) : b.helpT) - dt; if (b.helpT > 0 || enemies.filter(e => e.alive && e.help).length > 1) return;
+  const far = (L.vents || []).filter(v => !solid(v.x, v.y) && dist(v.x * T + 8, v.y * T + 8, p.x, p.y) > 95).sort((a, c) => dist(a.x * T, a.y * T, p.x, p.y) - dist(c.x * T, c.y * T, p.x, p.y));
+  const v = far.find(q => !los(q.x * T + 8, q.y * T + 8, p.x, p.y)) || far[far.length - 1]; if (!v) return;
+  b.helpT = ez(14, 8); const [kind, weapon] = BOSS_HELP[b.kind], m = mkEnemy({ kind, weapon, x: v.x * T + 8, y: v.y * T + 8 }); m.ammo = WEAP[weapon].mag; m.state = 'hunt'; m.help = true; enemies.push(m); AudioSys.sfx('shout');
+}
 function bossHit(e, dmg, ang, byPlayer) {
   if (DUEL.has(e.kind)) dmg *= duelSoft(e, ang, dmg) * (byPlayer ? 1 : 0.25); else if (e.groggy > 0) dmg *= 1; else dmg *= pumpsLeft() ? 0.12 : 0.6;
   e.hp -= dmg; e.blood = Math.min(4, 4 * (1 - e.hp / e.maxHp)); if (e.state === 'idle') e.state = 'hunt';
@@ -1021,7 +1037,7 @@ function motherAI(e, dt) {
   e.birth = (e.birth === undefined ? 5 : e.birth) - dt; const kids = enemies.filter(o => o.alive && o !== e).length;
   if (e.birth <= 0) { e.birth = ez(6.5, 9) - stage; if (kids < ez(5, 3)) { const v = L.vents.filter(q => dist(q.x * T, q.y * T, p.x, p.y) > 95).sort(() => Math.random() - 0.5)[0]; if (v) { const m = mkEnemy({ kind: stage === 2 && Math.random() < 0.35 ? 'klipan' : Math.random() < 0.3 ? 'kalem' : 'motoras', x: v.x * T + 8, y: v.y * T + 8, ang: Math.random() * TAU }); m.state = 'hunt'; enemies.push(m); splash(m.x, m.y, '#1a1a20'); AudioSys.sfx('steam'); AudioSys.sfx('rev'); } } }
   if (e.groggy > 0) { e.groggy -= dt; if (Math.random() < 0.5) particles.push({ x: e.x + rand(-14, 14), y: e.y - 6 + rand(-10, 10), vx: rand(-8, 8), vy: -24, life: 0.6, col: 'rgba(150,150,150,0.5)', size: 2 }); if (e.groggy <= 0) { AudioSys.sfx('rev'); e.cd = 0.8; } return; }
-  const B = e.bs, done = cd => { e.bs = null; e.cd = cd * (enraged ? 0.6 : 1) * ez(1, 1.25); };
+  const B = e.bs, done = cd => { e.bs = null; e.cd = cd * (enraged ? 0.6 : 1) * ez(1, 1.25); if (enraged && B.k !== 'plates') { e.groggy = ez(2.8, 3.6); AudioSys.sfx('steam'); } };   // nothing feeds her any more: after every big effort she stalls with the shutters open
   if (!B) {
     if (e.cd > 0) return; const l = ['bolts', 'spit', 'plates', 'sweep']; let k = pick(Math.random, l); if (k === e.lastk) k = pick(Math.random, l.filter(q => q !== k)); e.lastk = k; e.bs = { k, t: 0, n: 0, ang: toP };
     if (k === 'sweep') { e.bs.dir = Math.random() < 0.5 ? -1 : 1; e.bs.ang = toP + 1.1 * -e.bs.dir; AudioSys.sfx('steam'); } else if (k === 'plates') { const hz = hazards.filter(h => h.hold && h.ph === 'off').sort((a, b) => dist(a.cx, a.cy, p.x, p.y) - dist(b.cx, b.cy, p.x, p.y)).slice(0, enraged || stage === 2 ? 2 : 1); for (const h of hz) { h.ph = 'warn'; h.k = ez(0.9, 1.2); } AudioSys.sfx('zap'); }
@@ -2075,7 +2091,7 @@ function kill(e, ang, how, byPlayer) {
 // returns true if the hit killed
 function hurt(e, ang, how, byPlayer) {
   if (!e.alive) return false;
-  if (e.boss) { bossHit(e, how === 'melee' || how === 'fire' ? 2 : how === 'harpoon' ? 4 : 1, ang, byPlayer); return !e.alive; }
+  if (e.boss) { bossHit(e, how === 'melee' || how === 'fire' ? byPlayer && BOSS_BLOW[blowW] || 2 : how === 'harpoon' ? 4 : 1, ang, byPlayer); return !e.alive; }
   if (how === 'melee' && blocked(e, ang)) { e.stun = 0.3; return false; }
   if (how === 'harpoon') { kill(e, ang, 'gun', byPlayer); return true; }
   if (how !== 'boom' && how !== 'fire' && e.hp > 1) {
@@ -2105,7 +2121,7 @@ function killNpc(n, ang, byPlayer) {
   scare(n.x, n.y, 260);
 }
 function knockDown(e, ang) {
-  if (e.boss) { bossHit(e, 1.5, ang, true); return; }   // fists are slow, but enough while he is on his knees
+  if (e.boss) { bossHit(e, BOSS_BLOW.none, ang, true); return; }   // fists are slow, but enough while he is on his knees
   if (e.kind === 'hidra') { e.stun = 0.4; AudioSys.sfx('clank'); return; }
   if (e.kind === 'brute' || e.kind === 'klipan') { e.stun = 0.35; AudioSys.sfx('punch'); return; }
   e.down = 1.8; e.state = 'hunt'; e.windup = 0; e.atk = null; e.want = null; e.wantT = 0; e.coward = undefined;
@@ -2278,7 +2294,7 @@ function playerAttack(clicked) {
   inReach.sort((a, b) => a[0] - b[0]);
   const best = inReach.length ? inReach[0][1] : null;
   if (best && best.down > 0) { startStomp(p, best); return; }
-  p.swing = 0.14; atkNow = { n: 0 };
+  p.swing = 0.14; atkNow = { n: 0 }; blowW = wp;
   if (best) {
     if (wp !== 'none') hurt(best, p.ang, how, true); else knockDown(best, p.ang);
     // the same swing carries on into everyone else in the arc: 75% each with a weapon
@@ -2290,7 +2306,7 @@ function playerAttack(clicked) {
     if (bn) killNpc(bn, p.ang, true);
     else meleeProp(p, w.reach, wp === 'pipe' || wp === 'bat' || wp === 'cleaver' || wp === 'wrench');
   }
-  atkNow = null;
+  atkNow = blowW = null;
   makeNoise(p.x, p.y, 40);
 }
 function torchFlame(a, byPlayer) {
@@ -2380,7 +2396,7 @@ function meleeProp(p, reach, heavy) {
   for (let d = 6; d <= reach; d += 3) {
     const x = p.x + Math.cos(p.ang) * d, y = p.y + Math.sin(p.ang) * d, pr = propAt(x, y);
     if (!pr) continue;
-    if (!PROP_FX[pr.type]) return false; if (pr.type === 'majka') { motherHit(x, y, p.ang, heavy ? 3 : 2); shake = Math.max(shake, 1); return true; }
+    if (!PROP_FX[pr.type]) return false; if (pr.type === 'majka') { motherHit(x, y, p.ang, BOSS_BLOW[blowW] || BOSS_BLOW.none); shake = Math.max(shake, 1); return true; }
     propHit(pr, x, y, p.ang + Math.PI, heavy);
     AudioSys.sfx(heavy ? 'thud' : 'punch'); shake = Math.max(shake, heavy ? 2 : 1); makeNoise(p.x, p.y, 70);
     return true;
@@ -2627,7 +2643,7 @@ function updateEnemies(dt) {
     let tgt = null;
     if (e.scan <= 0) { e.scan = 0.25; e.foe = findHostile(e); }
     const foe = e.foe && e.foe.alive && dist(e.foe.x, e.foe.y, p.x, p.y) < WAR_VIEW ? e.foe : null;
-    if (vip && vip.free && vip.alive && L.riot !== undefined && e.scan === 0.25) e.vipT = e.faction === 'cop' && Math.random() < 0.12 && dist(e.x, e.y, vip.x, vip.y) < 110 && los(e.x, e.y, vip.x, vip.y) ? 1 : (e.vipT || 0) - 0.25;
+    if (vip && vip.free && vip.alive && L.riot !== undefined && e.scan === 0.25) e.vipT = e.faction === 'cop' && !e.help && Math.random() < 0.12 && dist(e.x, e.y, vip.x, vip.y) < 110 && los(e.x, e.y, vip.x, vip.y) ? 1 : (e.vipT || 0) - 0.25;
     if (e.vipT > 0 && e.state !== 'idle' && vip && vip.alive) tgt = vip;
     else if (seesPlayer(e, dP, toP)) tgt = foe && dist(e.x, e.y, foe.x, foe.y) < dP * 0.6 ? foe : p;   // whoever is the closer problem
     else tgt = foe;
@@ -2867,7 +2883,7 @@ function updateItems(dt) {
         if (!e.alive || e.down > 0 || dist(it.x, it.y, e.x, e.y) > e.r + 3) continue;
         const an = Math.atan2(it.vy, it.vx);
         // blades and axes can stick in and kill; anything else (or a hit with the handle) just knocks down
-        if (Math.random() < (THROW_KILL[it.type] || 0)) { hurt(e, an, 'melee', true); if (!e.alive) { it.vx *= 0.15; it.vy *= 0.15; it.flying = false; break; } }
+        if (Math.random() < (THROW_KILL[it.type] || 0)) { blowW = it.type; hurt(e, an, 'melee', true); blowW = null; if (!e.alive) { it.vx *= 0.15; it.vy *= 0.15; it.flying = false; break; } }
         else knockDown(e, an);
         it.flying = false; it.vx *= -0.25; it.vy *= -0.25; break;
       }
@@ -2986,7 +3002,7 @@ function update(dt) {
   updatePlayer(dt);
   flowTimer -= dt; if (flowTimer <= 0) { computeFlow(); flowTimer = 0.2; }
   updateEnemies(dt); updateNpcs(dt); crowd(); crowd();
-  if (player.alive) trackFeet(player); for (const e of enemies) if (e.alive && !e.dog) trackFeet(e); for (const n of npcs) if (n.alive && n.human) trackFeet(n); updateBullets(dt); updateThrows(dt); updateHazards(dt); updateGear(dt); updateBlasts(dt); updateFuel(dt); runBelts(dt); updatePools(dt); updateItems(dt); updateParticles(dt); updateCorpses(dt); updateWorldFx(dt); if (redFlash > 0) redFlash -= dt;
+  if (player.alive) trackFeet(player); for (const e of enemies) if (e.alive && !e.dog) trackFeet(e); for (const n of npcs) if (n.alive && n.human) trackFeet(n); updateBullets(dt); updateThrows(dt); updateHazards(dt); updateGear(dt); updateBlasts(dt); updateFuel(dt); runBelts(dt); updatePools(dt); updateItems(dt); bossHelp(dt); updateParticles(dt); updateCorpses(dt); updateWorldFx(dt); if (redFlash > 0) redFlash -= dt;
   if (player.alive) {
     const [lx, ly] = lookLead(), tx = player.x + lx, ty = player.y + ly;
     const k = Math.min(1, dt * 8); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;

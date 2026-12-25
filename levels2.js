@@ -227,7 +227,7 @@ function buildKorovniki(si) {
     m.npcs = m.npcs.filter(n => !n.caged); m.npc('vip', E[0], E[1] + 1, { vip: true, free: true, role: 'wander' });
     const av = { x: E[0], y: E[1], d: 16 }, crew = []; for (const [kind, n] of Object.entries(m.riotCrew)) for (let q = 0; q < n; q++) crew.push(kind);
     m.enemies = []; for (const kind of crew) { const s = m.freeSpot(1, 1, m.w - 2, m.h - 2, r2, av); if (s) m.enemy(kind, s.x, s.y, null, { ang: r2() * 6.28, war: true }); }
-    if (si === 8) m.enemies.push({ kind: 'robokop', x: 31 * 16, y: 16 * 16, ang: 0, fixed: true });   // the last guard of the last gate
+    if (si === 8) { m.enemies.push({ kind: 'robokop', x: 31 * 16, y: 16 * 16, ang: 0, fixed: true }); m.vents = [{ x: 24, y: 5 }, { x: 40, y: 5 }, { x: 40, y: 26 }, { x: 5, y: 15 }]; }   // the last guard of the last gate; his men come from the staff rooms
     for (let q = 0; q < 5; q++) { const s = m.freeSpot(1, 1, m.w - 2, m.h - 2, r2, av); if (s && roomy(m, s)) m.prop('barrelfire', s.x, s.y); }
     for (let q = 0; q < 160; q++) m.deco(pick(r2, ['blood', 'blood', 'trash', 'paper', 'clothes', 'glass', 'ash', 'shoes', 'shell']), r2() * m.w * 16, r2() * m.h * 16);
     m.lights.forEach((l, q) => { if (q % 2) { l.col = [255, 50, 40]; l.pulse = 1; l.flicker = 0; } else l.flicker = 1; });

@@ -95,7 +95,7 @@ function furnish(m, f, rng, lit) {
   } else { Pp('sofa', 4, 0); Pp('wardrobe', 0, 0); Pp('wardrobe', 0, 1); Pp('tv', 6, 9); Pp('table', 3, 5, 'cloth'); Pp('chair', 2, 5); Pp('plant', 6, 3); Pp('plant', 0, 9); }
   Pp('stove', 8, 0); Pp('sink', 9, 0); Pp('fridge', 11, 0); Pp('table', 11, 2, rng() < 0.5 ? 'cloth' : ''); Pp('chair', 10, 2);
   Pp('tub', 10, 4); Pp('toilet', 8, 4); Pp('sink', 11, 5);
-  if (rng() < 0.5) Pp('bike', 11, 7);
+  if (rng() < 0.5) Pp('bags', 11, 7);
   Dc('shoes', 8, 9); Dc('clothes', 9, 8);
   // balcony junk
   if (rng() < 0.6) Pp(pick(rng, ['bags', 'plant', 'scrap', 'tyre']), 5, -2); if (rng() < 0.5) Pp(pick(rng, ['bags', 'barrel']), 1, -2);
@@ -156,7 +156,7 @@ function buildKhrushchevka(si) {
   // stairwell + corridor stuff
   m.prop('chute', 38, 8); m.prop('mailbox', 27, 12); m.prop('elec', 38, 11);
   for (const x of [8, 22, 46, 60]) m.prop(rng() < 0.5 ? 'elec' : 'mailbox', x, 14);
-  for (let k = 0; k < 10; k++) m.prop(pick(rng, ['bike', 'bags', 'bags', 'plant', 'barrel', 'scrap']), 2 + (rng() * 62 | 0), rng() < 0.5 ? 14 : 17);
+  for (let k = 0; k < 10; k++) m.prop(pick(rng, ['bags', 'bags', 'bags', 'plant', 'barrel', 'scrap']), 2 + (rng() * 62 | 0), rng() < 0.5 ? 14 : 17);
   for (let x = 4; x < 64; x += 8) { const on = rng() < 0.8; if (on) { m.light(x * 16, 15.5 * 16, 80, [255, 215, 150], 0.7, rng() < 0.4 ? 1 : 0); m.deco('bulb', x * 16, 15.5 * 16); } }
   m.light(32 * 16, 10 * 16, 80, [255, 220, 160], 0.7, rng() < 0.5 ? 1 : 0); m.deco('bulb', 32 * 16, 10 * 16);
   for (let k = 0; k < 60; k++) m.deco(pick(rng, ['trash', 'butt', 'bottle', 'dirt', 'paper', 'puddle', 'glass', 'butt']), (1 + rng() * 64) * 16, (14 + rng() * 4) * 16);
