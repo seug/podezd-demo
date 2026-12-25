@@ -409,7 +409,7 @@ const AudioSys = {
       case 'ak': this.noise(t, 0.09, arg ? 0.28 : 0.42, 'lowpass', 3800); this.tone('square', 260, t, 0.05, 0.15, null, 70); break;
       case 'tt': this.noise(t, 0.18, arg ? 0.36 : 0.55, 'lowpass', 3800); this.tone('square', arg ? 200 : 280, t, 0.08, 0.22, null, 50); break;
       case 'ak47': this.noise(t, 0.12, arg ? 0.32 : 0.5, 'lowpass', 2600); this.tone('square', 190, t, 0.07, 0.2, null, 50); break;
-      case 'ray': this.tone('sawtooth', 1400, t, 0.18, arg ? 0.08 : 0.12, null, 180); this.tone(this.p25, 700, t, 0.2, 0.06, null, 90); break;
+      case 'ray': this.noise(t, 0.05, arg ? 0.3 : 0.45, 'highpass', 3200); this.tone('triangle', 330, t, 0.09, arg ? 0.16 : 0.26, null, 70); this.tone('sawtooth', 100, t, 0.16, 0.05, null, 62); break;   // coil gun: a snap and a hum
       case 'rifle': this.noise(t, 0.25, arg ? 0.4 : 0.6, 'lowpass', 4500); this.tone('square', 300, t, 0.12, 0.25, null, 40); break;
       case 'boom': this.noise(t, 0.9, 0.9, 'lowpass', 900); this.tone('sine', 110, t, 0.8, 0.8, null, 28); this.noise(t, 0.3, 0.4, 'lowpass', 3000); break;
       case 'glass': this.noise(t, 0.15, 0.35, 'highpass', 5000); this.noise(t + 0.05, 0.6, 0.25, 'lowpass', 700); break;
@@ -437,6 +437,8 @@ const AudioSys = {
       case 'press': this.noise(t, 0.3, 0.6, 'lowpass', 700); this.tone('sine', 90, t, 0.35, 0.6, null, 30); this.tone('square', 410, t, 0.1, 0.06, null, 300); this.noise(t + 0.12, 0.4, 0.1, 'highpass', 3000); break;
       case 'flame': this.noise(t, 0.4, 0.2, 'lowpass', 900); this.noise(t, 0.3, 0.09, 'bandpass', 2200, null, 0.7); break;
       case 'nail': this.noise(t, 0.05, arg ? 0.2 : 0.3, 'highpass', 2400); this.tone('square', 520, t, 0.04, 0.12, null, 120); this.noise(t + 0.03, 0.09, 0.1, 'bandpass', 5000); break;
+      case 'shout': this.tone('sawtooth', 215, t, 0.26, 0.17, null, 150, true); this.tone('square', 108, t, 0.24, 0.07, null, 78); this.noise(t, 0.24, 0.24, 'bandpass', 950, null, 2.2); this.noise(t + 0.02, 0.18, 0.12, 'bandpass', 2300, null, 3); break;   // a man yelling
+      case 'neigh': [980, 1120, 900, 1020, 760, 840, 560, 420].forEach((f, k) => this.tone('sawtooth', f, t + k * 0.075, 0.09, 0.07, null, f * 0.84)); this.noise(t, 0.6, 0.14, 'bandpass', 1500, null, 1.6); break;
       case 'moo': this.tone('sawtooth', 130, t, 0.7, 0.12, null, 95, true); this.tone('square', 65, t, 0.7, 0.05, null, 48, true); break;
       case 'zap': this.noise(t, 0.08, 0.12, 'highpass', 4000); this.tone('square', 1800, t, 0.05, 0.05, null, 600); break;
       case 'thud': this.tone('triangle', 220, t, 0.1, 0.3, null, 70); break;

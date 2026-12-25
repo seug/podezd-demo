@@ -213,29 +213,30 @@ add('bench', 2, 1, 1, (g, X, Y) => {
 add('cart', 1, 1, 1, (g, X, Y) => {
   R(g, X + 2, Y + 3, 12, 10, '#5a5a5e'); R(g, X + 3, Y + 4, 10, 8, '#3a3a3e'); R(g, X + 4, Y + 5, 5, 4, '#9a7a4a'); R(g, X + 8, Y + 7, 4, 4, '#8a6a3a'); R(g, X + 14, Y + 6, 2, 4, '#777');
 });
-add('crystal', 1, 1, 1, (g, X, Y, r) => {
-  R(g, X + 3, Y + 8, 10, 5, '#2c2038'); R(g, X + 5, Y + 6, 7, 3, '#3c2a4e'); R(g, X + 4, Y + 12, 8, 2, '#221a2c');
-  for (let k = 0; k < 4; k++) { const x = X + 3 + (r() * 9 | 0), y = Y + 4 + (r() * 8 | 0); ln(g, x, y + 3, x + 1, y - 2, '#c080ff'); ln(g, x + 1, y + 3, x + 2, y - 1, '#8a40d0'); P(g, x + 1, y - 2, '#f0d0ff'); }
-}, { light: { r: 40, col: [180, 90, 255], i: 0.6, pulse: 1 } });
-add('meteor', 1, 1, 1, (g, X, Y, r) => {
-  disc(g, X + 8, Y + 8, 5, '#2a2626'); R(g, X + 4, Y + 3, 7, 3, '#4a4040'); R(g, X + 3, Y + 6, 4, 3, '#3e3636');
-  for (let k = 0; k < 45; k++) { const a = r() * 6.28, d = r() * 6; P(g, X + 8 + Math.cos(a) * d, Y + 8 + Math.sin(a) * d, pick(r, ['#3a3434', '#4a4040', '#2a2626'])); }
-  for (let k = 0; k < 6; k++) P(g, X + 5 + (r() * 7 | 0), Y + 5 + (r() * 7 | 0), pick(r, ['#ff8a30', '#ffc060']));
-}, { light: { r: 46, col: [255, 120, 40], i: 0.6, pulse: 1 } });
-add('alienjar', 1, 1, 1, (g, X, Y) => {
-  R(g, X + 4, Y + 2, 8, 12, '#2a4a3a'); R(g, X + 5, Y + 3, 6, 10, '#4ad07a'); R(g, X + 5, Y + 3, 6, 1, '#9affc0');
-  disc(g, X + 8, Y + 8, 2, '#c8c0a8'); P(g, X + 7, Y + 7, '#111'); P(g, X + 9, Y + 7, '#111'); R(g, X + 4, Y + 1, 8, 2, '#888');
-}, { light: { r: 38, col: [80, 255, 140], i: 0.55, pulse: 1 } });
-add('alienbody', 2, 1, 1, (g, X, Y) => {
-  R(g, X + 1, Y + 2, 30, 12, '#5a5e66'); R(g, X + 1, Y + 2, 30, 1, '#7a7e86');
-  R(g, X + 8, Y + 6, 14, 4, '#9aa4a0'); disc(g, X + 24, Y + 8, 4, '#a8b2ae'); P(g, X + 26, Y + 7, '#111'); P(g, X + 26, Y + 9, '#111');
-  R(g, X + 10, Y + 5, 8, 1, '#9aa4a0'); R(g, X + 10, Y + 10, 8, 1, '#9aa4a0'); for (let k = 0; k < 5; k++) P(g, X + 12 + k * 2, Y + 11, '#4aff7a');
-}, { light: { r: 40, col: [90, 255, 150], i: 0.45, pulse: 1 } });
-add('ufopart', 2, 2, 1, (g, X, Y) => {
-  disc(g, X + 16, Y + 16, 13, '#6a6e78'); disc(g, X + 16, Y + 16, 10, '#8a8e98'); disc(g, X + 16, Y + 16, 5, '#4a4e58');
-  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; P(g, X + 16 + Math.cos(a) * 11, Y + 16 + Math.sin(a) * 11, '#5affff'); }
-  ln(g, X + 6, Y + 22, X + 14, Y + 28, '#2a2a30'); ln(g, X + 7, Y + 21, X + 12, Y + 29, '#2a2a30');
-}, { light: { r: 64, col: [80, 255, 255], i: 0.6, pulse: 1 } });
+add('crystal', 1, 1, 1, (g, X, Y, r) => {   // a crate of amethyst under a UV tube
+  R(g, X + 1, Y + 3, 14, 12, '#3a2a1a'); R(g, X + 2, Y + 4, 12, 10, '#6e5030'); R(g, X + 3, Y + 6, 10, 7, '#1c1420');
+  for (let k = 0; k < 5; k++) { const x = X + 3 + (r() * 8 | 0), y = Y + 7 + (r() * 4 | 0); R(g, x, y, 2, 3, '#6a4490'); P(g, x, y, '#c8a0e8'); P(g, x + 1, y - 1, '#9a70c0'); }
+  R(g, X + 1, Y + 1, 14, 2, '#2a2a30'); R(g, X + 3, Y + 2, 10, 1, '#d8b8ff'); R(g, X + 2, Y + 14, 12, 1, '#8a6840');
+}, { light: { r: 34, col: [180, 110, 255], i: 0.5 } });
+add('meteor', 1, 1, 1, (g, X, Y, r) => {   // foundry slag, still hot, tipped into an iron basin
+  disc(g, X + 8, Y + 8, 7, '#17181a'); disc(g, X + 8, Y + 8, 6, '#4a4e50'); disc(g, X + 8, Y + 8, 5, '#1c1614');
+  for (let k = 0; k < 34; k++) { const a = r() * 6.28, d = r() * 5; R(g, X + 8 + Math.cos(a) * d | 0, Y + 8 + Math.sin(a) * d | 0, 2, 1, pick(r, ['#3a3434', '#4a4040', '#2a2626', '#5a4a44'])); }
+  for (let k = 0; k < 7; k++) P(g, X + 5 + (r() * 7 | 0), Y + 5 + (r() * 7 | 0), pick(r, ['#ff8a30', '#ffc060', '#c8480c'])); R(g, X, Y + 7, 2, 3, '#6a6e70'); R(g, X + 14, Y + 7, 2, 3, '#6a6e70');
+}, { light: { r: 46, col: [255, 120, 40], i: 0.6, flicker: 2 } });
+add('alienjar', 1, 1, 1, (g, X, Y) => {   // from a school museum: a piglet in formalin, a green lamp under the jar
+  R(g, X + 3, Y + 1, 10, 14, '#1c2622'); R(g, X + 4, Y + 3, 8, 10, '#4a9a68'); R(g, X + 4, Y + 11, 8, 2, '#8ae0a4'); R(g, X + 5, Y + 3, 1, 8, '#a8e0bc');
+  disc(g, X + 8, Y + 7, 2, '#d8b8a4'); R(g, X + 7, Y + 9, 4, 2, '#c8a490'); P(g, X + 6, Y + 5, '#c8a490'); P(g, X + 10, Y + 5, '#c8a490'); P(g, X + 8, Y + 7, '#a87a6a'); R(g, X + 3, Y + 1, 10, 2, '#8a8e90'); R(g, X + 5, Y + 13, 6, 1, '#e8e0c8');
+}, { light: { r: 38, col: [90, 240, 140], i: 0.5 } });
+add('alienbody', 2, 1, 1, (g, X, Y) => {   // a shop dummy in a rubber mask on a hospital trolley: ten roubles to look at the alien
+  R(g, X + 1, Y + 1, 30, 14, '#3a3e44'); R(g, X + 2, Y + 2, 28, 12, '#a8a498'); R(g, X + 2, Y + 2, 28, 1, '#ccc8bc');
+  R(g, X + 3, Y + 5, 8, 2, '#d0b494'); R(g, X + 3, Y + 9, 8, 2, '#d0b494'); R(g, X + 11, Y + 4, 10, 8, '#d8bc9c'); R(g, X + 11, Y + 7, 10, 1, '#8a7458'); R(g, X + 13, Y + 3, 6, 1, '#d0b494'); R(g, X + 13, Y + 12, 6, 1, '#d0b494'); for (const x of [7, 10, 20]) { P(g, X + x, Y + 5, '#6a5a44'); P(g, X + x, Y + 10, '#6a5a44'); }
+  disc(g, X + 25, Y + 8, 4, '#7c9a80'); R(g, X + 21, Y + 7, 1, 3, '#4a5a4c'); P(g, X + 26, Y + 6, '#0a0a0c'); P(g, X + 27, Y + 6, '#0a0a0c'); P(g, X + 26, Y + 10, '#0a0a0c'); P(g, X + 27, Y + 10, '#0a0a0c'); R(g, X + 14, Y + 5, 4, 2, '#f0ead8'); P(g, X + 15, Y + 6, '#a02018');
+}, { light: { r: 36, col: [170, 230, 180], i: 0.4 } });
+add('ufopart', 2, 2, 1, (g, X, Y) => {   // what is left of a Soviet satellite: a dish, a scorched body, a solar panel
+  R(g, X + 1, Y + 3, 11, 18, '#14161a'); R(g, X + 2, Y + 4, 9, 16, '#24406a'); for (let k = 0; k < 4; k++) R(g, X + 2, Y + 4 + k * 4, 9, 1, '#7a8a9a'); R(g, X + 6, Y + 4, 1, 16, '#7a8a9a'); ln(g, X + 3, Y + 6, X + 9, Y + 15, '#a8c0d8');
+  R(g, X + 11, Y + 20, 16, 11, '#1c1e20'); R(g, X + 12, Y + 21, 14, 9, '#8a8478'); R(g, X + 12, Y + 21, 14, 1, '#c0b8a8'); R(g, X + 20, Y + 23, 6, 7, '#2c2622'); R(g, X + 13, Y + 24, 6, 3, '#a82418'); P(g, X + 14, Y + 25, '#e8c040');
+  disc(g, X + 21, Y + 11, 10, '#24262a'); disc(g, X + 21, Y + 11, 9, '#a0a4a6'); disc(g, X + 21, Y + 11, 6, '#7c8286'); disc(g, X + 21, Y + 11, 2, '#2a2c30'); ln(g, X + 21, Y + 11, X + 27, Y + 6, '#d8dce0'); ln(g, X + 21, Y + 11, X + 14, Y + 14, '#d8dce0'); P(g, X + 21, Y + 11, '#ff5a30');
+}, { light: { r: 44, col: [255, 120, 80], i: 0.4, pulse: 1 } });
 
 // ------------------------------------------------------------ market passages
 add('gatepost', 1, 1, 2, (g, X, Y) => {
@@ -277,7 +278,7 @@ dec('blood', (g, x, y, r) => { for (let k = 0; k < 14; k++) P(g, x + (r() * 7 | 
 dec('glass', (g, x, y, r) => { for (let k = 0; k < 4; k++) P(g, x + (r() * 5 | 0), y + (r() * 5 | 0), '#b8d0d8'); });
 dec('oil', (g, x, y) => { for (const [a, b, w] of [[-3, -1, 5], [-2, 0, 7], [-4, 1, 6], [-1, 2, 3]]) R(g, x + a, y + b, w, 1, 'rgba(10,10,15,0.32)'); P(g, x, y, 'rgba(120,130,160,0.22)'); });
 dec('slime', (g, x, y, r) => { for (let k = 0; k < 9; k++) R(g, (x >> 1) * 2 + (r() * 5 - 2 | 0) * 2, (y >> 1) * 2 + (r() * 3 - 1 | 0) * 2, 2, 2, pick(r, ['rgba(40,130,54,0.7)', 'rgba(60,170,70,0.6)', 'rgba(24,80,34,0.7)'])); P(g, x, y, '#a0e090'); });
-dec('tentacle', (g, x, y, r) => { let a = r() * 6.28; for (let k = 0; k < 16; k++) { P(g, x, y, '#7a3a90'); P(g, x + 1, y, '#5a2a70'); a += r() - 0.5; x += Math.cos(a); y += Math.sin(a); } });
+dec('tentacle', (g, x, y, r) => { let a = r() * 6.28; for (let k = 0; k < 18; k++) { R(g, x, y, 2, 2, k % 3 ? 'rgba(30,30,34,0.75)' : 'rgba(74,74,80,0.75)'); a += (r() - 0.5) * 0.9; x += Math.cos(a) * 1.4; y += Math.sin(a) * 1.4; } });   // a torn corrugated hose
 dec('seeds', (g, x, y, r) => { for (let k = 0; k < 5; k++) P(g, x + (r() * 5 | 0), y + (r() * 4 | 0), '#3a2a1a'); });
 dec('ash', (g, x, y, r) => { for (let k = 0; k < 10; k++) P(g, x + (r() * 8 | 0) - 4, y + (r() * 6 | 0) - 3, pick(r, ['#2a2a2a', '#3a3a3a', '#555'])); });
 dec('rubble', (g, x, y, r) => { for (let k = 0; k < 7; k++) R(g, x + (r() * 10 | 0) - 5, y + (r() * 10 | 0) - 5, 1 + (r() * 2 | 0), 1, pick(r, ['rgba(122,122,116,0.5)', 'rgba(70,70,66,0.6)', 'rgba(140,134,124,0.45)'])); });
@@ -364,10 +365,12 @@ add('mold', 1, 1, 1, (g, X, Y, r) => { box(g, X + 1, Y + 2, 14, 12, '#4a4440'); 
 add('pipestack', 2, 1, 1, (g, X, Y, r) => { for (let k = 0; k < 4; k++) { const c = pick(r, ['#6a6e70', '#7a5238', '#565a5e']); R(g, X + 1, Y + 1 + k * 3, 30, 4, shade(c, -40)); R(g, X + 1, Y + 1 + k * 3, 30, 2, c); R(g, X + 1, Y + 1 + k * 3, 30, 1, shade(c, 34)); R(g, X + 29, Y + 2 + k * 3, 2, 2, '#0e0e10'); } R(g, X + 7, Y + 1, 2, 14, '#3a2c1c'); R(g, X + 22, Y + 1, 2, 14, '#3a2c1c'); });
 add('cablereel', 1, 1, 1, (g, X, Y) => { disc(g, X + 8, Y + 8, 7, '#4e3a24'); ring(g, X + 8, Y + 8, 7, '#7e6240'); disc(g, X + 8, Y + 8, 5, '#17171b'); ring(g, X + 8, Y + 8, 4, '#33333a'); disc(g, X + 8, Y + 8, 2, '#7e6240'); P(g, X + 8, Y + 8, '#0c0c0c'); });
 add('honor', 3, 1, 1, (g, X, Y, r) => { box(g, X + 1, Y + 1, 46, 14, '#8a1c18'); R(g, X + 3, Y + 2, 42, 2, '#d8b040'); for (let k = 0; k < 6; k++) { R(g, X + 4 + k * 7, Y + 5, 6, 8, '#c8c0a8'); if (r() < 0.8) { R(g, X + 6 + k * 7, Y + 6, 2, 3, '#8a6a54'); R(g, X + 5 + k * 7, Y + 9, 4, 3, '#2a2e3a'); } else R(g, X + 4 + k * 7, Y + 5, 6, 8, '#4a1210'); } });
-add('embrion', 1, 1, 1, (g, X, Y) => { R(g, X + 3, Y + 1, 10, 14, '#22282a'); R(g, X + 4, Y + 2, 8, 12, '#7a2a1c'); R(g, X + 4, Y + 2, 8, 1, '#e08a58'); R(g, X + 5, Y + 4, 1, 8, '#c8603c'); disc(g, X + 8, Y + 8, 3, '#c88870'); R(g, X + 8, Y + 6, 3, 4, '#6a7276'); P(g, X + 9, Y + 7, '#ffd040'); P(g, X + 7, Y + 7, '#1a0c0a'); R(g, X + 3, Y, 10, 2, '#7a8286'); R(g, X + 6, Y + 14, 1, 2, '#1a1010'); R(g, X + 10, Y + 14, 1, 2, '#1a1010'); }, { light: { r: 38, col: [255, 90, 50], i: 0.55, pulse: 1 } });
+add('embrion', 1, 1, 1, (g, X, Y) => {   // a spare helmet kept in a tank of warm preserving oil
+  R(g, X + 2, Y, 12, 16, '#1c2022'); R(g, X + 4, Y + 3, 8, 10, '#8a4a18'); R(g, X + 4, Y + 3, 8, 1, '#f0b060'); R(g, X + 5, Y + 4, 1, 8, '#d08a3c'); disc(g, X + 8, Y + 8, 3, '#5e666a'); R(g, X + 7, Y + 5, 3, 1, '#a0a8ac'); R(g, X + 9, Y + 7, 2, 1, '#14100c'); R(g, X + 9, Y + 9, 2, 1, '#14100c'); R(g, X + 2, Y, 12, 2, '#8a9296'); R(g, X + 2, Y + 14, 12, 2, '#565e62'); P(g, X + 4, Y + 1, '#2a2e30'); P(g, X + 11, Y + 1, '#2a2e30'); R(g, X + 6, Y + 14, 4, 1, '#d8b020');
+}, { light: { r: 38, col: [255, 150, 60], i: 0.5 } });
 add('feeder', 1, 1, 1, (g, X, Y) => { box(g, X + 1, Y + 1, 14, 14, '#7a1c14'); disc(g, X + 8, Y + 8, 5, '#2a1210'); disc(g, X + 8, Y + 8, 4, '#d86a18'); disc(g, X + 8, Y + 8, 2, '#ffd060'); R(g, X + 7, Y, 2, 4, '#a8b0b4'); R(g, X + 7, Y + 12, 2, 4, '#a8b0b4'); R(g, X + 2, Y + 13, 12, 1, '#e0b020'); }, { light: { r: 50, col: [255, 140, 50], i: 0.75, pulse: 1 } });
 add('pressframe', 1, 1, 2, (g, X, Y) => { R(g, X, Y, 16, 16, '#15171a'); box(g, X + 1, Y + 1, 14, 14, '#7a6a1c'); for (let k = 0; k < 4; k++) R(g, X + 1 + k * 4, Y + 11, 2, 3, '#1a1a1a'); disc(g, X + 8, Y + 6, 4, '#2a2c2e'); disc(g, X + 8, Y + 6, 3, '#b0b8bc'); P(g, X + 7, Y + 5, '#f0f4f4'); });
-// the mother motor: 7 x 6 tiles, the still parts. Pistons, flywheel, heart and eyes move and are drawn in game.js
+// the mother motor: 7 x 6 tiles, the still parts. Pistons, flywheel, burner and gauges move and are drawn in game.js
 add('majka', 7, 6, 2, (g, X, Y, r) => {
   R(g, X + 2, Y + 3, 108, 90, '#0e0c0c'); box(g, X + 4, Y + 5, 104, 86, '#26231f'); for (let k = 0; k < 13; k++) { P(g, X + 7 + k * 8, Y + 7, '#6a665a'); P(g, X + 7 + k * 8, Y + 87, '#6a665a'); }
   for (const s of [0, 1]) for (let k = 0; k < 4; k++) {   // two banks of cylinders with cooling fins, and their exhausts
@@ -375,13 +378,14 @@ add('majka', 7, 6, 2, (g, X, Y, r) => {
     const ex = s ? X + 99 : X + 5; box(g, ex, y + 3, 8, 8, '#8a4424'); disc(g, ex + (s ? 5 : 2), y + 7, 2, '#160a06'); P(g, ex + (s ? 5 : 2), y + 7, '#ff7a20');
   }
   box(g, X + 34, Y + 4, 44, 84, '#444a4c'); for (let k = 0; k < 9; k++) R(g, X + 35, Y + 8 + k * 9, 42, 1, '#2c3032'); for (const x of [36, 75]) for (let k = 0; k < 10; k++) P(g, X + x, Y + 6 + k * 8, '#a0a8a8');
-  for (let k = 0; k < 26; k++) {   // flesh has grown over the iron
-    let x = X + 38 + r() * 36, y = Y + 26 + r() * 40, a = r() * 6.28; const c = pick(r, ['#6e1c1c', '#8a2c28', '#541414']); for (let q = 0; q < 26; q++) { R(g, x, y, q < 10 ? 3 : 2, q < 14 ? 2 : 1, c); if (q % 4 === 0) P(g, x, y, '#b85048'); a += (r() - 0.5) * 0.9; x += Math.cos(a) * 1.6; y += Math.sin(a) * 1.3; x = Math.max(X + 10, Math.min(X + 100, x)); y = Math.max(Y + 20, Math.min(Y + 74, y)); } }
-  R(g, X + 41, Y + 27, 30, 29, '#120606'); R(g, X + 43, Y + 29, 26, 25, '#2e0808');
-  for (let k = 0; k < 16; k++) { const s = k % 2 ? 1 : -1; let x = X + 56 + s * (10 + k * 0.5), y = Y + 62 + k * 0.9, a = s > 0 ? -0.25 : Math.PI + 0.25; for (let q = 0; q < 30 + k; q++) { R(g, x, y, 2, 2, k % 3 ? '#141416' : '#3a1410'); if (q % 3 === 0) P(g, x, y, '#3e3e46'); a += s * 0.045 + (r() - 0.5) * 0.25; x += Math.cos(a) * 1.4; y += Math.sin(a) * 1.4; if (x < X + 5 || x > X + 105 || y > Y + 88 || y < Y + 58) break; } }   // hoses instead of hair
-  const F = [[46, 60, 20], [44, 62, 24], [43, 65, 26], [43, 72, 26], [44, 79, 24], [46, 83, 20], [49, 87, 14]]; F.forEach(([x, y, w], k) => { const h = (F[k + 1] ? F[k + 1][1] : 91) - y; R(g, X + x - 1, Y + y, w + 2, h + 1, '#0e0c0c'); }); F.forEach(([x, y, w], k) => { const h = (F[k + 1] ? F[k + 1][1] : 90) - y; R(g, X + x, Y + y, w, h, '#8a9088'); R(g, X + x, Y + y, 4, h, '#a8aea4'); R(g, X + x + w - 5, Y + y, 5, h, '#5e645e'); }); R(g, X + 47, Y + 60, 18, 1, '#ccd0c4');
-  R(g, X + 55, Y + 60, 2, 11, '#6a7068'); R(g, X + 55, Y + 70, 3, 7, '#6e746c'); R(g, X + 54, Y + 70, 1, 7, '#b4baae'); for (const x of [45, 59]) { R(g, X + x, Y + 66, 9, 7, '#141414'); R(g, X + x, Y + 65, 9, 1, '#5a605a'); }
-  R(g, X + 49, Y + 80, 14, 5, '#141010'); for (let k = 0; k < 7; k++) R(g, X + 49 + k * 2, Y + 80, 1, 5, '#7a807a'); for (const [x, y] of [[46, 63], [65, 63], [45, 77], [66, 77], [51, 88], [60, 88]]) P(g, X + x, Y + y, '#2a2c2a'); for (let k = 0; k < 6; k++) R(g, X + 45 + r() * 20, Y + 70 + r() * 8, 1, 3 + r() * 8 | 0, 'rgba(96,44,18,0.7)');
+  for (let k = 0; k < 9; k++) {   // copper pipes bent around the block
+    const q = k >> 1, right = k % 2, c = k % 3 ? '#8a5030' : '#6a7276', x = X + (right ? 72 + q : 39 - q), y0 = Y + 24 + q * 4, h = 36 - q * 5; R(g, x, y0, 2, h, '#17120f'); R(g, x, y0, 1, h, c); for (let u = 4; u < h; u += 9) R(g, x - 1, y0 + u, 3, 2, '#a8aeb0'); }
+  R(g, X + 41, Y + 27, 30, 29, '#0e0a08'); R(g, X + 43, Y + 29, 26, 25, '#2a1408');
+  for (let k = 0; k < 16; k++) { const s = k % 2 ? 1 : -1; let x = X + 56 + s * (10 + k * 0.5), y = Y + 62 + k * 0.9, a = s > 0 ? -0.25 : Math.PI + 0.25; for (let q = 0; q < 30 + k; q++) { R(g, x, y, 2, 2, k % 3 ? '#141416' : '#3a1410'); if (q % 3 === 0) P(g, x, y, '#3e3e46'); a += s * 0.045 + (r() - 0.5) * 0.25; x += Math.cos(a) * 1.4; y += Math.sin(a) * 1.4; if (x < X + 5 || x > X + 105 || y > Y + 88 || y < Y + 58) break; } }   // hoses
+  box(g, X + 41, Y + 60, 31, 30, '#6e7672'); R(g, X + 42, Y + 61, 29, 1, '#a8b0aa'); for (const [x, y] of [[42, 62], [69, 62], [42, 87], [69, 87]]) P(g, X + x, Y + y, '#d0d8d4');   // the board: gauges, a plate, valves, the ash door
+  R(g, X + 55, Y + 63, 14, 5, '#b8902c'); R(g, X + 56, Y + 64, 12, 1, '#3a2a10'); R(g, X + 56, Y + 66, 8, 1, '#3a2a10'); R(g, X + 53, Y + 62, 1, 26, '#4a524e'); for (const [x, c] of [[56, '#4ad060'], [59, '#e83020'], [62, '#d8a020']]) R(g, X + x, Y + 71, 2, 2, c); disc(g, X + 67, Y + 72, 2, '#a02418'); P(g, X + 67, Y + 72, '#e8d0b0');
+  R(g, X + 55, Y + 78, 14, 9, '#1a1614'); R(g, X + 55, Y + 77, 14, 1, '#a0a8a4'); for (let k = 0; k < 7; k++) R(g, X + 55 + k * 2, Y + 79, 1, 7, '#5a605a');
+  for (let k = 0; k < 6; k++) R(g, X + 44 + r() * 22, Y + 72 + r() * 8, 1, 3 + r() * 6 | 0, 'rgba(96,44,18,0.6)');
   oily(g, X + 6, Y + 8, 98, 78, r, 90);
 });
 dec('gas', (g, x, y, r) => { for (let k = 0; k < 26; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 9; R(g, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, 2 + r() * 4 | 0, 1 + r() * 2 | 0, 'rgba(26,18,34,0.26)'); } for (let k = 0; k < 7; k++) { const a = r() * 6.28, d = r() * 7; R(g, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7, 2 + r() * 3 | 0, 1, pick(r, ['rgba(196,90,170,0.34)', 'rgba(90,170,190,0.34)', 'rgba(210,180,80,0.34)'])); } });
@@ -389,7 +393,7 @@ dec('grease', (g, x, y, r) => { for (let k = 0; k < 20; k++) { const a = r() * 6
 dec('swarf', (g, x, y, r) => { for (let k = 0; k < 9; k++) P(g, x + r() * 12 - 6, y + r() * 9 - 4, pick(r, ['rgba(190,200,206,0.6)', 'rgba(150,158,162,0.5)', 'rgba(200,168,100,0.5)'])); });
 dec('gear', (g, x, y, r) => { const q = 2 + (r() * 2 | 0); ring(g, x, y, q, 'rgba(120,126,128,0.55)'); for (const [a, b] of [[-q - 1, 0], [q + 1, 0], [0, -q - 1], [0, q + 1]]) P(g, x + a, y + b, 'rgba(120,126,128,0.55)'); });
 dec('rag', (g, x, y, r) => { R(g, x - 2, y - 1, 5, 3, pick(r, ['rgba(90,80,64,0.6)', 'rgba(70,40,34,0.6)', 'rgba(56,66,80,0.6)'])); R(g, x, y, 4, 3, 'rgba(24,20,18,0.45)'); });
-dec('vein', (g, x, y, r, isFloor) => { let a = r() * 6.28; for (let k = 0; k < 60; k++) { if (!isFloor(x, y)) a += Math.PI; else { R(g, x, y, k < 26 ? 2 : 1, 1, 'rgba(110,26,24,0.55)'); if (k % 5 === 0) P(g, x, y, 'rgba(170,60,50,0.5)'); } a += (r() - 0.5) * 0.7; x += Math.cos(a); y += Math.sin(a); } });
+dec('vein', (g, x, y, r, isFloor) => { let a = r() * 6.28; for (let k = 0; k < 60; k++) { if (!isFloor(x, y)) a += Math.PI; else { R(g, x, y, k < 26 ? 2 : 1, 1, 'rgba(58,30,24,0.6)'); if (k % 5 === 0) P(g, x, y, 'rgba(150,110,80,0.45)'); } a += (r() - 0.5) * 0.7; x += Math.cos(a); y += Math.sin(a); } });
 dec('stripes', (g, x, y) => { for (let k = 0; k < 8; k++) R(g, (x >> 4) * 16 + k * 2, (y >> 4) * 16 + 7, 1, 2, k % 2 ? 'rgba(200,160,30,0.45)' : 'rgba(20,20,20,0.45)'); });
 dec('stairs', (g, x, y) => { x = (x >> 4) * 16; y = (y >> 4) * 16; for (let k = 0; k < 4; k++) { R(g, x + k * 4, y, 3, 16, `rgba(150,150,140,${0.5 - k * 0.11})`); R(g, x + k * 4 + 3, y, 1, 16, 'rgba(0,0,0,0.6)'); } });
 })();
