@@ -196,7 +196,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ======================================================================= Level 2: РЫНОК
 const MZ = [
-  { name: 'Povrće', dark: 0.05, open: true, fill: 'veg', race: 'kupus', en: [['kupus', 2], ['thug', 2], ['gopnik', 1], ['gunman', 1]],
+  { name: 'Povrće', dark: 0.05, open: true, fill: 'veg', race: 'kavkaz', en: [['kavkaz', 2], ['thug', 2], ['gopnik', 1], ['gunman', 1]],
     goods: ['crate', 'crate', 'sack', 'cart'], dec: ['leaf', 'leaf', 'trash', 'paper', 'butt'] },
   { name: 'Životinje', dark: 0.12, open: true, fill: 'pets', race: 'psoglav', en: [['psoglav', 2], ['thug', 1], ['dog', 2], ['gopnik', 1]],
     goods: ['cage', 'cage', 'aquarium'], dec: ['straw', 'feather', 'dirt', 'trash'] },
@@ -438,7 +438,7 @@ function marketExit(m, type) {
       m.carve(ex, 9, 4, 5, ','); m.trigger(ex + 2, 9, 2, 5, 'next'); m.light((ex + 3) * 16, 11.5 * 16, 110, [230, 255, 255], 1, 0); break;
   }
 }
-const MELEE_RACE = new Set(['kupus', 'psoglav', 'ptica', 'mesar', 'bik', 'blatar', 'magma']);
+const MELEE_RACE = new Set(['kavkaz', 'psoglav', 'ptica', 'mesar', 'bik', 'blatar', 'magma']);
 // alternative block layouts: a yard of kiosks with narrow alleys, or a covered hall with pillars and stall islands
 function marketLayout(m, z, r, lay) {
   const fl = z.floor || ',';

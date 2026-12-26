@@ -42,7 +42,7 @@ const PAL = {
   skin:     { id: 'skin', j: '#2e3a22', s: '#161e10', hair: '#d8a47c', skin: '#d8a47c', legs: '#1a2a3a' },
   bomzh:    { id: 'bomzh', j: '#4a3e30', s: '#2a2018', hair: '#6a6a6a', skin: '#c8907a', legs: '#2a2a22' },
   vet:      { id: 'vet', j: '#5a6040', s: '#343a24', hair: '#3a3020', skin: '#c89070', legs: '#2a2a1a' },
-  kupus:    { id: 'kupus', j: '#5a4a3a', s: '#3a2a1a', hair: '#6aa040', skin: '#d8a47c', legs: '#2a2a2a' },
+  kavkaz:   { id: 'kavkaz', j: '#2a221e', s: '#140e0c', hair: '#15100e', skin: '#c48c62', legs: '#22222a' },
   psoglav:  { id: 'psoglav', j: '#3a2a1a', s: '#1a120a', hair: '#6a4020', skin: '#d8a47c', legs: '#1a1a1a' },
   ptica:    { id: 'ptica', j: '#3a3a4a', s: '#1a1a2a', hair: '#e8e8e0', skin: '#d8a47c', legs: '#c8a020' },
   mesar:    { id: 'mesar', j: '#d8d0c8', s: '#9a8a80', hair: '#3a2a1a', skin: '#d8a47c', legs: '#333' },
@@ -83,7 +83,7 @@ const LOOKS = {
   grenadier:{ j: ['#5a5040', '#3a3a2a'], head: ['hair', 'beanie', 'ushanka'], hair: ['#5a4a3a'] },
   cop:      { j: ['#3e4d63', '#3a4a5a'], head: ['cop'] },
   omon:     { j: ['#2a322a', '#1a1a20', '#3a3a30'], head: ['helmet'] },
-  kupus:    { j: ['#5a4a3a', '#4a5a3a', '#6a5a4a'], head: ['cabbage'] },
+  kavkaz:   { j: ['#2a221e', '#4a2e22', '#2c3440', '#46483a', '#5a2a28'], stripe: [null], head: ['hair', 'hair', 'hair', 'kepka'], hair: ['#15100e', '#1e1612', '#0e0c0e'], cap: ['#2a2624', '#3e3830'], skin: ['#c48c62', '#cf9a70', '#b98058'], brows: 1, stache: 0.55, beard: 0.4, beardc: '#241a16', chain: 0.3 },
   psoglav:  { j: ['#3a2a1a', '#2a2a2a', '#5a3a2a'], head: ['dog'], hair: ['#6a4020', '#1c1614', '#8a6a4a'] },
   ptica:    { j: ['#3a3a4a', '#2a3a3a', '#4a2a2a'], head: ['beak'], hair: ['#e8e8e0', '#8a8a9a', '#2a2a30', '#c84a20'] },
   mesar:    { j: ['#d8d0c8', '#c8c0b8'], head: ['hair', 'bald'], apron: 1, hair: ['#3a2a1a'] },
@@ -159,7 +159,8 @@ function lookFor(kind, seed) {
   o.head = pick(r, L.head);
   o.shades = r() < (L.shades || 0); o.chain = r() < (L.chain || 0); o.tel = r() < (L.tel || 0);
   o.braces = L.braces; o.apron = L.apron; o.beard = L.beard && r() < 0.7; o.glow = L.glow; o.claw = L.claw; o.tag = L.tag; o.mech = L.mech; o.dirt = L.dirt; o.leather = L.apron2; o.zebra = L.zebra; o.vest = L.vest; o.glove = L.glove; const et = ETYPES[kind]; o.oil = !!et && !!et.robo; o.blades = !!et && et.weapons.includes('claw') && (!et.boss || kind === 'kapetan'); if (L.legs) o.legs = L.legs;
-  o.skin = pick(r, ['#d8a47c', '#e0b090', '#c89070', '#d0a080']);
+  o.brows = L.brows; o.beardc = L.beardc; o.stache = L.stache && r() < L.stache;
+  o.skin = pick(r, L.skin || ['#d8a47c', '#e0b090', '#c89070', '#d0a080']);
   if (L.glove) o.skin = L.glove;
   return (looksCache[key] = o);
 }
@@ -180,7 +181,7 @@ const ETYPES = {
   cop:       { faction: 'cop', weapons: ['baton', 'pm', 'pm'] },
   omon:      { faction: 'cop', weapons: ['aksu', 'ak74'], hp: 2 },
   // Pijaca locals — one kind per part
-  kupus:     { faction: 'band', weapons: ['knife', 'cleaver'] },
+  kavkaz:    { faction: 'band', weapons: ['knife', 'cleaver'] },
   psoglav:   { faction: 'band', weapons: ['claw'], speed: 118, sense: true },
   ptica:     { faction: 'band', weapons: ['claw'], speed: 126, sense: true, r: 4 },
   mesar:     { faction: 'band', weapons: ['cleaver'], hp: 2, scale: 1.15, r: 5.5 },
@@ -521,7 +522,7 @@ function startWar(x, y, r) { for (const e of enemies) if (e.alive && dist(x, y, 
 const WAR_VIEW = 235;   // they only fight each other around the hero, so nothing is over before he gets there
 
 // ---------------------------------------------------------------- animals: hearing and leaping
-const FREAK = new Set(['kupus', 'psoglav', 'ptica', 'bik', 'blatar', 'tvglav', 'magma', 'vanzem', 'zabac', 'utopljenik', 'mutant', 'motoras', 'klipan', 'gorionik', 'kalem', 'kiselinac', 'mazutnik', 'trzaj', 'slepi']);   // people in masks
+const FREAK = new Set(['psoglav', 'ptica', 'bik', 'blatar', 'tvglav', 'magma', 'vanzem', 'zabac', 'utopljenik', 'mutant', 'motoras', 'klipan', 'gorionik', 'kalem', 'kiselinac', 'mazutnik', 'trzaj', 'slepi']);   // people in masks
 const HEAR = { zabac: 10, mutant: 9, dog: 13, psoglav: 13, ptica: 11, bik: 9, slepi: 15, trzaj: 10 };   // how many steps away (walking distance) they hear footsteps
 const VOICE = { ptica: 'screech', zabac: 'croak', klipan: 'rev', zaceper: 'shout', trzaj: 'screech' };
 const LEAPS = {
@@ -1632,7 +1633,6 @@ function getSprite(pal, wk, bl = 0) {
       case 'cop': ears(); face(); ball(6.4, '#3a4a60'); for (let a = 0; a < TAU; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.2), Math.round(hy + Math.sin(a) * 5.2), '#b02828'); blob(hx + 4, hy - 4, hx + 9, hy + 4, ell(hx + 5.5, hy, 3, 4), '#141418'); H(0, -1, '#d8b040'); break;
       case 'helmet': ball(6.6, '#3c483a', { tex: (x, y, k) => ((x * 5 + y * 3) % 9 === 0 ? sh(k, -12) : null) }); for (let y = -4; y <= 4; y++) { H(5, y, '#0c0c10'); H(6, y, Math.abs(y) < 3 ? '#2a3440' : '#0c0c10'); } break;
       case 'hardhat': face(); ball(6.2, '#e8b818'); blob(hx - 7, hy - 7, hx + 8, hy + 7, (x, y) => ell(hx + 1, hy, 7, 6.8)(x, y) && !ell(hx, hy, 6.2, 6.2)(x, y), '#c89a10'); for (let x = -5; x <= 4; x++) H(x, 0, '#f8d850'); break;
-      case 'cabbage': ears(); neck(); ball(6.6, '#5a9036', { tex: (x, y, k) => { const d = Math.hypot(x - hx, y - hy); return Math.abs(d - 4) < 0.5 || Math.abs(d - 2) < 0.5 ? '#8ac858' : (x - hx) * 2 === (y - hy) ? '#3a6a20' : null; } });   // hollowed out, two holes cut with a knife
         for (const s of [-1, 1]) { for (const [x, y] of [[3, 2], [4, 2], [4, 3], [5, 2], [3, 3]]) H(x, y * s, '#141c08'); H(4, 2 * s, '#e8c8a8'); } strap(-2, '#c8b88a'); break;
       case 'dog': { const f = pal.hair; ears(); neck(); limb(hx - 1, hy - 5, hx - 3, hy - 9, 1.5, sh(f, -30)); limb(hx - 1, hy + 5, hx - 3, hy + 9, 1.5, sh(f, -30)); ball(5.6, f, { tex: (x, y, k) => ((x * 5 + y * 3) % 7 === 0 ? sh(k, 24) : (x + y * 4) % 9 === 0 ? sh(k, -24) : null) });   // sewn from a real dog
         blob(hx + 2, hy - 3, hx + 11, hy + 3, ell(hx + 6.5, hy, 4, 2.6), sh(f, 10)); H(10, 0, '#0a0a0a'); H(10, -1, '#0a0a0a'); for (const s of [-1, 1]) { H(3, 3 * s, '#0a0a0a'); H(4, 3 * s, '#0a0a0a'); H(3, 4 * s, '#e0b090'); } for (let x = -5; x <= 3; x += 2) H(x, 0, '#d8d0b8'); strap(-3); break; }
@@ -1685,7 +1685,8 @@ function getSprite(pal, wk, bl = 0) {
       default: ears(); ball(5.6, pal.hair); face();
     }
     if (pal.shades) for (let y = -4; y <= 4; y++) H(5, y, Math.abs(y) === 2 ? '#3a3a40' : '#08080a');
-    if (pal.beard) blob(hx + 2, hy - 4, hx + 7, hy + 4, (x, y) => ell(hx, hy, 6.2, 5)(x, y) && x - hx >= 3 && Math.abs(y - hy) <= 3.5, '#6a645a');
+    if (pal.beard && !pal.brows) blob(hx + 2, hy - 4, hx + 7, hy + 4, (x, y) => ell(hx, hy, 6.2, 5)(x, y) && x - hx >= 3 && Math.abs(y - hy) <= 3.5, pal.beardc || '#6a645a');
+    if (pal.brows && hd === 'hair') for (const s of [-1, 1]) { for (const y of [1, 2, 3]) { H(3, y * s, pal.skin); H(4, y * s, '#0c0808'); } H(5, s, pal.skin); H(5, 2 * s, pal.skin); H(6, s, pal.stache || pal.beard ? '#1a100c' : pal.skin); }
   }
 
   function vestBody(dead) {   // body armour: police cloth, welded steel, the brass collar of a diving suit
@@ -1717,7 +1718,7 @@ function getSprite(pal, wk, bl = 0) {
     const eyes = (iris) => { for (const s of [-1, 1]) { eye(1, 2 * s, iris); for (const k of [1, 2, 3]) H(2, k * s, sh(hair, -20)); } };
     const nose = () => { H(0, 0, sh(skin, 22)); H(-1, 0, sh(skin, 26)); H(0, 1, sh(skin, -24)); H(-1, 1, sh(skin, -30)); H(-2, 0, sh(skin, -44)); H(-2, -1, sh(skin, -34)); H(-2, 1, sh(skin, -44)); };
     const mouth = () => { for (const y of [-1, 0, 1]) H(-4, y, '#4a1210'); H(-3, 0, sh(skin, -20)); H(-4, 2, '#7a1010'); H(-5, 2, '#8a1010'); H(-5, 0, sh(skin, 10)); };
-    const face = () => { for (const s of [-1, 1]) for (const x of [-1, 0, 1]) px(hx + x, hy + 6 * s, sh(skin, x ? -14 : -34)); blob(hx - 7, hy - 6, hx + 7, hy + 6, sup(hx, hy, 6, 5.6), skin); if (pal.beard) blob(hx - 7, hy - 6, hx, hy + 6, (x, y) => ell(hx, hy, 6, 5.6)(x, y) && x - hx <= -2 - (Math.abs(y - hy) < 3 ? 1 : -1), '#6a645a'); eyes(); nose(); mouth(); };
+    const face = () => { for (const s of [-1, 1]) for (const x of [-1, 0, 1]) px(hx + x, hy + 6 * s, sh(skin, x ? -14 : -34)); blob(hx - 7, hy - 6, hx + 7, hy + 6, sup(hx, hy, 6, 5.6), skin); if (pal.beard) blob(hx - 7, hy - 6, hx, hy + 6, (x, y) => ell(hx, hy, 6, 5.6)(x, y) && x - hx <= (pal.brows ? -4 : -2) - (Math.abs(y - hy) < 3 ? 1 : -1), pal.beardc || '#6a645a'); eyes(); nose(); mouth(); if (pal.brows) for (const s of [-1, 1]) { for (const y of [1, 2, 3, 4]) H(2, y * s, '#0c0808'); H(3, 2 * s, '#0c0808'); H(3, 3 * s, '#0c0808'); if (pal.stache) for (const y of [0, 1, 2, 3]) H(-3, y * s, '#0c0808'); } };
     const lens = (x, y, col, r = 1.9) => { disc(hx + x, hy + y, r, '#121416'); H(x, Math.round(y), col); H(x + 1, Math.round(y), sh(col, 40)); H(x, Math.round(y) + 1, sh(col, -20)); };
     const hole = (x, y) => { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) H(x + a, y + b, '#120c0a'); H(x, y, '#e8dccc'); };
     const filter = (x = -4) => { disc(hx + x, hy, 2, '#23261f'); H(x, 0, '#5a6050'); H(x - 1, 0, '#0c0e0c'); };
@@ -1732,7 +1733,6 @@ function getSprite(pal, wk, bl = 0) {
       case 'helmet': ball(7, '#3c483a', { tex: (x, y, k) => ((x * 5 + y * 3) % 9 === 0 ? sh(k, -12) : null) }); blob(hx - 6, hy - 5, hx + 4, hy + 5, ell(hx - 1, hy, 4.4, 4.4), skin); eyes(); nose(); mouth(); for (let y = -4; y <= 4; y++) H(3, y, y & 1 ? '#5a7080' : '#2a3440'); for (const s of [-1, 1]) H(-4, 3 * s, '#17181a'); break;   // visor pushed up
       case 'hardhat': face(); crown(4, 6.6, '#e8b818'); for (let y = -6; y <= 6; y++) H(3, y, '#c89a10'); H(5, 0, '#f8d850'); break;
       case 'zekcap': face(); crown(3, 6, '#8c98a2', { tex: (x, y) => ((y + 40) % 4 < 2 ? '#2a3344' : null) }); for (let y = -5; y <= 5; y++) H(3, y, '#1e2634'); break;
-      case 'cabbage': ball(6.8, '#5a9036', { tex: (x, y) => { const d = Math.hypot(x - hx - 2, y - hy); return Math.abs(d - 6) < 0.5 || Math.abs(d - 3.4) < 0.45 ? '#8ac858' : (x - hx) * 2 === (y - hy) ? '#3a6a20' : null; } }); hole(1, -3); hole(1, 3); for (const y of [-2, -1, 0, 1, 2]) H(-3, y, '#141c08'); H(-3, 0, '#c08070'); eyeY = 3; break;
       case 'dog': for (const s of [-1, 1]) limb(hx + 3, hy + 5 * s, hx + 3, hy + 9 * s, 1.6, sh(hair, -30)); ball(6, hair, { tex: (x, y, k) => ((x * 5 + y * 3) % 7 === 0 ? sh(k, 24) : null) }); blob(hx - 7, hy - 4, hx + 1, hy + 4, ell(hx - 3, hy, 3.6, 2.8), sh(hair, 24)); for (const [x, y] of [[-3, 0], [-2, 0], [-3, 1], [-3, -1], [-2, 1], [-2, -1]]) H(x, y, '#0a0a0a'); H(-5, 0, '#8a2a2a'); hole(1, -3); hole(1, 3); for (let x = 2; x <= 6; x += 2) H(x, 0, '#d8d0b8'); eyeY = 3; break;
       case 'beak': for (let k = 0; k < 9; k++) { const a = -1.5 + k * 0.375; limb(hx + Math.cos(a) * 4, hy + Math.sin(a) * 4, hx + Math.cos(a) * (8 + k % 2), hy + Math.sin(a) * (8 + k % 2), 0.8, k % 3 ? hair : sh(hair, -34)); } ball(5.8, '#4e3826', { tex: (x, y, k) => ((x + y) % 5 === 0 ? sh(k, -16) : null) }); lens(2, -3, '#9ab8a8'); lens(2, 3, '#9ab8a8'); blob(hx - 7, hy - 3, hx + 1, hy + 3, (x, y) => x <= hx + 1 && Math.abs(y - hy) <= 2.8 + (x - hx - 1) * 0.32, '#b89a5c'); for (let x = -5; x <= 0; x++) H(x, 0, '#3a2a1a'); eyeY = 3; break;
       case 'horns': for (const s of [-1, 1]) { limb(hx + 3, hy + 4 * s, hx + 4, hy + 9 * s, 1.3, '#e8e0c8'); limb(hx + 4, hy + 9 * s, hx + 8, hy + 10 * s, 1, '#8a7a5a'); } ball(5.8, hair); blob(hx - 8, hy - 6, hx + 6, hy + 6, (x, y) => x <= hx + 5 && x >= hx - 7 && Math.abs(y - hy) <= 2 + (x - hx + 7) * 0.26, '#d4c8a6', { tex: (x, y) => ((x * 7 + y * 3) % 13 === 0 ? '#a8986e' : null) }); hole(1, -3); hole(1, 3); H(-5, -1, '#3a2a1c'); H(-5, 1, '#3a2a1c'); H(4, 0, '#8a7a5a'); H(3, 0, '#8a7a5a'); eyeY = 3; break;
@@ -1767,7 +1767,7 @@ function getSprite(pal, wk, bl = 0) {
       case 'railcap': face(); crown(4, 7, '#22305a'); for (let y = -5; y <= 5; y++) H(4, y, '#c82828'); blob(hx + 1, hy - 5, hx + 5, hy + 5, ell(hx + 3, hy, 1.4, 4.4), '#101014'); H(5, 0, '#e0b840'); H(5, 1, '#e0b840'); H(5, -1, '#e0b840'); break;
       case 'driver': face(); crown(4, 6.8, '#1e1c1c'); blob(hx + 1, hy - 6, hx + 6, hy + 6, ell(hx + 3.4, hy, 1.6, 5), '#0c0b0c'); H(5, 0, '#c84020'); for (const s of [-1, 1]) { disc(hx + 6, hy + 3 * s, 1.7, '#4a3a20'); px(hx + 6, hy + 3 * s, '#a8c0c0'); } break;
       case 'cook': face(); blob(hx + 2, hy - 8, hx + 12, hy + 8, (x, y) => ell(hx + 7, hy, 4.4, 6.6)(x, y) || (x >= hx + 3 && x <= hx + 6 && Math.abs(y - hy) <= 5), '#f0eee6', { tex: (x, y, k) => (y % 3 === 0 ? sh(k, -16) : null) }); for (let y = -5; y <= 5; y++) px(hx + 3, hy + y, '#c8c4b8'); break;
-      default: face(); crown(3, 6, hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 ? sh(cc, -14) : null) });
+      default: face(); crown(pal.brows ? 5 : 3, 6, hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 ? sh(cc, -14) : null) });
     }
     if (pal.shades && st !== 'e') { for (const s of [-1, 1]) for (const x of [0, 1]) for (const k of [1, 2, 3]) H(x, k * s, '#08080a'); H(1, 0, '#08080a'); H(1, -3, '#5a5a62'); H(1, 2, '#5a5a62'); }
     if (st === 'e') for (const s of [-1, 1]) { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1]]) H(1 + a, eyeY * s + b, '#240303'); H(1, eyeY * s, '#6e0a0a'); for (let k = 2; k < 6; k++) { H(1 - k, eyeY * s + s * (k >> 2), '#a01010'); if (k < 5) H(1 - k, eyeY * s + s, '#6e0808'); } H(2, eyeY * s + s, '#b01414'); H(3, eyeY * s, '#8a0e0e'); }   // blood runs out of the sockets
