@@ -26,12 +26,16 @@
 <div id="now">Nothing playing</div>
 <div id="list"></div>
 <button id="stop">■ STOP</button>
-<script src="audio.js?v=39"></script>
+<script src="audio.js?v=40"></script>
 <script>
 'use strict';
 const INFO = {
-  Livnica: { use: 'NEW · Level 5 (gate to assembly)', desc: 'C♯ phrygian, 123 bpm. Hammer on a rail, grinding bass, low falling hook.' },
-  Srce: { use: 'NEW · Level 5 (test cells to the mother motor)', desc: 'F phrygian, 134 bpm. A limping heartbeat, tritones, dirt.' },
+  Sterilno: { use: 'NEW · Level 6 (hospital, up to the chief doctor)', desc: 'G♯ phrygian, 114 bpm. A drip, a cold guitar figure, a slow bass on a night ward.' },
+  Nula: { use: 'NEW · Level 6 (laboratory to operating theatre 0)', desc: 'B phrygian, 128 bpm. Machine bass, screws, tritones, breath.' },
+  'Šine': { use: 'NEW · Level 7 (train)', desc: 'E phrygian, 132 bpm. Two axles over a rail joint, low falling hook.' },
+  Lokomotiva: { use: 'NEW · Level 7 (freight wagons to the locomotive)', desc: 'D phrygian, 140 bpm. Full power, hard and dirty.' },
+  Livnica: { use: 'Level 5 (gate to assembly)', desc: 'C♯ phrygian, 123 bpm. Hammer on a rail, grinding bass, low falling hook.' },
+  Srce: { use: 'Level 5 (test cells to the mother motor)', desc: 'F phrygian, 134 bpm. A limping heartbeat, tritones, dirt.' },
   Magla: { use: 'Level 3 (forest, swamp, quarry)', desc: 'B minor, 118 bpm. Wet chorus guitar, singing bass, fog.' },
   Reaktor: { use: 'Level 3 (dock, submarine, boss)', desc: 'F♯ phrygian, 121 bpm. Hypnotic dirty sequencer, dry drums, breath.' },
   'Rešetke': { use: 'Level 4 (way in)', desc: 'E minor, 128 bpm. Octave bass, ticking sequencer, high melodic bass.' },
@@ -45,7 +49,7 @@ const PARTS_CUSTOM = [['Intro', 0], ['Groove', 8], ['Hook', 16], ['Breakdown', 3
 const PARTS_WAVE = [['Intro', 0], ['Verse', 8], ['Hook', 24], ['Bridge', 40], ['Full', 48]];
 const partsOf = S => S.wave ? PARTS_WAVE : S.custom ? PARTS_CUSTOM : PARTS_OLD;
 const PARTS_OLD = [['Intro', 0], ['Beat', 4], ['Arp', 8], ['Lead', 12]];
-const order = ['Livnica', 'Srce', 'Magla', 'Reaktor', 'Rešetke', 'Pobuna', 'Devetina', 'Pijaca', 'Podrum', 'Hladno'];
+const order = ['Sterilno', 'Nula', 'Šine', 'Lokomotiva', 'Livnica', 'Srce', 'Magla', 'Reaktor', 'Rešetke', 'Pobuna', 'Devetina', 'Pijaca', 'Podrum', 'Hladno'];
 const list = document.getElementById('list'), now = document.getElementById('now');
 let cur = -1;
 function play(si, bar) {

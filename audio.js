@@ -105,6 +105,41 @@ const SONGS = [
     syn: seq16([[53, 2], [0, 1], [53, 2], [0, 1], [54, 2], [53, 8], [53, 2], [0, 1], [53, 2], [0, 1], [59, 2], [58, 4], [54, 4], [54, 3], [54, 3], [58, 2], [61, 4], [60, 4], [53, 12], [0, 4],
       [53, 2], [0, 1], [53, 2], [0, 1], [56, 2], [54, 4], [53, 4], [51, 3], [51, 3], [54, 2], [53, 4], [47, 4], [54, 6], [53, 2], [49, 8], [48, 4], [52, 4], [49, 4], [48, 4]]),
   },
+  { // "Sterilno" — G# phrygian, 114 bpm: a drip, a cold guitar figure, a bass that walks a ward at night. G#m G#m A G#m Fm Fm A D#
+    name: 'Sterilno', bpm: 114, div: 4, wave: true, breath: true,
+    prog: [[32, 1], [32, 1], [33, 0], [32, 1], [29, 1], [29, 1], [33, 0], [27, 0]],
+    bass: [0, null, null, 0, 0, null, 12, null, 0, null, null, 0, 1, null, 0, null], bcut: 400, bq: 5, bwave: ['sawtooth', 'square'],
+    kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x..xx.', rim: '.......x..x.....', gate: 0.2,
+    gtr: { m: [0, 1, 7, 6, 0, 3, 1, 0], M: [0, 6, 7, 1, 0, 4, 1, 0], vol: 0.04 }, str: 0.018,
+    hb: seq16([[56, 6], [57, 2], [56, 8], [51, 6], [50, 2], [51, 8], [52, 6], [57, 2], [56, 8], [51, 4], [52, 4], [51, 8],
+      [53, 6], [54, 2], [53, 8], [48, 6], [47, 2], [48, 8], [57, 6], [56, 2], [52, 8], [51, 6], [49, 2], [51, 8]]),
+    syn: seq16([[56, 12], [57, 4], [56, 8], [0, 8], [52, 8], [57, 8], [56, 16], [53, 12], [54, 4], [53, 8], [0, 8], [52, 8], [49, 8], [51, 16]]),
+  },
+  { // "Nula" — B phrygian, 128 bpm: the floor that is not on the plan. A machine bass, screws, tritones. Bm Bm C Bm Fm Fm C F#
+    name: 'Nula', bpm: 128, div: 4, wave: true, breath: true, dirty: 4.6,
+    prog: [[23, 1], [23, 1], [24, 0], [23, 1], [29, 1], [29, 1], [24, 0], [30, 0]],
+    bass: [0, 0, null, 0, 1, null, 0, 0, null, 0, 0, null, 0, 0, 12, 1], bcut: 500, bq: 12, bwave: ['sawtooth'],
+    kick: 'x...x..xx...x...', snare: '....x.......x...', hat: 'x.xx..x.x.xx..x.', rim: '...x..x...x..x..', anvil: '......x.......x.', tom: true, gate: 0.12, str: 0.015,
+    syn: seq16([[47, 3], [47, 3], [48, 2], [47, 8], [53, 3], [53, 3], [52, 2], [48, 8], [48, 3], [48, 3], [54, 2], [52, 4], [48, 4], [47, 12], [0, 4],
+      [53, 3], [53, 3], [54, 2], [53, 8], [59, 3], [59, 3], [56, 2], [54, 4], [53, 4], [52, 6], [48, 2], [55, 4], [54, 4], [54, 4], [49, 4], [48, 4], [46, 4]]),
+  },
+  { // "Šine" — E phrygian, 132 bpm: two axles over a joint, all night long. Em Em F Em Em Em Bb B
+    name: 'Šine', bpm: 132, div: 4, wave: true, dirty: 3.4,
+    prog: [[28, 1], [28, 1], [29, 0], [28, 1], [28, 1], [28, 1], [22, 0], [23, 0]],
+    bass: [0, 0, null, 0, 0, null, 0, 0, null, 0, 0, null, 12, 0, 0, null], bcut: 620, bq: 6, bwave: ['sawtooth', 'square'],
+    kick: 'x...x...x...x...', snare: '....x.......x..x', hat: 'xx..xx..xx..xx..', rim: 'x.x.....x.x.....', tom: true, gate: 0.15,
+    seq: { m: [0, 12, 1, 12, 0, 7, 6, 12], M: [0, 12, 1, 12, 0, 7, 4, 12], vol: 0.018 }, str: 0.013,
+    syn: seq16([[52, 2], [52, 2], [0, 2], [52, 2], [53, 4], [52, 4], [52, 2], [52, 2], [0, 2], [55, 2], [53, 8], [53, 2], [53, 2], [0, 2], [57, 2], [56, 4], [53, 4], [52, 12], [0, 4],
+      [52, 2], [52, 2], [0, 2], [52, 2], [58, 4], [57, 4], [52, 2], [52, 2], [0, 2], [55, 2], [53, 8], [58, 6], [57, 2], [53, 8], [54, 4], [51, 4], [47, 8]]),
+  },
+  { // "Lokomotiva" — D phrygian, 140 bpm: full power, nobody looks at the signals. Dm Dm Eb Dm Ab Ab Eb A
+    name: 'Lokomotiva', bpm: 140, div: 4, wave: true, breath: true, dirty: 5,
+    prog: [[26, 1], [26, 1], [27, 0], [26, 1], [32, 0], [32, 0], [27, 0], [33, 0]],
+    bass: [0, 0, 0, 1, 0, 0, 12, 0, 0, 0, 0, 1, 0, 12, 0, 6], bcut: 640, bq: 10, bwave: ['sawtooth', 'square'],
+    kick: 'x...x...x...x.x.', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.xx', rim: '..x..x..x..x..x.', anvil: 'x.......x..x....', clap: true, tom: true, gate: 0.11, str: 0.012,
+    syn: seq16([[50, 2], [0, 2], [50, 2], [51, 2], [50, 8], [56, 2], [0, 2], [56, 2], [55, 2], [51, 8], [51, 3], [51, 3], [55, 2], [58, 4], [57, 4], [50, 12], [0, 4],
+      [56, 3], [56, 3], [55, 2], [56, 8], [60, 3], [60, 3], [56, 2], [51, 8], [55, 4], [51, 4], [58, 4], [55, 4], [57, 4], [52, 4], [49, 8]]),
+  },
 ];
 function pulseWave(c, duty) {
   const n = 64, real = new Float32Array(n), imag = new Float32Array(n);
@@ -426,6 +461,9 @@ const AudioSys = {
       case 'steam': this.noise(t, 1.1, 0.16, 'highpass', 2600); this.noise(t, 0.5, 0.12, 'bandpass', 900, null, 1); break;
       case 'buzz': this.tone('sawtooth', 100, t, 0.5, 0.12, null, 96); this.tone('square', 50, t, 0.5, 0.1, null, 49); this.noise(t, 0.4, 0.12, 'highpass', 3500); break;
       case 'siren': this.tone('sawtooth', 330, t, 0.55, 0.07, null, 520); this.tone('sawtooth', 520, t + 0.55, 0.6, 0.07, null, 330); break;
+      case 'rail': for (const q of [0, 0.13]) { this.noise(t + q, 0.07, arg ? 0.13 : 0.07, 'lowpass', 420); this.tone('sine', 92, t + q, 0.08, arg ? 0.11 : 0.06, null, 58); } break;   // two axles over a joint
+      case 'horn': this.tone('sawtooth', 311, t, 0.75, 0.05, null, 309, true); this.tone('sawtooth', 370, t, 0.75, 0.05, null, 368, true); this.noise(t, 0.6, 0.03, 'bandpass', 900, null, 1); break;
+      case 'brake': this.tone('sawtooth', 1480, t, 1, 0.035, null, 860, true); this.tone('sawtooth', 1510, t, 1, 0.03, null, 905, true); this.noise(t, 1.1, 0.14, 'bandpass', 2600, null, 2); break;
       case 'splash': this.noise(t, 0.28, 0.26, 'bandpass', 700, null, 0.8); this.noise(t + 0.05, 0.3, 0.14, 'highpass', 2400); break;
       case 'croak': this.tone('square', 95, t, 0.16, 0.12, null, 70); this.tone('square', 88, t + 0.14, 0.2, 0.12, null, 55); break;
       case 'harpoon': this.noise(t, 0.14, 0.34, 'bandpass', 1400, null, 1); this.tone('triangle', 420, t, 0.12, 0.2, null, 90); break;
