@@ -372,12 +372,12 @@ function loadSection(li, si, carry) {
   player = { x: b.start.x, y: b.start.y, r: 4.5, ang: b.start.ang || 0, weapon: carry.weapon, ammo: carry.ammo,
     alive: true, cd: 0, swing: 0, walk: 0, flash: 0, tied, cuts: 0, shield: !hard || !!carry.shield, safe: 0, wound: null, passed: null, tox: 0, stomp: null, sink: 0, trap: 0 };
   armBoss(b, roam); assignJobs(roam); for (let k = 0; k < 30; k++) crowd(3);
-  sectionStart = { score, weapon: carry.weapon, ammo: carry.ammo, shield: !!carry.shield, vgun: carry.vgun, vammo: carry.vammo };
+  sectionStart = { score, weapon: carry.weapon, ammo: carry.ammo, shield: !!carry.shield, wb: carry.wb, vgun: carry.vgun, vammo: carry.vammo };
   loadTrain(); buildLevelCanvas();
   decal = document.createElement('canvas'); decal.width = mw * T; decal.height = mh * T; dctx = decal.getContext('2d');
   bmw = Math.ceil(mw * T / 4); bmh = Math.ceil(mh * T / 4); bloodMap = new Uint8Array(bmw * bmh);
   if (si === 0) heroBlood = 0;
-  player.blood = heroBlood;
+  player.blood = heroBlood; player.wb = si === 0 ? 0 : Math.max(carry.wb || 0, redHands());
   cam.x = player.x; cam.y = player.y;
   clickQ = rightQ = swapQ = bashQ = false;
   phase = 'play'; phaseTimer = 0; combo = 0; comboTimer = 0; flow = null; flowTimer = 0; zoneIdx = -1; fadeIn = 0.35; cleared = false;
@@ -595,7 +595,7 @@ function loadGear(b) {
   gates = (b.gates || []).map(g => Object.assign({ open: false, s: 0 }, g)); levers = (b.levers || []).map(l => Object.assign({ on: false }, l)); traps = (b.traps || []).map(t => Object.assign({ shut: false }, t));
   for (const g of gates) for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) block[g.x + i + (g.y + j) * mw] = g.open ? 0 : g.shelf ? 2 : 1;
   weak = new Map((b.weak || []).map(w => [w.x + w.y * mw, Object.assign({ hp: 5 }, w)]));
-  riotOn = !!b.riot; alarmCd = 0; fuel = (b.fuel || []).map(q => ({ x: q.x, y: q.y })); bombs = [];
+  riotOn = !!b.riot; alarmCd = 0; fuel = (b.fuel || []).map(q => ({ x: q.x, y: q.y })); bombs = []; debris = []; holes = new Set(); craters = new Map();
 }
 const inView = (o, pad = 40) => o.x > view.x - pad && o.x < view.x + W + pad && o.y > view.y - pad && o.y < view.y + H + pad;
 function splash(x, y, col) { for (let k = 0; k < 22; k++) { const a = Math.random() * TAU, v = rand(15, 85); particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 15, life: rand(0.15, 0.5), col: k % 4 ? col : '#a8c0b8', size: k % 3 ? 1 : 2 }); } }
@@ -1554,10 +1554,10 @@ function buildLevelCanvas() {
   }
   const isFloorPx = (x, y) => !isWall(Math.floor(x / T), Math.floor(y / T));
   for (const d of L.decor) { const f = DECOR[d.type]; if (f) f(g, d.x, d.y, mkRng(d.x * 73 + d.y * 151 + 1), isFloorPx); }
-  for (const p of liveProps) if (!p.art) PROPS[p.type].draw(g, p.x * T, p.y * T, mkRng(p.x * 977 + p.y * 331 + 7), p.v);   // flat things first
+  for (const p of liveProps) if (!p.art && !p.gone) PROPS[p.type].draw(g, p.x * T, p.y * T, mkRng(p.x * 977 + p.y * 331 + 7), p.v);   // flat things first
   for (const p of liveProps) if (p.under) g.drawImage(p.under, p.x * T - ART_PAD, p.y * T - ART_PAD);
   for (const p of liveProps) if (p.art) g.drawImage(p.art, p.x * T - ART_PAD, p.y * T - ART_PAD);
-  drawWalls(px, rnd); drawCrowns(g, rnd); for (const w of weak.values()) drawWeak(px, w);
+  drawWalls(px, rnd); drawCrowns(g, rnd); for (const w of weak.values()) drawWeak(px, w); drawHoles(px);
   levelCanvas = c;
 }
 
@@ -1567,8 +1567,26 @@ const spriteCache = {};
 const OILC = ['#0a0a0e', '#17161c', '#241c16'];
 const BLOODC = ['#8a0e0e', '#6a0808', '#a81818', '#4e0606', '#7a0a0a'];
 const sh = (col, a) => shade(col.length === 4 ? '#' + col[1] + col[1] + col[2] + col[2] + col[3] + col[3] : col, a);
-function getSprite(pal, wk, bl = 0) {
-  const key = pal.id + wk + '|' + bl;
+// blood on whatever is held: ragged 2 px patches, thicker towards the end that does the work; the shape stays readable
+function soakPx(g, w, h, x0, len, wb, wet, seed) {
+  const id = g.getImageData(0, 0, w, h), d = id.data, dens = (wet ? [0, 0.34, 0.54, 0.72, 0.86] : [0, 0.2, 0.34, 0.48, 0.6])[wb];
+  for (let y = 0; y < h; y++) for (let x = x0; x < w; x++) {
+    const i = (y * w + x) * 4; if (d[i + 3] < 200) continue;
+    const n = Math.abs(Math.sin((x >> 1) * 127.1 + (y >> 1) * 311.7 + seed * 17.3) * 43758.5) % 1; if (n > dens * (0.7 + 0.5 * Math.min(1, (x - x0) / len))) continue;
+    const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, c = l > 165 ? [178, 26, 26] : l > 90 ? [138, 14, 14] : l > 45 ? [106, 8, 8] : [84, 8, 8];
+    d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+  }
+  g.putImageData(id, 0, 0);
+}
+const wbOf = a => a.weapon && WEAP[a.weapon] ? Math.min(4, Math.floor(a.wb || 0)) : 0;
+function smearWeapon(a, n) { if (a.weapon && a.weapon !== 'none') { a.wb = Math.min(4.9, (a.wb || 0) + n); if (n > 1) a.drip = 2.2; } }
+const redHands = () => Math.min(2.9, heroBlood * 0.6);   // what bloody hands leave on a clean weapon
+function dripWeapon(a, dt) {   // a wet blade drips for a while
+  if (!(a.drip > 0)) return; a.drip -= dt; if (!a.weapon) { a.drip = 0; return; }
+  if (Math.random() < a.drip * dt * 7) { const l = 9 + Math.random() * 4; dpx(a.x + Math.cos(a.ang) * l - Math.sin(a.ang) * 3, a.y + Math.sin(a.ang) * l + Math.cos(a.ang) * 3, Math.random() < 0.5 ? C.blood : C.blood2, Math.random() < 0.3 ? 2 : 1); }
+}
+function getSprite(pal, wk, bl = 0, wb = 0) {
+  const key = pal.id + wk + '|' + bl + (wb ? 'w' + wb : '');
   if (spriteCache[key]) return spriteCache[key];
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'), O = 32;
@@ -1919,6 +1937,7 @@ function getSprite(pal, wk, bl = 0) {
       if (r() < 0.4) for (let d = 1; d < 4; d++) if (op(x + d, y + d)) { g.fillStyle = col; g.fillRect(x + d, y + d, 1, 1); }   // drip
     }
   }
+  if (wb > 0 && !dead) soakPx(g, 64, 64, O + 9, 15, wb, WEAP[wk] && WEAP[wk].melee, wk.length + 3);
   // crisp dark outline around the whole figure
   const id = g.getImageData(0, 0, 64, 64), d = id.data, a = new Uint8Array(64 * 64);
   for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 0 ? 1 : 0;
@@ -2301,7 +2320,7 @@ function dropWeapon(e, ang) {
   if (e.weapon === 'claw') { if (e.alive) e.stun = 0.6; return; }
   const w = WEAP[e.weapon];
   const ammo = w.drop ? (w.throwable ? Math.max(1, e.ammo) : Math.max(0, e.ammo)) : 0;
-  const it = mkItem(e.weapon, e.x, e.y, ammo);
+  const it = mkItem(e.weapon, e.x, e.y, ammo); it.wb = e.wb || 0; e.wb = 0;
   const s = rand(40, 90), a = ang + rand(-0.8, 0.8);
   it.vx = Math.cos(a) * s; it.vy = Math.sin(a) * s; it.spin = rand(-12, 12);
   items.push(it); e.weapon = null;
@@ -2459,7 +2478,7 @@ function kill(e, ang, how, byPlayer) {
   if (hidden(e)) e.job = null;
   e.alive = false; e.down = 0;
   if (how === 'drown') { splash(e.x, e.y, '#2c2f1c'); AudioSys.sfx('splash'); if (byPlayer) { combo = comboTimer > 0 ? combo + 1 : 1; comboTimer = 2.5; score += 100 * combo; } return; }
-  dropWeapon(e, ang);
+  if (!/^(fire|zap|snap|toxic|steam)$/.test(how)) smearWeapon(e, how === 'boom' ? 2.5 : 1.2); dropWeapon(e, ang);
   corpses.push({ v: randi(0, 2), x: e.x + Math.cos(ang) * 3, y: e.y + Math.sin(ang) * 3, ang: ang + rand(-0.4, 0.4), pal: e.pal, animal: e.dog ? 'rott' : null, scale: e.scale, burnt: how === 'fire' || how === 'zap', hydra: e.kind === 'hidra', oil: !!e.robo });
   const cp = corpses[corpses.length - 1], slide = how === 'boom' ? rand(120, 200) : how === 'gun' ? rand(50, 110) : how === 'kick' ? rand(35, 55) : how === 'stomp' ? 8 : rand(25, 60);
   cp.vx = Math.cos(ang) * slide; cp.vy = Math.sin(ang) * slide; cp.smear = how !== 'fire'; cp.blood = how === 'boom' ? 4 : randi(1, 3);
@@ -2471,7 +2490,7 @@ function kill(e, ang, how, byPlayer) {
   else if (how === 'snap') { cp.blood = 0; cp.smear = false; cp.vx = cp.vy = 0; }   // a broken neck does not bleed
   else if (how !== 'fire' && !e.dog) { const gx = goreAt ? goreAt.x : e.x, gy = goreAt ? goreAt.y : e.y; bloodSplat(gx, gy, ang, how === 'boom' ? 2.2 : how === 'melee' ? 1.5 : how === 'kick' ? 0.9 : 1.7); gore(gx, gy, ang, how === 'boom' ? 2 : 1); gibs(gx, gy, ang, how === 'boom' ? 26 : how === 'melee' ? 8 : 5); }
   else bloodSplat(e.x, e.y, ang, 1);
-  if (byPlayer) { redFlash = 0.14; const dd = dist(player.x, player.y, e.x, e.y); heroBlood = Math.min(4.9, heroBlood + (how === 'snap' ? 0 : how === 'melee' || how === 'stomp' || how === 'kick' ? 1.1 : dd < 40 ? 0.7 : dd < 90 ? 0.35 : 0.12)); player.blood = heroBlood; }
+  if (byPlayer) { redFlash = 0.14; const dd = dist(player.x, player.y, e.x, e.y); heroBlood = Math.min(4.9, heroBlood + (how === 'snap' ? 0 : how === 'melee' || how === 'stomp' || how === 'kick' ? 1.1 : dd < 40 ? 0.7 : dd < 90 ? 0.35 : 0.12)); player.blood = heroBlood; if (dd < 40 && !/^(snap|fire|zap|toxic|steam)$/.test(how) && !e.kind.startsWith('hidra')) smearWeapon(player, how === 'melee' || how === 'stomp' ? 1.8 : 0.9); }
   AudioSys.sfx(how === 'melee' ? 'stab' : 'death'); AudioSys.sfx('death');
   hitstop = Math.max(hitstop, byPlayer ? 0.055 : 0.02); shake = Math.max(shake, byPlayer ? 3 : 1.5);
   if (byPlayer) creditKill();
@@ -2506,7 +2525,7 @@ function killNpc(n, ang, byPlayer) {
   if (n.human || n.kind === 'cow') { gore(n.x, n.y, ang, n.kind === 'cow' ? 2 : 1); gibs(n.x, n.y, ang, 5); }
   const cp = corpses[corpses.length - 1]; cp.vx = Math.cos(ang) * 50; cp.vy = Math.sin(ang) * 50; cp.smear = true; cp.blood = 2; layDown(cp);
   AudioSys.sfx(n.kind === 'cow' ? 'moo' : 'death'); shake = Math.max(shake, 1.5);
-  if (byPlayer && dist(player.x, player.y, n.x, n.y) < 40) { heroBlood = Math.min(4.9, heroBlood + 0.6); player.blood = heroBlood; }
+  if (byPlayer && dist(player.x, player.y, n.x, n.y) < 40) { heroBlood = Math.min(4.9, heroBlood + 0.6); player.blood = heroBlood; smearWeapon(player, WEAP[player.weapon] && WEAP[player.weapon].melee ? 1.6 : 0.6); }
   if (n.human && byPlayer) { score = Math.max(0, score - 300); note = 'CIVILIAN −300'; noteTimer = 1.8; }
   scare(n.x, n.y, 260);
 }
@@ -2548,7 +2567,7 @@ function woundPlayer(ang) {   // the heart takes the blow
   bloodSplat(p.x + c * 7, p.y + sn * 7, ang, 2.2); bloodSplat(p.x - c * 3, p.y - sn * 3, ang + Math.PI, 0.8);   // exit wound, entry wound
   gibs(p.x + c * 5, p.y + sn * 5, ang, 9);
   emitters.push({ type: 'pool', x: p.x + c * 3, y: p.y + sn * 3, t: 0, ttl: 3, age: 0, max: 8 });
-  heroBlood = p.blood = 4.9;
+  heroBlood = p.blood = 4.9; smearWeapon(p, 2);
   moveActor(p, c * 5, sn * 5);
   redFlash = 0.3; shake = Math.max(shake, 6); hitstop = Math.max(hitstop, 0.12); AudioSys.sfx('stab'); AudioSys.sfx('death');
 }
@@ -2565,15 +2584,144 @@ function hitActor(o, ang, how, byPlayer) {
   else if (o.human !== undefined) killNpc(o, ang, byPlayer);
   else hurt(o, ang, how, byPlayer);
 }
+// ---------------------------------------------------------------- explosions take everything to pieces: people, furniture, thin walls
+let debris = [], holes = new Set(), craters = new Map();
+const partCache = {};
+// the dead man's own picture, cut up: two halves of the body, arms, legs, head. The kit stays on the piece it was on
+const CUTS = [(x, y) => x > 11, (x, y) => x > 1 && Math.abs(y) <= 8, (x, y) => x > -8 && Math.abs(y) <= 8, (x, y) => x > -8 && y < 0, (x, y) => x > -8, (x, y) => y < 0, () => true];
+function cutUp(src, w, h, n, which) {   // which(x, y) -> number of the piece a pixel belongs to
+  const im = src.getContext('2d').getImageData(0, 0, w, h).data, own = new Int8Array(w * h).fill(-1), out = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (im[(x + y * w) * 4 + 3] > 0) own[x + y * w] = which(x + ((y * 7) % 3) - 1, y);
+  for (let k = 0; k < n; k++) {
+    let sx = 0, sy = 0, m = 0; for (let i = 0; i < own.length; i++) if (own[i] === k) { sx += i % w; sy += (i / w) | 0; m++; }
+    if (m < 6) { out.push(null); continue; }
+    const cx = Math.round(sx / m), cy = Math.round(sy / m), S = 48, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), id = g.createImageData(S, S);
+    for (let i = 0; i < own.length; i++) {
+      if (own[i] !== k) continue; const x = i % w, y = (i / w) | 0, X = x - cx + S / 2, Y = y - cy + S / 2; if (X < 0 || Y < 0 || X >= S || Y >= S) continue;
+      const near = r => { for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const q = x + a >= 0 && x + a < w && y + b >= 0 && y + b < h ? own[i + a + b * w] : -1; if (q >= 0 && q !== k) return true; } return false; };
+      const j = (X + Y * S) * 4, raw = near(1) ? ((x + y) % 3 ? [110, 10, 10] : [226, 206, 180]) : near(2) ? [150, 20, 20] : [im[i * 4], im[i * 4 + 1], im[i * 4 + 2]];   // torn edge: flesh and a bit of bone
+      id.data[j] = raw[0]; id.data[j + 1] = raw[1]; id.data[j + 2] = raw[2]; id.data[j + 3] = im[i * 4 + 3];
+    }
+    g.putImageData(id, 0, 0); out.push({ img: c, dx: cx - w / 2, dy: cy - h / 2 });
+  }
+  return out;
+}
+function partsOf(c) {
+  const an = c.animal, pal = c.burnt ? burntPal(c.pal || PAL.player) : c.pal, less = c.nohead || c.crush, key = an || pal.id + (less ? 'x' : ''); if (partCache[key]) return partCache[key];
+  if (an) { const q = animalSprite(an), n = q.width > 20 ? 4 : q.width > 10 ? 3 : 2; return (partCache[key] = cutUp(q, q.width, q.height, n, x => clamp(Math.floor(x / q.width * n), 0, n - 1))); }
+  const l = cutUp(getSprite(pal, less ? 'dead0x' : 'dead0', c.burnt ? 0 : 3), 64, 64, 7, (x, y) => CUTS.findIndex(f => f(x - 32, y - 32))); if (less) l[0] = null;
+  return (partCache[key] = l);
+}
+function blowApart(c, x, y) {
+  if (c.hydra || c.big || blasts.some(b => b.c === c && !b.shown)) return;
+  const fly = (o, v) => { const a = dist(x, y, o.x, o.y) < 3 ? Math.random() * TAU : Math.atan2(o.y - y, o.x - x) + rand(-0.8, 0.8); o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.spin = rand(-16, 16); o.smear = !c.burnt; };
+  if (c.head) { fly(c, rand(120, 260)); return; }
+  const at = corpses.indexOf(c); if (at < 0) return; corpses.splice(at, 1);
+  const k = (c.scale || 1) * (c.animal ? 1 : 0.5), cs = Math.cos(c.ang), sn_ = Math.sin(c.ang);
+  partsOf(c).forEach((q, i) => {
+    if (!q) return; const o = { head: true, part: i, x: c.x + (q.dx * cs - q.dy * sn_) * k, y: c.y + (q.dx * sn_ + q.dy * cs) * k, ang: c.ang, pal: c.pal, animal: c.animal, scale: c.scale, burnt: c.burnt, nohead: c.nohead, crush: c.crush, oil: c.oil, blood: 4 };
+    if (solidAt(o.x, o.y)) { o.x = c.x; o.y = c.y; } fly(o, rand(70, 260) * (i === 1 || i === 2 ? 0.6 : 1)); corpses.push(o);
+  });
+  if (!c.burnt) { bloodSplat(c.x, c.y, Math.random() * TAU, 1.6); for (let i = 0; i < 3; i++) gibs(c.x, c.y, i * 2.1, 6); }
+}
+function drawPart(c) {
+  const q = partsOf(c)[c.part]; if (!q) return; const k = (c.scale || 1) * (c.animal ? 1 : 0.5);
+  ctx.save(); ctx.translate(sn(c.x), sn(c.y)); ctx.rotate(c.ang); ctx.scale(k, k); ctx.drawImage(q.img, -24, -24); ctx.restore();
+}
+// what stays standing: machines of the bosses, lifts, the submarine, frames of the presses
+const TOUGH = new Set(['majka', 'feeder', 'pump', 'reactor', 'lift', 'liftopen', 'sub', 'pressframe', 'hole', 'rope', 'hatch', 'gate', 'boom', 'detector', 'shower', 'crown']);
+// tiles on foot from the hero, with the closed gates shut (near) and as if they were open (all): no explosion may open a way round a gate
+function footing() {
+  const go = open => {
+    const r = new Uint8Array(mw * mh), q = [Math.floor(player.x / T) + Math.floor(player.y / T) * mw]; r[q[0]] = 1;
+    const shut = new Set(); for (const g of gates) for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) shut.add(g.x + i + (g.y + j) * mw);
+    for (let h = 0; h < q.length; h++) { const x = q[h] % mw, y = (q[h] / mw) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = x + a + (y + b) * mw; if (x + a < 0 || y + b < 0 || x + a >= mw || y + b >= mh || r[i] || (solid(x + a, y + b) && !(open && shut.has(i)))) continue; r[i] = 1; q.push(i); } }
+    return r;
+  };
+  return { near: go(false), all: go(true) };
+}
+// a 16x16 piece of a picture flies off in ragged lumps, which stay on the floor
+function shatter(img, sx, sy, tx, ty, x, y) {
+  const c = document.createElement('canvas'); c.width = c.height = T; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, sx, sy, T, T, 0, 0, T, T);
+  const a = g.getImageData(0, 0, T, T).data; for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(12,8,6,0.45)'; if (a[((k * 37) % 256) * 4 + 3]) g.fillRect((k * 37) % 16, ((k * 37) % 256) >> 4, 1, 1); }
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    if (Math.random() < 0.2) continue; const w = randi(3, 6), h = randi(2, 5), u = Math.min(T - w, i * 4), v = Math.min(T - h, j * 4); let n = 0; for (let q = 0; q < h; q++) for (let p = 0; p < w; p++) if (a[((v + q) * T + u + p) * 4 + 3] > 100) n++; if (n < 4) continue;
+    const X = tx * T + u + w / 2, Y = ty * T + v + h / 2, an = Math.atan2(Y - y, X - x) + rand(-0.7, 0.7), sp = rand(40, 230); debris.push({ img: c, u, v, w, h, x: X, y: Y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, rot: 0, spin: rand(-20, 20), life: rand(0.25, 0.8) });
+  }
+}
+function updateDebris(dt) {
+  if (!debris.length) return;
+  for (const o of debris) {
+    const nx = o.x + o.vx * dt, ny = o.y + o.vy * dt; if (opaqueAt(nx, o.y)) o.vx *= -0.4; else o.x = nx; if (opaqueAt(o.x, ny)) o.vy *= -0.4; else o.y = ny;
+    const f = Math.exp(-3.5 * dt); o.vx *= f; o.vy *= f; o.spin *= f; o.rot += o.spin * dt; o.life -= dt;
+    if (o.life <= 0 && !solidAt(o.x, o.y) && !/[Ws]/.test(groundAt(o.x, o.y))) { dctx.save(); dctx.imageSmoothingEnabled = false; dctx.translate(Math.round(o.x), Math.round(o.y)); dctx.rotate(o.rot); dctx.fillStyle = 'rgba(0,0,0,0.4)'; dctx.fillRect(-o.w / 2 + 0.5, -o.h / 2 + 1, o.w, o.h); dctx.drawImage(o.img, o.u, o.v, o.w, o.h, -o.w / 2, -o.h / 2, o.w, o.h); dctx.restore(); }
+  }
+  debris = debris.filter(o => o.life > 0);
+}
+function drawDebris() { for (const o of debris) { ctx.save(); ctx.translate(sn(o.x), sn(o.y)); ctx.rotate(o.rot); ctx.drawImage(o.img, o.u, o.v, o.w, o.h, -o.w / 2, -o.h / 2, o.w, o.h); ctx.restore(); } }
+// broken wall ends around a gap, and bites out of the walls that were too thick to fall
+function drawHoles(px) {
+  for (const i of holes) { const x = i % mw, y = (i / mw) | 0, X = x * T, Y = y * T, r = mkRng(i * 13 + 5);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!isWall(x + a, y + b)) continue; const st = styleAt(x + a, y + b), col = st === 'trees' ? ['#3a2a1c', '#24361e', '#1c150e'] : (WALLS[st] || WALLS.beton).b;
+      for (let k = 0; k < T; k += 2) { const h = r() * 5 | 0; if (!h) continue; const c = col[r() * 3 | 0]; if (a) { px(a < 0 ? X : X + T - h, Y + k, c, h, 2); px(a < 0 ? X + h - 1 : X + T - h, Y + k, '#15121a', 1, 2); } else { px(X + k, b < 0 ? Y : Y + T - h, c, 2, h); px(X + k, b < 0 ? Y + h - 1 : Y + T - h, '#15121a', 2, 1); } } }
+  }
+  for (const [i, q] of craters) { const tx = i % mw, ty = (i / mw) | 0; if (!isWall(tx, ty)) continue; const st = styleAt(tx, ty), S = WALLS[st], r = mkRng(i * 7 + 3);
+    for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) { const d = Math.hypot(x, y) + r() * 3, X = q.x + x, Y = q.y + y; if (d > 7 || Math.floor(X / T) !== tx || Math.floor(Y / T) !== ty) continue; px(X, Y, d < 3.4 ? '#0c0a0c' : d < 5.6 ? (S ? S.b[r() * 3 | 0] : '#2a1e14') : S ? S.mort : '#16120c'); } }
+}
+function wreckNear(x, y, R, byPlayer) {
+  const bx = Math.floor(x / T), by = Math.floor(y / T), n = Math.ceil(R / T) + 1, mid = (tx, ty) => dist(x, y, tx * T + 8, ty * T + 8);
+  const open = (tx, ty) => { const cx = tx * T + 8, cy = ty * T + 8, d = dist(x, y, cx, cy); if (d < 12) return true; const u = (d - 11.5) / d; return los(x, y, x + (cx - x) * u, y + (cy - y) * u); };   // can the blast see this side of it
+  const ok = (tx, ty) => tx >= 0 && ty >= 0 && tx < mw && ty < mh, tiles = [], walls = [], hitP = new Set();
+  for (let ty = by - n; ty <= by + n; ty++) for (let tx = bx - n; tx <= bx + n; tx++) {
+    if (!ok(tx, ty)) continue; const k = propGrid[tx + ty * mw];
+    if (k >= 0) { if (mid(tx, ty) < R + 10 && open(tx, ty)) { hitP.add(liveProps[k]); if (mid(tx, ty) < R * 0.9 && !TOUGH.has(liveProps[k].type)) tiles.push([tx, ty, liveProps[k]]); } }
+    else if (map[ty][tx] === '#' && mid(tx, ty) < R * 0.55 + 9 && open(tx, ty)) walls.push([tx, ty]);
+  }
+  for (const pr of liveProps) { if (pr.gone) continue; const P = PROPS[pr.type], px = (pr.x + P.w / 2) * T, py = (pr.y + P.h / 2) * T, d = dist(x, y, px, py); if (d < R + 10 && !P.block && !TOUGH.has(pr.type)) { if (los(x, y, px, py)) { propHit(pr, px, py, Math.atan2(y - py, x - px), true); if (d < R * 0.8) tiles.push([pr.x, pr.y, pr]); } } else if (hitP.has(pr) || d < R + 10 && TOUGH.has(pr.type)) propHit(pr, px, py, Math.atan2(y - py, x - px), true); }
+  for (const it of items) { const d = dist(x, y, it.x, it.y); if (!it.flying && d < R + 6 && los(x, y, it.x, it.y)) { const a = d < 2 ? Math.random() * TAU : Math.atan2(it.y - y, it.x - x), v = rand(130, 300); it.vx = Math.cos(a) * v; it.vy = Math.sin(a) * v; it.spin = rand(-25, 25); } }
+  if (!tiles.length && !walls.length) return;
+  const F = footing(), side = [[1, 0], [-1, 0], [0, 1], [0, -1]], gated = (tx, ty) => side.some(([a, b]) => { const i = tx + a + (ty + b) * mw; return ok(tx + a, ty + b) && F.all[i] && !F.near[i]; });
+  const mine = (tx, ty) => { const i = tx + ty * mw; return F.near[i] || propGrid[i] >= 0 && !gated(tx, ty) && side.some(([a, b]) => ok(tx + a, ty + b) && F.near[tx + a + (ty + b) * mw]); }, dirty = new Set();
+  const nearGate = (tx, ty) => gates.some(g => tx >= g.x - 1 && ty >= g.y - 1 && tx <= g.x + g.w && ty <= g.y + g.h) || hazards.some(h => !h.dead && !h.burst && h.x === tx && h.y === ty) || weak.has(tx + ty * mw) || triggers.some(t => tx * T < t.x + t.w && tx * T + T > t.x && ty * T < t.y + t.h && ty * T + T > t.y);
+  // thin walls between two rooms fall; outer walls, thick ones and those beside a gate only lose a bite
+  const fall = new Map();
+  for (const [tx, ty] of walls) {
+    let through = null;
+    for (const [a, b] of side) {
+      if (!ok(tx - a, ty - b) || isWall(tx - a, ty - b) || (tx * T + 8 - x) * a + (ty * T + 8 - y) * b <= 0) continue;
+      let k = 1; while (k < 3 && isWall(tx + a * k, ty + b * k)) k++; if (k > 2 || !ok(tx + a * k, ty + b * k)) continue;
+      const row = Array.from({ length: k }, (_, q) => [tx + a * q, ty + b * q]); if (!mine(tx - a, ty - b) || !mine(tx + a * k, ty + b * k) || row.some(([p, q]) => nearGate(p, q))) continue;
+      const f = map[ty - b][tx - a]; through = row.map(([p, q]) => [p, q, 'vsWw<>^_'.includes(f) ? ',' : f]); break;
+    }
+    if (through) for (const q of through) fall.set(q[0] + q[1] * mw, q); else { const i = tx + ty * mw; craters.set(i, { x: Math.round(clamp(x, tx * T + 2, tx * T + 13)), y: Math.round(clamp(y, ty * T + 2, ty * T + 13)) }); dirty.add(i); }
+  }
+  for (const [i, [tx, ty, f]] of fall) { shatter(levelCanvas, tx * T, ty * T, tx, ty, x, y); map[ty][tx] = f; holes.add(i); craters.delete(i); dirty.add(i); dctx.clearRect(tx * T, ty * T, T, T); }
+  for (const i of fall.keys()) for (let k = 0; k < 14; k++) { const X = (i % mw) * T + rand(0, T), Y = ((i / mw) | 0) * T + rand(0, T), a = Math.atan2(Y - y, X - x) + rand(-0.6, 0.6), v = rand(20, 160); particles.push({ x: X, y: Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.3, 0.9), col: k % 3 ? 'rgba(190,182,170,0.55)' : '#8a5a48', decal: k % 3 === 0, size: 1 + (k & 1) }); }
+  if (fall.size) { AudioSys.sfx('crack'); AudioSys.sfx('chop'); }
+  // furniture goes tile by tile: half a counter can stay
+  for (const [tx, ty, pr] of tiles) {
+    const P = PROPS[pr.type], i = tx + ty * mw; if (P.block && gated(tx, ty)) continue;
+    if (!pr.art) { const c = document.createElement('canvas'); c.width = P.w * T; c.height = P.h * T; P.draw(c.getContext('2d'), 0, 0, mkRng(pr.x * 977 + pr.y * 331 + 7), pr.v); for (let b = 0; b < P.h; b++) for (let a = 0; a < P.w; a++) { shatter(c, a * T, b * T, tx + a, ty + b, x, y); dirty.add(i + a + b * mw); } pr.gone = true; continue; }
+    const sx = ART_PAD + (tx - pr.x) * T, sy = ART_PAD + (ty - pr.y) * T; shatter(pr.art, sx, sy, tx, ty, x, y);
+    const L0 = tx === pr.x, R0 = tx === pr.x + P.w - 1, T0 = ty === pr.y, B0 = ty === pr.y + P.h - 1;
+    for (const q of [pr.art, pr.under]) if (q) { const g = q.getContext('2d'); g.clearRect(sx - (L0 ? ART_PAD : 0), sy - (T0 ? ART_PAD : 0), T + (L0 ? ART_PAD : 0) + (R0 ? ART_PAD : 0), T + (T0 ? ART_PAD : 0) + (B0 ? ART_PAD : 0));
+      for (let k = 0; k < T; k += 2) { if (!L0) { const h = randi(0, 3); g.clearRect(sx - h, sy + k, h, 2); } if (!R0) g.clearRect(sx + T, sy + k, randi(0, 3), 2); if (!T0) { const h = randi(0, 3); g.clearRect(sx + k, sy - h, 2, h); } if (!B0) g.clearRect(sx + k, sy + T, 2, randi(0, 3)); } }
+    propGrid[i] = -1; block[i] = map[ty][tx] === 'W' ? 1 : 0; dirty.add(i); pr.lost = (pr.lost || 0) + 1;
+    if (pr.lost >= P.w * P.h) { pr.gone = true; const cx = (pr.x + P.w / 2) * T, cy = (pr.y + P.h / 2) * T; if (P.light) for (const l of lights) if (l.x === cx && l.y === cy) l.i = l.cur = l.flicker = l.pulse = 0; if (P.emit) for (const e of emitters) if (e.type === P.emit && e.x === cx && e.y === cy) e.dead = true; }
+  }
+  flowTimer = 0; lightCache.clear(); if (!dirty.size) return;
+  const old = levelCanvas, g = old.getContext('2d'); buildLevelCanvas(); for (const i of dirty) { const X = (i % mw) * T - 6, Y = ((i / mw) | 0) * T - 6, X0 = Math.max(0, X), Y0 = Math.max(0, Y), w = Math.min(old.width, X + T + 12) - X0, h = Math.min(old.height, Y + T + 12) - Y0; g.clearRect(X0, Y0, w, h); g.drawImage(levelCanvas, X0, Y0, w, h, X0, Y0, w, h); } levelCanvas = old;
+}
 function explode(x, y, byPlayer, atk, R = 46) {
-  const prev = atkNow; atkNow = byPlayer ? atk || { n: 0 } : null;
+  const prev = atkNow, dead0 = corpses.length; atkNow = byPlayer ? atk || { n: 0 } : null;
   const hit = o => o.alive && dist(x, y, o.x, o.y) < R + o.r && los(x, y, o.x, o.y);
   for (const e of enemies) if (hit(e) && !(e.kind === 'robokop' && !byPlayer)) kill(e, Math.atan2(e.y - y, e.x - x), 'boom', byPlayer);
   for (const n of npcs) if (hit(n)) killNpc(n, Math.atan2(n.y - y, n.x - x), byPlayer);
   if (hit(player)) killPlayer(Math.atan2(player.y - y, player.x - x));
+  corpses.slice().forEach((c, k) => { if (k >= dead0 || dist(x, y, c.x, c.y) < R + 4 && los(x, y, c.x, c.y)) blowApart(c, x, y); });
   for (const w of [...weak.values()]) { const wx = w.x * T + 8, wy = w.y * T + 8, s = (w.dx ? wx - x : wy - y) < 0 ? -1 : 1; if (dist(x, y, wx, wy) < R + 6 && los(x, y, wx - w.dx * s * 12, wy - w.dy * s * 12)) hitWeak(w.x, w.y, 9, wx - x, wy - y, byPlayer); }
   burnMark(splat(x, y, R * 0.62), R * 0.62); lightFuel(x, y, R, byPlayer);
-  for (const pr of liveProps) { const P = PROPS[pr.type], px = (pr.x + P.w / 2) * T, py = (pr.y + P.h / 2) * T; if (dist(x, y, px, py) < R + 10) propHit(pr, px, py, Math.atan2(y - py, x - px), true); }
+  wreckNear(x, y, R, byPlayer);
   for (let k = 0; k < 40; k++) { const a = Math.random() * TAU, s = rand(30, 200); particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.1, 0.5), col: ['#ffd040', '#ff8a20', '#e04010', '#555'][k % 4], size: k % 3 ? 1 : 2 }); }
   tempLights.push({ x, y, r: 150, i: 1, ttl: 0.18, col: [255, 160, 60], px: true });
   AudioSys.sfx('boom'); shake = Math.max(shake, 8); hitstop = Math.max(hitstop, 0.08);
@@ -2589,7 +2737,7 @@ function updateBlasts(dt) {
     if (b.t < b.fuse) continue;
     b.done = true; explode(b.c.x, b.c.y, b.byPlayer, b.atk, MAGMA_R);
     for (let k = 0; k < 34; k++) { const a = Math.random() * TAU, v = rand(40, 190); particles.push({ x: b.c.x, y: b.c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.7), col: ['#ffd040', '#ff6a10', '#c02808', '#2a0a04'][k % 4], decal: k % 2 === 0, size: 2 }); }
-    corpses.splice(corpses.indexOf(b.c), 1);
+    b.shown = true; blowApart(b.c, b.c.x, b.c.y);
   }
   blasts = blasts.filter(b => !b.done);
 }
@@ -2686,9 +2834,10 @@ function playerAttack(clicked) {
   if (best && best.down > 0) { startStomp(p, best); return; }
   p.swing = 0.14; atkNow = { n: 0 }; blowW = wp;
   if (best) {
-    if (wp !== 'none') hurt(best, p.ang, how, true); else knockDown(best, p.ang);
+    const strike = o => { const hp = o.hp; hurt(o, p.ang, how, true); if (how === 'melee' && o.alive && o.hp < hp && o.kind !== 'hidra' && o.kind !== 'majka') smearWeapon(p, 1.1); };   // a kill is counted in kill()
+    if (wp !== 'none') strike(best); else knockDown(best, p.ang);
     // the same swing carries on into everyone else in the arc: 75% each with a weapon
-    if (wp !== 'none') for (let k = 1; k < inReach.length; k++) if (Math.random() < 0.75) hurt(inReach[k][1], p.ang, how, true);
+    if (wp !== 'none') for (let k = 1; k < inReach.length; k++) if (Math.random() < 0.75) strike(inReach[k][1]);
   }
   else {
     let bn = null, bd = 1e9;
@@ -2766,7 +2915,7 @@ function updateStomp(p, dt) {
     } else { shake = Math.max(shake, 4); AudioSys.sfx(D.snd || 'punch'); AudioSys.sfx('thud'); }
     if (!e.alive) continue;
     e.jolt = 0.12; e.joltD = S.k % 2 ? 1 : -1;
-    if (!last) { if (e.blood !== undefined) e.blood = Math.min(4, e.blood + 1); bloodSplat(S.hx, S.hy, p.ang, 0.45); if (e.robo) oilSpray(e, p.ang); gibs(S.hx, S.hy, p.ang + rand(-0.6, 0.6), 2); hitstop = Math.max(hitstop, 0.04); continue; }
+    if (!last) { smearWeapon(p, 0.6); if (e.blood !== undefined) e.blood = Math.min(4, e.blood + 1); bloodSplat(S.hx, S.hy, p.ang, 0.45); if (e.robo) oilSpray(e, p.ang); gibs(S.hx, S.hy, p.ang + rand(-0.6, 0.6), 2); hitstop = Math.max(hitstop, 0.04); continue; }
     finish(p, e, S.kind, D);
   }
   if (S.t >= D.len) p.stomp = null;
@@ -2804,7 +2953,7 @@ function nearestItem(p, r) {
   for (const it of items) { if (it.flying) continue; const d = dist(p.x, p.y, it.x, it.y); if (d < bd) { bd = d; best = it; } }
   return best;
 }
-function take(p, it) { p.weapon = it.type; p.ammo = it.ammo; items.splice(items.indexOf(it), 1); AudioSys.sfx('pickup'); }
+function take(p, it) { p.weapon = it.type; p.ammo = it.ammo; p.wb = Math.max(it.wb || 0, redHands()); p.drip = 0; items.splice(items.indexOf(it), 1); AudioSys.sfx('pickup'); }
 // F: hit with whatever is in your hands (gun butt, bottle, fists) — knocks down, enemy drops his weapon
 function playerBash() {
   const p = player; if (p.bashCd > 0 || p.tied) return;
@@ -2822,7 +2971,7 @@ function playerBash() {
   makeNoise(p.x, p.y, 40);
 }
 function throwWeapon(p) {
-  const it = mkItem(p.weapon, p.x + Math.cos(p.ang) * 5, p.y + Math.sin(p.ang) * 5, p.ammo);
+  const it = mkItem(p.weapon, p.x + Math.cos(p.ang) * 5, p.y + Math.sin(p.ang) * 5, p.ammo); it.wb = p.wb; p.wb = 0;
   it.vx = Math.cos(p.ang) * 330; it.vy = Math.sin(p.ang) * 330; it.spin = 28; it.flying = true;
   items.push(it); p.weapon = null; p.ammo = 0; AudioSys.sfx('swing');
 }
@@ -2845,7 +2994,7 @@ function updatePlayer(dt) {
     clickQ = rightQ = swapQ = bashQ = false;
     return;
   }
-  if (p.wound) bleed(p, dt); p.safe -= dt;
+  if (p.wound) bleed(p, dt); dripWeapon(p, dt); p.safe -= dt;
   if (p.stomp) { p.cd -= dt; p.flash -= dt; p.bashCd = (p.bashCd || 0) - dt; p.moving = false; updateStomp(p, dt); clickQ = rightQ = swapQ = bashQ = false; return; }
   let mx = 0, my = 0;
   const ar = !looking();   // with Shift the arrow keys turn the view, not the hero
@@ -2867,7 +3016,7 @@ function updatePlayer(dt) {
   if (bashQ) { bashQ = false; playerBash(); }
   if (swapQ) {
     swapQ = false; const it = nearestItem(p, 16);
-    if (it) { if (p.weapon) items.push(mkItem(p.weapon, p.x, p.y, p.ammo)); take(p, it); }
+    if (it) { if (p.weapon) items.push(Object.assign(mkItem(p.weapon, p.x, p.y, p.ammo), { wb: p.wb })); take(p, it); }
   }
 }
 
@@ -2956,7 +3105,7 @@ function unarmedAI(e, dt, dP) {
     const it = e.want, d = dist(e.x, e.y, it.x, it.y), hard = solid(Math.floor(it.x / T), Math.floor(it.y / T));
     if (d < (hard ? 20 : 8)) {
       e.pick = (e.pick || 0) + dt; e.ang = turnTo(e.ang, Math.atan2(it.y - e.y, it.x - e.x), 0.4);
-      if (e.pick >= 0.3) { e.weapon = it.type; e.ammo = it.ammo; e.reload = 0; items.splice(items.indexOf(it), 1); e.want = null; e.pick = 0; e.coward = undefined; e.react = 0.25; e.cd = Math.max(e.cd, 0.3); AudioSys.sfx('pickup'); }
+      if (e.pick >= 0.3) { e.weapon = it.type; e.ammo = it.ammo; e.wb = it.wb || 0; e.reload = 0; items.splice(items.indexOf(it), 1); e.want = null; e.pick = 0; e.coward = undefined; e.react = 0.25; e.cd = Math.max(e.cd, 0.3); AudioSys.sfx('pickup'); }
       return true;
     }
     e.pick = 0;
@@ -3064,7 +3213,7 @@ function updateEnemies(dt) {
       if (e.windup <= 0) {
         e.swing = 0.14; AudioSys.sfx('swing'); if (e.weapon === 'torch') torchFlame(e, false);
         const reach = (e.dog ? 12 : WEAP[e.weapon || 'none'].reach) + (wt.r || 4.5);
-        if (wt.alive && dist(e.x, e.y, wt.x, wt.y) < reach + 2 && Math.abs(angDiff(e.ang, toW)) < 1.2 && los(e.x, e.y, wt.x, wt.y)) { const hot = e.magma || e.weapon === 'torch'; if (hot && wt === player) killPlayer(e.ang, 'fire'); else hitActor(wt, e.ang, hot ? 'fire' : 'melee', false); }
+        if (wt.alive && dist(e.x, e.y, wt.x, wt.y) < reach + 2 && Math.abs(angDiff(e.ang, toW)) < 1.2 && los(e.x, e.y, wt.x, wt.y)) { const hot = e.magma || e.weapon === 'torch'; if (hot && wt === player) killPlayer(e.ang, 'fire'); else hitActor(wt, e.ang, hot ? 'fire' : 'melee', false); if (!hot && wt.kind !== 'hidra' && WEAP[e.weapon]) smearWeapon(e, 1.5); }
       }
       continue;
     }
@@ -3279,7 +3428,7 @@ function updateItems(dt) {
         if (!e.alive || e.down > 0 || dist(it.x, it.y, e.x, e.y) > e.r + 3) continue;
         const an = Math.atan2(it.vy, it.vx);
         // blades and axes can stick in and kill; anything else (or a hit with the handle) just knocks down
-        if (Math.random() < (THROW_KILL[it.type] || 0)) { blowW = it.type; hurt(e, an, 'melee', true); blowW = null; if (!e.alive) { it.vx *= 0.15; it.vy *= 0.15; it.flying = false; break; } }
+        if (Math.random() < (THROW_KILL[it.type] || 0)) { blowW = it.type; const hp = e.hp; hurt(e, an, 'melee', true); blowW = null; if ((!e.alive || e.hp < hp) && e.kind !== 'hidra') it.wb = Math.min(4.9, (it.wb || 0) + 2); if (!e.alive) { it.vx *= 0.15; it.vy *= 0.15; it.flying = false; break; } }
         else knockDown(e, an);
         it.flying = false; it.vx *= -0.25; it.vy *= -0.25; break;
       }
@@ -3299,7 +3448,7 @@ function updateCorpses(dt) {
     if (solidAt(nx, c.y) || bodyIn(c, nx, c.y, c.ang) > in0) c.vx *= bn; else c.x = nx;
     if (solidAt(c.x, ny) || bodyIn(c, c.x, ny, c.ang) > in0) c.vy *= bn; else c.y = ny;
     if (c.head) c.ang += c.spin * dt * Math.min(1, Math.hypot(c.vx, c.vy) / 60);
-    if (c.smear && dctx) for (let k = 0; k < 3; k++) dpx(c.x + rand(-2.5, 2.5), c.y + rand(-2.5, 2.5), c.oil && k ? OILC[k] : Math.random() < 0.5 ? C.blood : C.blood2, 2);
+    if (c.smear && dctx) for (let k = c.part === undefined ? 0 : Math.random() < 0.4 ? 2 : 3; k < 3; k++) dpx(c.x + rand(-2.5, 2.5), c.y + rand(-2.5, 2.5), c.oil && k ? OILC[k] : Math.random() < 0.5 ? C.blood : C.blood2, 2);
     const f = Math.exp((c.head ? -3 : -7) * dt); c.vx *= f; c.vy *= f;
     if (Math.hypot(c.vx, c.vy) < 3) c.vx = c.vy = 0;
   }
@@ -3399,7 +3548,7 @@ function update(dt) {
   updatePlayer(dt);
   flowTimer -= dt; if (flowTimer <= 0) { computeFlow(); flowTimer = 0.2; }
   updateEnemies(dt); updateNpcs(dt); crowd(); crowd();
-  if (player.alive) trackFeet(player); for (const e of enemies) if (e.alive && !e.dog) trackFeet(e); for (const n of npcs) if (n.alive && n.human) trackFeet(n); updateBullets(dt); updateThrows(dt); updateHazards(dt); updateGear(dt); updateBlasts(dt); updateFuel(dt); runBelts(dt); updatePools(dt); updateItems(dt); bossHelp(dt); updateTrain(dt); updateParticles(dt); updateCorpses(dt); updateWorldFx(dt); if (redFlash > 0) redFlash -= dt;
+  if (player.alive) trackFeet(player); for (const e of enemies) if (e.alive && !e.dog) trackFeet(e); for (const n of npcs) if (n.alive && n.human) trackFeet(n); updateBullets(dt); updateThrows(dt); updateHazards(dt); updateGear(dt); updateBlasts(dt); updateFuel(dt); runBelts(dt); updatePools(dt); updateItems(dt); bossHelp(dt); updateTrain(dt); updateParticles(dt); updateDebris(dt); updateCorpses(dt); updateWorldFx(dt); if (redFlash > 0) redFlash -= dt;
   if (player.alive) {
     const [lx, ly] = lookLead(), tx = player.x + lx, ty = player.y + ly;
     const k = Math.min(1, dt * 8); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
@@ -3415,7 +3564,7 @@ function update(dt) {
   updateGoal();
   if (phase === 'play' && cleared && player.alive && !player.tied) for (const t of triggers) {
     if (player.x < t.x || player.y < t.y || player.x > t.x + t.w || player.y > t.y + t.h) continue;
-    const carry = { weapon: player.weapon, ammo: player.ammo, shield: player.shield }; if (vip && vip.gun) { carry.vgun = vip.gun; carry.vammo = vip.ammo; }
+    const carry = { weapon: player.weapon, ammo: player.ammo, shield: player.shield, wb: player.wb }; if (vip && vip.gun) { carry.vgun = vip.gun; carry.vammo = vip.ammo; }
     if (sectionIdx + 1 < LEVELS[levelIdx].sections) { AudioSys.sfx('pickup'); transition(() => loadSection(levelIdx, sectionIdx + 1, carry)); }
     else if (levelIdx + 1 < LEVELS.length) transition(() => { tiedDone = true; loadSection(levelIdx + 1, 0, { weapon: 'knife', ammo: 0 }); });
     else { phase = 'end'; showMsg('END OF DEMO', `SCORE ${score} · [R]`); }
@@ -3567,7 +3716,7 @@ function drawActor(a, pal, wk, dead, scale) {
     ctx.fillStyle = '#121014'; ctx.fillRect(s + 1, -4, 1.5, 2.5); ctx.fillRect(-s + 1, 1.5, 1.5, 2.5);
   }
   const bl = Math.min(4, Math.floor(a.blood || 0));
-  ctx.drawImage(getSprite(a.burnt ? burntPal(pal) : pal, wk, a.burnt ? 0 : bl), -16, -16, 32, 32);
+  ctx.drawImage(getSprite(a.burnt ? burntPal(pal) : pal, wk, a.burnt ? 0 : bl, !dead && WEAP[wk] && wk === a.weapon ? wbOf(a) : 0), -16, -16, 32, 32);
   if (!dead && a.stomp && STOMPS[a.stomp.kind].pose === 'plunge') drawPlunge(a.stomp);
   if (wk === 'tied') { ctx.fillStyle = '#b8945a'; ctx.fillRect(-2, -7, 1, 15); ctx.fillRect(1, -7, 1, 15); ctx.fillRect(-4, -1, 2, 3); }
   if (a.flash > 0) { const fx = (WEAP[wk] && WEAP[wk].len) || 10; const fy = /^(pm|pistol|tt|aps|ray|zipgun|nailgun)$/.test(wk) ? 1 : 3; ctx.fillStyle = '#ff9a30'; ctx.fillRect(fx, fy - 2, 4, 4); ctx.fillStyle = '#ffe680'; ctx.fillRect(fx, fy - 1, 3, 2); ctx.fillStyle = '#fff'; ctx.fillRect(fx, fy - 0.5, 2, 1); }
@@ -3588,6 +3737,7 @@ function drawPlunge(S) {
   const R = (x, y, w, q, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, q); };
   R(6.5 - L, -1.5, L + 2.5, 3, '#0a0709'); R(7 - L, -1, L + 1.5, 2, '#8a8a80'); R(7 - L, -1, L + 1.5, 0.5, '#b8b8ac'); R(6.5 - L, -1.5, 2.5, 3, '#5a5a54'); R(7 - L, -1, 1.5, 2, '#17171a');
   if (end) R(7.5, -1, 1.5, 2, '#8a1010');
+  for (let k = 0; k < wbOf(player) * 2; k++) R(7 - L + ((k * 5) % 9) * L / 9, k % 2 ? -1 : 0, 1, 1, k % 3 ? '#8a0e0e' : '#6a0808');
   for (const y of [-2.5, 0.5]) { R(5, y, 2.5, 2, '#0a0709'); R(5.5, y + 0.25, 1.5, 1.5, PAL.player.skin); }
 }
 // the hero's leg seen from above: thigh, shin, laced boot. z > 1: lifted towards the viewer
@@ -3648,7 +3798,7 @@ function drawReload(e) {
   const u = clamp(1 - e.reload / e.reloadT, 0, 1), far = u < 0.5 ? u * 2 : 2 - u * 2, k = e.scale || 1;
   drawActor(e, e.pal, far > 0.6 ? 'beltR' : 'grab', false, e.scale);
   ctx.save(); ctx.translate(sn(e.x), sn(e.y)); ctx.rotate(e.ang); ctx.scale(k, k);
-  ctx.save(); ctx.translate(6.5, -1); ctx.rotate(-0.75); drawWeaponShape(e.weapon); ctx.restore();
+  ctx.save(); ctx.translate(6.5, -1); ctx.rotate(-0.75); drawWeaponShape(e.weapon, e.wb); ctx.restore();
   if (u > 0.4 && u < 0.92) { ctx.fillStyle = '#0a0a0c'; ctx.fillRect(6 - 6 * far, 2 + 4 * far, 2.5, 3.5); ctx.fillStyle = e.weapon === 'ak74' ? '#9a4a1e' : '#4a4a52'; ctx.fillRect(6.5 - 6 * far, 2.5 + 4 * far, 1.5, 2.5); }
   ctx.restore();
 }
@@ -3656,7 +3806,7 @@ function drawReload(e) {
 function drawResting(e) {
   const sit = e.job.type === 'sit';
   drawActor(e, e.pal, e.job.act === 'smoke' && smokeUp({ homeX: e.seed * 9 }) ? 'mouth' : 'rest', sit, e.scale);
-  if (e.weapon && e.weapon !== 'none' && e.weapon !== 'claw') { ctx.save(); ctx.translate(sn(e.x), sn(e.y)); ctx.rotate(e.ang); ctx.translate(sit ? 5 : -4, 0); ctx.rotate(Math.PI / 2 - (sit ? 0.2 : 0.6)); drawWeaponShape(e.weapon); ctx.restore(); }
+  if (e.weapon && e.weapon !== 'none' && e.weapon !== 'claw') { ctx.save(); ctx.translate(sn(e.x), sn(e.y)); ctx.rotate(e.ang); ctx.translate(sit ? 5 : -4, 0); ctx.rotate(Math.PI / 2 - (sit ? 0.2 : 0.6)); drawWeaponShape(e.weapon, e.wb); ctx.restore(); }
   drawAct({ x: e.x, y: e.y, ang: e.ang, homeX: e.seed * 9, act: e.job.act, pal: e.pal });
 }
 const smokeUp = n => Math.sin((time + (n.homeX || 0) * 0.37) * 0.9) > 0.7;   // takes a drag
@@ -3680,8 +3830,15 @@ function drawAct(n) {
   }
   ctx.restore();
 }
-function drawWeaponShape(type) {
-  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+const shapeCache = {};
+function redShape(type, wb) {
+  const key = type + wb; if (shapeCache[key]) return shapeCache[key];
+  const c = document.createElement('canvas'); c.width = 28; c.height = 18; const g = c.getContext('2d'); g.translate(13, 9); drawWeaponShape(type, 0, g);
+  soakPx(g, 28, 18, 5, 14, wb, WEAP[type] && WEAP[type].melee, type.length); return (shapeCache[key] = c);
+}
+function drawWeaponShape(type, wb = 0, g = ctx) {
+  if (wb >= 1) { g.drawImage(redShape(type, Math.min(4, Math.floor(wb))), -13, -9); return; }
+  const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   if (type === 'pistol' || type === 'pm') { R(-3, -1, 7, 2, '#1e1e22'); R(-3, 1, 2, 2, '#1e1e22'); R(-2, -1, 5, 1, '#4a4a55'); }
   else if (type === 'tt') { R(-3, -1, 8, 2, '#18181a'); R(-3, 1, 2, 3, '#3a2a1a'); R(-2, -1, 6, 1, '#505058'); }
   else if (type === 'aps') { R(-4, -1, 9, 2, '#1e1e22'); R(-3, 1, 2, 3, '#5a3a20'); R(-6, 0, 2, 1, '#5a3a20'); }
@@ -3714,7 +3871,7 @@ function drawWeaponShape(type) {
   else if (type === 'molotov') { R(-3, -1, 5, 3, '#3a6a3a'); R(2, 0, 2, 1, '#c8a060'); R(4, 0, 1, 1, '#ff8a20'); }
 }
 function drawItem(it) {
-  ctx.save(); ctx.translate(sn(it.x), sn(it.y)); ctx.rotate(it.rot); drawWeaponShape(it.type); ctx.restore();
+  ctx.save(); ctx.translate(sn(it.x), sn(it.y)); ctx.rotate(it.rot); drawWeaponShape(it.type, it.wb); ctx.restore();
   if (!it.flying && Math.sin(time * 6 + it.x) > 0.85) { ctx.fillStyle = '#fff'; ctx.fillRect(sn(it.x), sn(it.y) - 4, 1, 1); }
 }
 function drawCursor() {
@@ -3785,7 +3942,7 @@ function render() {
   if (bw > 0 && bh > 0) { ctx.drawImage(levelCanvas, bx, by, bw, bh, bx, by, bw, bh); ctx.drawImage(decal, bx, by, bw, bh, bx, by, bw, bh); }
   if (track) drawTrack();
   const vis = o => { const m = o.boss ? 80 : 24; return o.x > view.x - m && o.x < view.x + W + m && o.y > view.y - m && o.y < view.y + H + m; };
-  for (const c of corpses) if (vis(c)) { if (c.hydra) drawHydra(c, true); else if (c.big) drawBig(c, true); else if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, c.head ? 'headonly' : 'dead' + (c.v || 0) + (c.nohead ? 'x' : c.crush ? 'c' : c.eyes ? 'e' : c.loll ? 't' : ''), true, c.scale); if (c.cut || c.pin || c.hole) drawWound(c);  if (c.sink > 0) drawSunk(c); }
+  for (const c of corpses) if (vis(c)) { if (c.part !== undefined) drawPart(c); else if (c.hydra) drawHydra(c, true); else if (c.big) drawBig(c, true); else if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, c.head ? 'headonly' : 'dead' + (c.v || 0) + (c.nohead ? 'x' : c.crush ? 'c' : c.eyes ? 'e' : c.loll ? 't' : ''), true, c.scale); if (c.cut || c.pin || c.hole) drawWound(c);  if (c.sink > 0) drawSunk(c); }
   drawGear(vis);
   for (const q of pools) drawPool(q);
   for (const b of blasts) if (vis(b.c)) {   // about to blow
@@ -3828,6 +3985,7 @@ function render() {
     const n = Math.max(1, Math.ceil(dist(b.px, b.py, b.x, b.y) / 1.5));
     for (let k = 0; k <= n; k++) ctx.fillRect(Math.round(b.px + (b.x - b.px) * k / n), Math.round(b.py + (b.y - b.py) * k / n), 1, 1);
   }
+  drawDebris();
   for (const q of particles) { ctx.fillStyle = q.col; ctx.fillRect(Math.round(q.x), Math.round(q.y), q.size, q.size); }
   ctx.setTransform(RES, 0, 0, RES, 0, 0);
   renderLighting();
