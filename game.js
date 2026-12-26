@@ -305,11 +305,11 @@ function loadSection(li, si, carry) {
   lights = b.lights.map(l => Object.assign({ cur: l.i, ft: 0, on: true }, l));
   emitters = b.emitters.map(e => Object.assign({ t: Math.random() * 3 }, e));
   triggers = b.triggers;
-  const tied = !!b.start.tied && !tiedDone; vip = npcs.find(n => n.vip) || null;
+  const tied = !!b.start.tied && !tiedDone; vip = npcs.find(n => n.vip) || null; if (vip && vip.free && carry.vgun) { vip.gun = carry.vgun; vip.ammo = carry.vammo; }
   player = { x: b.start.x, y: b.start.y, r: 4.5, ang: b.start.ang || 0, weapon: carry.weapon, ammo: carry.ammo,
     alive: true, cd: 0, swing: 0, walk: 0, flash: 0, tied, cuts: 0, shield: !hard || !!carry.shield, safe: 0, wound: null, passed: null, tox: 0, stomp: null, sink: 0, trap: 0 };
   armBoss(b, reach); assignJobs(reach); for (let k = 0; k < 30; k++) crowd(3);
-  sectionStart = { score, weapon: carry.weapon, ammo: carry.ammo, shield: !!carry.shield };
+  sectionStart = { score, weapon: carry.weapon, ammo: carry.ammo, shield: !!carry.shield, vgun: carry.vgun, vammo: carry.vammo };
   buildLevelCanvas();
   decal = document.createElement('canvas'); decal.width = mw * T; decal.height = mh * T; dctx = decal.getContext('2d');
   bmw = Math.ceil(mw * T / 4); bmh = Math.ceil(mh * T / 4); bloodMap = new Uint8Array(bmw * bmh);
@@ -628,16 +628,65 @@ function updateGoal() {
   if (!cleared && enemies.every(e => !e.alive || hidden(e) || e.kind === 'hidra')) {   // whatever still sleeps in the water may stay there
      cleared = true; AudioSys.sfx('clear'); }
 }
+// ----- the VIP: no soldier, but he does not just walk behind. He looks for a gun on the floor, shoots while it has rounds, hits whoever comes too close
+const VIP_GUNS = it => { const w = WEAP[it.type]; return !it.flying && w && w.gun && it.ammo > 0 && it.type !== 'ray' && it.type !== 'flare'; };
+function heroBetween(n, tg, td) {
+  const p = player, ux = (tg.x - n.x) / (td || 1), uy = (tg.y - n.y) / (td || 1), rx = p.x - n.x, ry = p.y - n.y, along = rx * ux + ry * uy;
+  return p.alive && along > 0 && along < td + 12 && Math.abs(rx * uy - ry * ux) < p.r + 5;
+}
+function vipSeek(n, d) {   // picks the nearest loaded gun, not far from the hero, and never the one the hero needs himself
+  if (n.gun) { n.want = null; return; }
+  const risk = n.tg ? (n.hp <= 2 ? 2 : 4) : 13;   // somebody is looking at him: only a gun a few steps away is worth it
+  if (n.want && items.includes(n.want) && VIP_GUNS(n.want) && d < 150 && n.path.length < risk) return;
+  n.want = null; if (d > 130) return;
+  const p = player, dry = !p.weapon || !WEAP[p.weapon].gun || !(p.ammo > 0), at = (o, it) => dist(o.x, o.y, it.x, it.y);
+  const l = items.filter(it => VIP_GUNS(it) && !(it.vipNo > time) && at(n, it) < 130 && at(p, it) < 130 && !(dry && at(p, it) < Math.max(40, at(n, it)))).sort((a, b) => at(n, a) - at(n, b)).slice(0, 3);
+  for (const it of l) { const path = findPath(n, it.x, it.y); if (path && path.length < risk) { n.want = it; n.path = path; n.wantT = 0; return; } if (!path || path.length > 12) it.vipNo = time + 3; }
+}
+function vipFetch(n, tg, dt) {
+  const it = n.want; if (!items.includes(it)) { n.want = null; return; }
+  if (dist(n.x, n.y, it.x, it.y) < 11) { n.gun = it.type; n.ammo = it.ammo; n.want = null; n.burst = 0; n.shot = 0.5; items.splice(items.indexOf(it), 1); AudioSys.sfx('pickup'); return; }
+  if ((n.wantT += dt) > 4) { it.vipNo = time + 6; n.want = null; return; }   // cannot get to it
+  const mid = i => [(i % mw) * T + 8, ((i / mw) | 0) * T + 8];
+  while (n.path.length && dist(n.x, n.y, ...mid(n.path[0])) < 4) n.path.shift();
+  const [gx, gy] = n.path.length ? mid(n.path[0]) : [it.x, it.y]; stepToward(n, gx, gy, 104 * dt); n.ang = turnTo(n.ang, Math.atan2(gy - n.y, gx - n.x), dt * 10);
+}
+function vipShoot(n, tg, td, lined, dt) {   // slow to aim, a shaky hand, short bursts
+  const w = WEAP[n.gun], a = Math.atan2(tg.y - n.y, tg.x - n.x); n.ang = n.want ? n.ang : turnTo(n.ang, a, dt * 7); n.shot = (n.shot || 0) - dt;
+  if (n.shot > 0 || lined || n.want || td > w.range || Math.abs(angDiff(n.ang, a)) > 0.2) return;
+  if (!(n.burst > 0)) n.burst = w.burst ? randi(2, 4) : 1;
+  n.burst--; n.ammo--; n.faction = 'vip'; shoot(n, n.gun, a + rand(-0.13, 0.13), false); n.flash = 0.05;
+  n.shot = n.burst > 0 && n.ammo > 0 ? w.ecd[1] * 1.2 : rand(0.8, 1.4) + (w.ecd[0] > 0.8 ? 0.4 : 0);
+}
 function vipAI(n, dt) {
   if (!n.free) { n.ang = turnTo(n.ang, n.baseAng + Math.sin(time * 0.4) * 0.3, dt * 2); return; }
   const p = player, d = dist(n.x, n.y, p.x, p.y);
-  if (n.gun) {   // he picked up a pistol on the way and is not shy about it
-    n.gcd = (n.gcd || 0) - dt; if (n.gcd <= 0) { n.gcd = 0.3; n.tg = enemies.filter(e => e.alive && !hidden(e) && e.state !== 'idle' && e.down <= 0 && dist(n.x, n.y, e.x, e.y) < 120 && los(n.x, n.y, e.x, e.y)).sort((a, b) => dist(n.x, n.y, a.x, a.y) - dist(n.x, n.y, b.x, b.y))[0]; }
-    if (n.tg && n.tg.alive) { const a = Math.atan2(n.tg.y - n.y, n.tg.x - n.x); n.ang = turnTo(n.ang, a, dt * 9); n.shot = (n.shot || 1) - dt; const lineHero = dist(p.x, p.y, n.x, n.y) < dist(n.tg.x, n.tg.y, n.x, n.y) && Math.abs(angDiff(a, Math.atan2(p.y - n.y, p.x - n.x))) < 0.35; if (n.shot <= 0 && !lineHero && Math.abs(angDiff(n.ang, a)) < 0.2) { n.shot = rand(0.9, 1.5); if (!(n.ammo > 0)) { n.ammo = WEAP[n.gun].mag; n.shot = RELOAD[n.gun] || 2; AudioSys.sfx('click'); return; } n.ammo--; n.faction = 'vip'; shoot(n, n.gun, n.ang, false); n.flash = 0.05; } }
-  } else { const it = items.find(i => !i.flying && WEAP[i.type].gun && i.type !== 'ray' && dist(i.x, i.y, n.x, n.y) < 12); if (it && L.riot) { n.gun = it.type; n.ammo = it.ammo; items.splice(items.indexOf(it), 1); AudioSys.sfx('pickup'); } }
-  n.flash -= dt;
+  n.flash -= dt; if (n.swing > 0) n.swing -= dt; n.fist = (n.fist || 0) - dt;
+  if (n.gun && !(n.ammo > 0)) {   // no spare magazines for him either: the empty gun goes on the floor and he looks for another one
+    const it = mkItem(n.gun, n.x, n.y, 0), a = n.ang + rand(1, 2); it.vx = Math.cos(a) * 60; it.vy = Math.sin(a) * 60; it.spin = 8; items.push(it); n.gun = null; AudioSys.sfx('click');
+  }
+  n.gcd = (n.gcd || 0) - dt;
+  if (n.gcd <= 0) {
+    n.gcd = 0.25; const old = n.tg, far = e => dist(n.x, n.y, e.x, e.y);
+    n.tg = enemies.filter(e => e.alive && !hidden(e) && e.state !== 'idle' && e.down <= 0 && far(e) < 135 && los(n.x, n.y, e.x, e.y)).sort((a, b) => far(a) - far(b))[0] || null;
+    if (n.tg && n.tg !== old) { n.shot = Math.max(n.shot || 0, rand(0.35, 0.7)); n.burst = 0; }
+    vipSeek(n, d);
+  }
+  const tg = n.tg && n.tg.alive && n.tg.down <= 0 ? n.tg : null, td = tg ? dist(n.x, n.y, tg.x, tg.y) : 1e9;
+  if (tg && !tg.boss && td < n.r + tg.r + 7 && n.fist <= 0) {   // somebody is on top of him: a fist or the butt of the gun
+    const a = Math.atan2(tg.y - n.y, tg.x - n.x); n.ang = a; n.fist = rand(0.9, 1.4); n.swing = n.bash = 0.14; AudioSys.sfx('swing');
+    if (!blocked(tg, a)) { if (Math.random() < 0.6) knockDown(tg, a); else { tg.stun = Math.max(tg.stun || 0, 0.35); AudioSys.sfx('punch'); } }
+  }
+  const lined = tg && n.gun && heroBetween(n, tg, td);
+  if (tg && n.gun) vipShoot(n, tg, td, lined, dt);
   const bb = theBoss(), hide = bb && bb.state !== 'idle' && d < 190; if (hide && los(n.x, n.y, bb.x, bb.y)) { const a = Math.atan2(n.y - bb.y, n.x - bb.x); for (const o of [0, 0.7, -0.7, 1.4, -1.4]) if (tryMove(n, a + o, 80 * dt)) { n.walk += 80 * dt * 0.16; break; } }   // the big one is not his business: he keeps out of the way
-  if (d > 26 && !hide) { const s = Math.min(112, 60 + d) * dt, a0 = n.ang; if (los(n.x, n.y, p.x, p.y) && d < 60 && clearRun(n, p.x, p.y)) { stepToward(n, p.x, p.y, s); if (!n.tg) n.ang = turnTo(a0, Math.atan2(p.y - n.y, p.x - n.x), dt * 8); } else { followFlow(n, s); if (n.tg && n.tg.alive) n.ang = a0; } n.stuck = 0; }
+  if (!hide && n.want) vipFetch(n, tg, dt);
+  else if (!hide && tg && n.gun && d < (n.hp > 2 ? 70 : 34)) {   // shoots on the move: back from somebody close, else from side to side; badly hurt he stays with the hero
+    const a = Math.atan2(tg.y - n.y, tg.x - n.x), v = 62 * dt; n.side = n.side || (Math.random() < 0.5 ? 1 : -1);
+    if (td < 45) { if (!tryMove(n, a + Math.PI, v)) tryMove(n, a + 1.8 * n.side, v); n.walk += v * 0.16; }
+    else { n.sideT = (n.sideT || 0) - dt; if (n.sideT <= 0 && !lined) { n.sideT = rand(0.4, 1); n.side *= -1; } if (!tryMove(n, a + 1.57 * n.side, v)) n.side *= -1; n.walk += v * 0.16; }
+  }
+  else if (d > 26 && !hide) { const s = Math.min(112, 60 + d) * dt, a0 = n.ang; if (los(n.x, n.y, p.x, p.y) && d < 60 && clearRun(n, p.x, p.y)) { stepToward(n, p.x, p.y, s); if (!tg) n.ang = turnTo(a0, Math.atan2(p.y - n.y, p.x - n.x), dt * 8); } else { followFlow(n, s); if (tg) n.ang = a0; } }
   if (hitsWall(n.x, n.y, n.r)) { const g = freeNear(n); if (g) { n.x = g.x; n.y = g.y; } }
 }
 function cagedAI(n, dt) {   // prisoners: on the bunk, pacing the cell, or hanging on the bars when somebody walks by
@@ -1785,7 +1834,7 @@ const opened = (sv, li) => {
 const isOpen = (sv, li, si) => !!(opened(sv, li) >> si & 1);
 function writeSave(li, si, carry) {
   try {
-    const old = readSave(), open = LEVELS.map((_, i) => opened(old, i)), kit = { weapon: carry.weapon || 'knife', ammo: carry.ammo || 0, shield: !!carry.shield }; open[li] |= 1 << si;
+    const old = readSave(), open = LEVELS.map((_, i) => opened(old, i)), kit = { weapon: carry.weapon || 'knife', ammo: carry.ammo || 0, shield: !!carry.shield, vgun: carry.vgun, vammo: carry.vammo }; open[li] |= 1 << si;
     localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign({ li, si, open, load: Object.assign({}, old && old.load, { [li + '-' + si]: kit }) }, kit)));
   } catch (e) { /* private mode etc. */ }
 }
@@ -1843,7 +1892,7 @@ function startGame(li, si, fresh) {
   const sv = readSave(), kit = !fresh && sv ? (sv.load && sv.load[li + '-' + si]) || (sv.li === li && sv.si === si ? sv : null) : null;
   AudioSys.startMusic();
   score = 0; saveOn = true; tiedDone = li > 0 || si > 0;
-  loadSection(li, si, kit ? { weapon: kit.weapon, ammo: kit.ammo, shield: kit.shield } : { weapon: 'knife', ammo: 0 });
+  loadSection(li, si, kit ? { weapon: kit.weapon, ammo: kit.ammo, shield: kit.shield, vgun: kit.vgun, vammo: kit.vammo } : { weapon: 'knife', ammo: 0 });
 }
 function restart() {
   if (phase === 'title' || phase === 'trans') return;
@@ -3171,7 +3220,7 @@ function update(dt) {
   updateGoal();
   if (phase === 'play' && cleared && player.alive && !player.tied) for (const t of triggers) {
     if (player.x < t.x || player.y < t.y || player.x > t.x + t.w || player.y > t.y + t.h) continue;
-    const carry = { weapon: player.weapon, ammo: player.ammo, shield: player.shield };
+    const carry = { weapon: player.weapon, ammo: player.ammo, shield: player.shield }; if (vip && vip.gun) { carry.vgun = vip.gun; carry.vammo = vip.ammo; }
     if (sectionIdx + 1 < LEVELS[levelIdx].sections) { AudioSys.sfx('pickup'); transition(() => loadSection(levelIdx, sectionIdx + 1, carry)); }
     else if (levelIdx + 1 < LEVELS.length) transition(() => { tiedDone = true; loadSection(levelIdx + 1, 0, { weapon: 'knife', ammo: 0 }); });
     else { phase = 'end'; showMsg('END OF DEMO', `SCORE ${score} · [R]`); }
