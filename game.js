@@ -630,52 +630,9 @@ function discharge(e) {
   for (let k = 0; k < 9; k++) { let a = k / 9 * TAU + rand(-0.3, 0.3), x = e.x, y = e.y; for (let j = 0; j < ZAP_R / 2; j++) { a += rand(-0.7, 0.7); x += Math.cos(a) * 2; y += Math.sin(a) * 2; if (opaqueAt(x, y)) break; particles.push({ x, y, vx: 0, vy: 0, life: rand(0.06, 0.2), col: j % 3 ? '#bfe0ff' : '#ffffff', size: 1 }); } }
   for (const o of [player, ...enemies, ...npcs]) if (o !== e && o.alive && !o.tied && !o.caged && !hidden(o) && dist(e.x, e.y, o.x, o.y) < ZAP_R + 2 && los(e.x, e.y, o.x, o.y)) { const a = Math.atan2(o.y - e.y, o.x - e.x); if (o === player) killPlayer(a, 'fire'); else if (o.human !== undefined) killNpc(o, a, false); else hurt(o, a, 'melee', false); }
 }
-// ---- soldiers who block the door of their compartment and shoot over it, one at a time
-let forts = [];
-const inRoom = (R, o) => o.x >= R.x * T && o.x < (R.x + R.w) * T && o.y >= R.y * T && o.y < (R.y + R.h) * T;
 function enemyShot(e) {   // two pistols: left, right, left
   if (!e.dual) { shoot(e, e.weapon, e.ang, false); e.ammo--; return; }
   e.hand = e.hand ? 0 : 1; const s = e.hand ? 3 : -3, x = e.x, y = e.y, nx = x - Math.sin(e.ang) * s, ny = y + Math.cos(e.ang) * s; if (!opaqueAt(nx, ny)) { e.x = nx; e.y = ny; } shoot(e, e.weapon, e.ang, false); e.x = x; e.y = y; e.ammo--;
-}
-function fortHit(pr, n) {
-  if (pr.gone) return; pr.hp -= n; if (pr.hp > 0) return;
-  shatter(pr.art, ART_PAD, ART_PAD, pr.x, pr.y, player.x, player.y); const i = pr.x + pr.y * mw; pr.gone = true; propGrid[i] = -1; block[i] = 0; flowTimer = 0; lightCache.clear(); AudioSys.sfx('crack'); AudioSys.sfx('thud'); shake = Math.max(shake, 3);
-}
-function updateForts(dt) {
-  if (!forts.length || !player.alive) return;
-  forts.forEach((R, i) => {
-    if (R.open) return; const men = enemies.filter(e => e.alive && e.room === i && e.weapon && WEAP[e.weapon].gun && inRoom(R, e)), fit = men.filter(e => e.down <= 0 && e.stun <= 0);
-    if (!men.length || inRoom(R, player) || R.pr && R.pr.gone) { R.open = true; R.up = null; return; }
-    const cx = R.dx * T + 8, cy = R.dy * T + 8;
-    if (R.st === 'calm') { if (men.some(e => e.state !== 'idle')) { R.st = 'build'; R.t = ez(0.8, 1.5) + rand(0, 0.7); R.up = fit[0]; for (const e of men) { e.state = 'alert'; e.job = null; } AudioSys.sfx('shout'); } return; }
-    if (R.st === 'build') {   // the moment to storm in
-      if (!R.up || !fit.includes(R.up)) { R.up = fit[0]; if (!R.up) return; }
-      R.t -= dt; if (Math.random() < 0.25) particles.push({ x: cx + rand(-6, 6), y: cy - rand(2, 10), vx: rand(-20, 20), vy: rand(-12, 12), life: 0.3, col: '#8a6a48', size: 1 }); R.kn = (R.kn || 0) - dt; if (R.kn <= 0) { R.kn = 0.35; AudioSys.sfx('thud'); }
-      if (R.t > 0 || [player, ...enemies, ...npcs].some(o => o.alive && Math.abs(o.x - cx) < 13 && Math.abs(o.y - cy) < 13)) return;
-      const pr = { type: 'barikada', x: R.dx, y: R.dy, hits: 0, broken: false, live: true, hp: ez(14, 10) }; propArt(pr); liveProps.push(pr); propGrid[R.dx + R.dy * mw] = liveProps.length - 1; block[R.dx + R.dy * mw] = 1; flowTimer = 0; R.pr = pr; R.st = 'shut'; R.ph = 'hide'; R.t = rand(0.2, 0.7); AudioSys.sfx('thud'); AudioSys.sfx('chop'); return;
-    }
-    R.t -= dt;
-    if (R.ph === 'hide') { if (R.t > 0) return; const l = fit.filter(e => !(e.reload > 0) && e.ammo > 0); if (!l.length) { R.t = 0.2; return; } R.up = l[++R.k % l.length]; R.ph = 'peek'; R.t = 3; R.seen = R.wait = 0; const b = WEAP[R.up.weapon].burst; R.shots = b ? randi(b[0], b[1]) * (R.up.dual ? 2 : 1) : 1; }
-    else if (R.t <= 0 || R.shots <= 0 || !fit.includes(R.up) || R.up.ammo <= 0) { R.up = null; R.ph = 'hide'; R.t = R.after || rand(0.4, 1) * ez(1, 1.5); R.after = 0; }
-  });
-}
-function fortAI(e, dt) {
-  const R = forts[e.room]; if (!R || R.open || R.st === 'calm' || !e.weapon || !WEAP[e.weapon].gun || !inRoom(R, e)) return false;
-  const p = player, up = R.up === e, below = R.dy > R.y, k = enemies.filter(o => o.alive && o.room === e.room && inRoom(R, o)).indexOf(e);
-  const gx = up ? R.dx * T + 8 : (R.x + (k % 2 ? R.w - 0.5 : 0.5)) * T, gy = (below ? R.y + R.h - 0.5 : R.y + 0.5) * T + (up ? 0 : below ? -2 : 2), d = dist(e.x, e.y, gx, gy);
-  e.state = 'alert'; e.target = p; if (d > 1.5) stepToward(e, gx, gy, Math.min(d, 92 * dt));
-  const toP = Math.atan2(p.y - e.y, p.x - e.x), dP = dist(e.x, e.y, p.x, p.y), sees = p.alive && dP < 200 && los(e.x, e.y, p.x, p.y), door = Math.atan2(R.dy * T + 8 - e.y, R.dx * T + 8 - e.x);
-  e.ang = turnTo(e.ang, sees && up ? toP : up ? door + Math.sin(time * 3 + e.seed) * 0.5 : door, dt * 10);
-  if (e.reload > 0) { e.reload -= dt; if (e.reload <= 0) { e.ammo = WEAP[e.weapon].mag * (e.dual ? 2 : 1); AudioSys.sfx('click'); } return true; }
-  if (!up) { if (e.ammo < WEAP[e.weapon].mag * 0.35) startReload(e); return true; }
-  if (R.st !== 'shut' || d > 4) return true;
-  if (sees) {
-    R.seen += dt; const w = WEAP[e.weapon]; if (R.seen < ez(0.24, 0.5) || e.cd > 0 || Math.abs(angDiff(e.ang, toP)) > 0.2) return true;
-    enemyShot(e); R.shots--; e.cd = rand(w.ecd[0], w.ecd[1]) * (e.dual ? 0.5 : 1);
-  } else if ((R.wait += dt) > ez(1.4, 2) && R.nades > 0 && dist(p.x, p.y, R.dx * T + 8, R.dy * T + 8) < 66 && !L.weapon) {   // somebody breathes beside the door: a grenade over the barricade, and heads down
-    R.nades--; const s = below ? 1 : -1; throwObj(e, 'grenade', R.dx * T + 8 + clamp(p.x - R.dx * T - 8, -22, 22), R.dy * T + 8 + s * 26, false); AudioSys.sfx('shout'); R.after = 2; R.t = 0;
-  }
-  return true;
 }
 // ---- the missile in the last wagon. Hit it and there is no train any more
 const rocketDist = (x, y) => { const w = L.weapon; return Math.hypot(x - clamp(x, w.x * T, (w.x + w.w) * T), y - clamp(y, w.y * T, (w.y + w.h) * T)); };
@@ -814,7 +771,7 @@ function loadGear(b) {
   gates = (b.gates || []).map(g => Object.assign({ open: false, s: 0 }, g)); levers = (b.levers || []).map(l => Object.assign({ on: false }, l)); traps = (b.traps || []).map(t => Object.assign({ shut: false }, t));
   for (const g of gates) for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) block[g.x + i + (g.y + j) * mw] = g.open ? 0 : g.shelf ? 2 : 1;
   weak = new Map((b.weak || []).map(w => [w.x + w.y * mw, Object.assign({ hp: 5 }, w)]));
-  riotOn = !!b.riot; alarmCd = 0; fuel = (b.fuel || []).map(q => ({ x: q.x, y: q.y })); bombs = []; debris = []; holes = new Set(); craters = new Map(); forts = (b.rooms || []).map(r => Object.assign({ st: 'calm', open: false, t: 0, k: 0, nades: ez(2, 1) }, r)); if (L.weapon) L.weapon = Object.assign({}, L.weapon);
+  riotOn = !!b.riot; alarmCd = 0; fuel = (b.fuel || []).map(q => ({ x: q.x, y: q.y })); bombs = []; debris = []; holes = new Set(); craters = new Map(); if (L.weapon) L.weapon = Object.assign({}, L.weapon);
 }
 const inView = (o, pad = 40) => o.x > view.x - pad && o.x < view.x + W + pad && o.y > view.y - pad && o.y < view.y + H + pad;
 function splash(x, y, col) { for (let k = 0; k < 22; k++) { const a = Math.random() * TAU, v = rand(15, 85); particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 15, life: rand(0.15, 0.5), col: k % 4 ? col : '#a8c0b8', size: k % 3 ? 1 : 2 }); } }
@@ -1796,8 +1753,8 @@ function buildLevelCanvas() {
   const isFloorPx = (x, y) => !isWall(Math.floor(x / T), Math.floor(y / T));
   for (const d of L.decor) { const f = DECOR[d.type]; if (f) f(g, d.x, d.y, mkRng(d.x * 73 + d.y * 151 + 1), isFloorPx); }
   for (const p of liveProps) if (!p.art && !p.gone) PROPS[p.type].draw(g, p.x * T, p.y * T, mkRng(p.x * 977 + p.y * 331 + 7), p.v);   // flat things first
-  for (const p of liveProps) if (p.under && !p.live) g.drawImage(p.under, p.x * T - ART_PAD, p.y * T - ART_PAD);
-  for (const p of liveProps) if (p.art && !p.live) g.drawImage(p.art, p.x * T - ART_PAD, p.y * T - ART_PAD);
+  for (const p of liveProps) if (p.under) g.drawImage(p.under, p.x * T - ART_PAD, p.y * T - ART_PAD);
+  for (const p of liveProps) if (p.art) g.drawImage(p.art, p.x * T - ART_PAD, p.y * T - ART_PAD);
   drawWalls(px, rnd); drawCrowns(g, rnd); for (const w of weak.values()) drawWeak(px, w); drawHoles(px);
   levelCanvas = c;
 }
@@ -2623,7 +2580,7 @@ const PROP_FX = {
   plant: 'plant', crate: 'produce', sack: 'grain', hay: 'straw', cage: 'cage', carcass: 'meat', butcher: 'meat', tyre: 'rubber',
   tent: 'stuffing', bunk: 'stuffing', log: 'wood', stump: 'wood', boat: 'wood', tree: 'wood', birch: 'wood', boulder: 'rock', campfire: 'embers', crane: 'metal', torpedo: 'metal', console: 'elec', washer: 'water', stall: 'rock', showerpost: 'water', boiler: 'embers', panel: 'panel', pump: 'pump', netfence: 'metal', tower: 'wood', steeltable: 'metal', sub: 'metal', reactor: 'metal',
   barrel: 'oil', barrelfire: 'embers', crystal: 'crystal', meteor: 'rock', rubble: 'rock', alienjar: 'slime', alienbody: 'slime',
-  barikada: 'wood', raketa: 'doom', lathe: 'metal', millstand: 'metal', engine: 'oil', testmotor: 'oil', workbench: 'wood', locker: 'metal', toolcart: 'metal', column: 'metal', gasbarrel: 'gas', fueltank: 'metal', acidvat: 'slime', ladle: 'embers', furnace: 'embers', mold: 'embers', pipestack: 'metal', cablereel: 'wood', honor: 'wood', embrion: 'slime', feeder: 'pump', pressframe: 'metal', majka: 'mother',
+  raketa: 'doom', lathe: 'metal', millstand: 'metal', engine: 'oil', testmotor: 'oil', workbench: 'wood', locker: 'metal', toolcart: 'metal', column: 'metal', gasbarrel: 'gas', fueltank: 'metal', acidvat: 'slime', ladle: 'embers', furnace: 'embers', mold: 'embers', pipestack: 'metal', cablereel: 'wood', honor: 'wood', embrion: 'slime', feeder: 'pump', pressframe: 'metal', majka: 'mother',
   hbed: 'feathers', gurney: 'metal', ivstand: 'water', optable: 'metal', traytable: 'metal', medcab: 'glassbox', anest: 'elec', wheelchair: 'metal', screen: 'stuffing', desk: 'wood', bookcase: 'paper', xray: 'elec', labbench: 'glassbox', centrifuge: 'metal', specimen: 'slime', glasswall: 'glassbox', morgue: 'metal', oxy: 'gas', ambulance: 'metal',
   berth: 'stuffing', sideberth: 'stuffing', teatable: 'wood', titan: 'embers', seat: 'stuffing', luggage: 'paper', mailcage: 'paper', ventbox: 'metal', airunit: 'metal', ziguli: 'metal', timber: 'wood', hvcab: 'elec', fanunit: 'metal', driverdesk: 'elec', kiosk: 'glassbox', platlamp: 'metal',
 };
@@ -2712,7 +2669,7 @@ function propHit(pr, x, y, ang, big) {
       if (pr.type === 'alienbody') { spray(['#c8b898', '#8aa88c', '#d8d0c0'], 14, 90, 0.6, true, 2); scatter('rag', 3, 12); scatter('cable', 1, 8); hole(); break; }   // plaster and rubber
       spray(['#60e080', '#b0ffc8', '#3a9c38'], 14, 90, 0.6, true, 2); scatter('slime', 4, 16); { scatter('glass', 3, 12); AudioSys.sfx('glass'); if (first) { killLight(); spillToxic(cx, cy); } } leak('slime', 5); break;
   }
-  pr.broken = true; if (pr.live) fortHit(pr, big ? 5 : 1);
+  pr.broken = true;
 }
 
 let goreAt = null;   // set while a fatality lands: the blood comes from there
@@ -2919,7 +2876,7 @@ function wreckNear(x, y, R, byPlayer) {
   const ok = (tx, ty) => tx >= 0 && ty >= 0 && tx < mw && ty < mh, tiles = [], walls = [], hitP = new Set();
   for (let ty = by - n; ty <= by + n; ty++) for (let tx = bx - n; tx <= bx + n; tx++) {
     if (!ok(tx, ty)) continue; const k = propGrid[tx + ty * mw];
-    if (k >= 0) { if (mid(tx, ty) < R + 10 && open(tx, ty)) { hitP.add(liveProps[k]); if (mid(tx, ty) < R * 0.9 && !(liveProps[k].live && liveProps[k].hp > 5) && (!TOUGH.has(liveProps[k].type) || L.weapon && L.weapon.done)) tiles.push([tx, ty, liveProps[k]]); } }
+    if (k >= 0) { if (mid(tx, ty) < R + 10 && open(tx, ty)) { hitP.add(liveProps[k]); if (mid(tx, ty) < R * 0.9 && (!TOUGH.has(liveProps[k].type) || L.weapon && L.weapon.done)) tiles.push([tx, ty, liveProps[k]]); } }
     else if (map[ty][tx] === '#' && mid(tx, ty) < R * 0.55 + 9 && open(tx, ty)) walls.push([tx, ty]);
   }
   if (L.weapon && L.weapon.done && !L.weapon.torn) { L.weapon.torn = true; const w = L.weapon; for (let j = w.y; j < w.y + w.h; j++) for (let i = w.x; i < w.x + w.w; i++) { const pr = liveProps[propGrid[i + j * mw]]; if (pr && !tiles.some(q => q[0] === i && q[1] === j)) tiles.push([i, j, pr]); } }   // it goes all at once
@@ -3190,7 +3147,7 @@ function meleeProp(p, reach, heavy) {
     if (!pr) continue;
     if (!PROP_FX[pr.type]) return false; if (pr.type === 'majka') { motherHit(x, y, p.ang, BOSS_BLOW[blowW] || BOSS_BLOW.none); shake = Math.max(shake, 1); return true; }
     if (pr.type === 'raketa') { AudioSys.sfx('clank'); return true; }   // a blade only scratches it
-    propHit(pr, x, y, p.ang + Math.PI, heavy); if (pr.live && !heavy) fortHit(pr, blowW === 'axe' ? 4 : 2);
+    propHit(pr, x, y, p.ang + Math.PI, heavy);
     AudioSys.sfx(heavy ? 'thud' : 'punch'); shake = Math.max(shake, heavy ? 2 : 1); makeNoise(p.x, p.y, 70);
     return true;
   }
@@ -3432,7 +3389,6 @@ function updateEnemies(dt) {
     if (e.leap) { updateLeap(e, dt); continue; }
     if (e.trick) { updateTrick(e, dt); continue; }
     if (fires.length && !e.fireproof && fireDanger(e.x, e.y) > 0) { if (e.state === 'idle') { e.state = 'hunt'; continue; } fleeFire(e, (e.dog ? 130 : 90) * dt); }
-    if (e.room !== undefined && fortAI(e, dt)) continue;
     if (unarmedAI(e, dt, dist(e.x, e.y, p.x, p.y))) continue;
     // choose a target: the player first, otherwise the other faction
     const dP = dist(e.x, e.y, p.x, p.y), toP = Math.atan2(p.y - e.y, p.x - e.x);
@@ -3623,8 +3579,7 @@ function updateBullets(dt) {
       const ang = Math.atan2(b.vy, b.vx); atkNow = b.atk || null;
       if (tix !== b.lt) {   // crossing a low prop: half the time the bullet clips it (and flies on)
         b.lt = tix; const pr = propAt(b.x, b.y);
-        if (pr && pr.live) { if (dist(b.shooter.x, b.shooter.y, pr.x * T + 8, pr.y * T + 8) > 27 && Math.random() < 0.55) { propHit(pr, b.x, b.y, ang, false); b.life = 0; break; } }   // over it if you stand right behind it, into it if you do not
-        else if (pr && PROPS[pr.type].block === 1 && (/^(alienjar|pump|panel|feeder|gasbarrel|acidvat|embrion)$/.test(pr.type) || Math.random() < 0.5)) propHit(pr, b.x, b.y, ang, false);
+        if (pr && PROPS[pr.type].block === 1 && (/^(alienjar|pump|panel|feeder|gasbarrel|acidvat|embrion)$/.test(pr.type) || Math.random() < 0.5)) propHit(pr, b.x, b.y, ang, false);
       }
       for (const e of enemies) if (e.alive && e !== b.shooter && !hidden(e) && !(b.pierce && b.pierce.has(e)) && (dist(b.x, b.y, e.x, e.y) < e.r + 1 || e.kind === 'kentaur' && e.hx !== undefined && dist(b.x, b.y, e.hx, e.hy) < 9)) { if (blocked(e, ang)) { b.life = 0; break; } if (b.shooter && b.shooter.faction && b.shooter.faction !== e.faction) startWar(e.x, e.y, 260); hurt(e, ang, b.pierce ? 'harpoon' : 'gun', b.isPlayer, b.w); if (b.pierce) b.pierce.add(e); else b.life = 0; break; }
       if (b.life > 0 && !b.isPlayer && !b.shooter.vip && player.alive && dist(b.x, b.y, player.x, player.y) < player.r) { if (shotPlayer(b, ang)) b.life = 0; }
@@ -3801,7 +3756,7 @@ function update(dt) {
   updatePlayer(dt);
   flowTimer -= dt; if (flowTimer <= 0) { computeFlow(); flowTimer = 0.2; }
   updateEnemies(dt); updateNpcs(dt); crowd(); crowd();
-  if (player.alive) trackFeet(player); for (const e of enemies) if (e.alive && !e.dog) trackFeet(e); for (const n of npcs) if (n.alive && n.human) trackFeet(n); updateBullets(dt); updateThrows(dt); updateFlung(dt); updateForts(dt); updateRocket(dt); updateHazards(dt); updateGear(dt); updateBlasts(dt); updateFuel(dt); runBelts(dt); updatePools(dt); updateItems(dt); bossHelp(dt); updateTrain(dt); updateParticles(dt); updateDebris(dt); updateCorpses(dt); updateWorldFx(dt); if (redFlash > 0) redFlash -= dt;
+  if (player.alive) trackFeet(player); for (const e of enemies) if (e.alive && !e.dog) trackFeet(e); for (const n of npcs) if (n.alive && n.human) trackFeet(n); updateBullets(dt); updateThrows(dt); updateFlung(dt); updateRocket(dt); updateHazards(dt); updateGear(dt); updateBlasts(dt); updateFuel(dt); runBelts(dt); updatePools(dt); updateItems(dt); bossHelp(dt); updateTrain(dt); updateParticles(dt); updateDebris(dt); updateCorpses(dt); updateWorldFx(dt); if (redFlash > 0) redFlash -= dt;
   if (player.alive) {
     const [lx, ly] = lookLead(), tx = player.x + lx, ty = player.y + ly;
     const k = Math.min(1, dt * 8); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
@@ -4195,7 +4150,6 @@ function render() {
   const bx = clamp(Math.floor(view.x) - 8, 0, levelCanvas.width), by = clamp(Math.floor(view.y) - 8, 0, levelCanvas.height);
   const bw = Math.min(W + 17, levelCanvas.width - bx), bh = Math.min(H + 17, levelCanvas.height - by);
   if (bw > 0 && bh > 0) { ctx.drawImage(levelCanvas, bx, by, bw, bh, bx, by, bw, bh); ctx.drawImage(decal, bx, by, bw, bh, bx, by, bw, bh); }
-  for (const R of forts) if (R.pr && !R.pr.gone) for (const q of [R.pr.under, R.pr.art]) if (q) ctx.drawImage(q, R.pr.x * T - ART_PAD, R.pr.y * T - ART_PAD);
   if (track) drawTrack();
   const vis = o => { const m = o.boss ? 80 : 24; return o.x > view.x - m && o.x < view.x + W + m && o.y > view.y - m && o.y < view.y + H + m; };
   for (const c of corpses) if (vis(c)) { if (c.part !== undefined) drawPart(c); else if (c.hydra) drawHydra(c, true); else if (c.big) drawBig(c, true); else if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, c.head ? 'headonly' : 'dead' + (c.v || 0) + (c.nohead ? 'x' : c.crush ? 'c' : c.eyes ? 'e' : c.loll ? 't' : ''), true, c.scale); if (c.cut || c.pin || c.hole) drawWound(c);  if (c.sink > 0) drawSunk(c); }
@@ -4325,7 +4279,7 @@ loadSection(0, 0, { weapon: 'knife', ammo: 0 }); toTitle();
 requestAnimationFrame(frame);
 
 window.__game = { get hard() { return hard; }, set hard(v) { hard = v; }, killPlayer, solid, hold(v) { mouse.down = v; }, get riot() { return { riotOn, phaseTimer, vip, traps }; }, mkEnemy, killNpc, gear: () => ({ weak, hazards, gates, levers, traps, vip, globs, fuel, bombs }), pull: l => pullLever(l), groundAt, getSprite, lookFor, PAL,
-  get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires, liveProps, emitters, blasts, pools, bullets, corpses, flung }; }, get view() { return view; }, get forts() { return forts; }, explode, propHit, isWall, bodyIn, layDown,
+  get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires, liveProps, emitters, blasts, pools, bullets, corpses, flung }; }, get view() { return view; }, explode, propHit, isWall, bodyIn, layDown,
   goto(li, si) { tiedDone = true; loadSection(li, si, { weapon: 'knife', ammo: 0 }); },
   step(n, input) { for (let i = 0; i < n; i++) { if (input) input(i); if (hitstop > 0) hitstop -= 1 / 60; else update(1 / 60); } render(); drawUI(n / 60); }, get ui() { return { menuItems, menuSel, menuPage, paused, pauseSel, bannerT, msg }; },
   give(w, ammo) { player.weapon = w; player.ammo = ammo; },

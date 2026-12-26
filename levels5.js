@@ -26,7 +26,7 @@ function shell(m, x, n, f, ih = 7) {
 function joinCoach(m, x, y, ih = 7) { const c = y + 1 + (ih >> 1); m.carve(x - 1, c - 1, 4, 3, 'x'); for (let i = x - 2; i < x + 4; i++) for (let j = c - 1; j < c + 2; j++) m.res(i, j); }   // bellows between two coaches
 const openEnds = (m, c, ys, f) => { for (const x of [c.x + 4, c.x + c.L - 5]) for (const y of ys) { m.carve(x, y, 1, 1, f); m.res(x, y); m.res(x - 1, y); m.res(x + 1, y); } };
 // closed compartments on one side, the corridor with its runner on the other
-// kinds 'vojska' / 'stab': two soldiers (or an officer and a soldier) who block their door when it starts: see updateForts
+// kinds 'vojska' / 'stab': two soldiers (or an officer and a soldier) who wait inside
 function kupe(m, rng, x, n, kinds) {
   const c = shell(m, x, n, 'n'), y = c.y; m.wall(x + 5, y + 5, c.L - 10, 1); openEnds(m, c, [y + 6, y + 7], 'n');
   for (let k = 0; k < n; k++) {
@@ -34,7 +34,7 @@ function kupe(m, rng, x, n, kinds) {
     if (kd === 'kupe') { m.prop('berth', a, y + 1); m.prop('berth', a + 2, y + 1); m.prop('teatable', a + 1, y + 1); if (rng() < 0.4) m.prop('luggage', a + (rng() < 0.5 ? 0 : 2), y + 3); m.light((a + 1.5) * 16, (y + 2.8) * 16, 46, WARM, rng() < 0.3 ? 0.35 : 0.75, rng() < 0.2 ? 1 : 0); }
     else if (kd === 'vojska' || kd === 'stab') {
       m.prop('berth', a, y + 1); m.prop('berth', a + 2, y + 1); m.prop('teatable', a + 1, y + 1); m.light((a + 1.5) * 16, (y + 2.8) * 16, 46, WARM, 0.7, 0); for (let j = 3; j < 6; j++) for (let i = 0; i < 3; i++) m.res(a + i, y + j); m.res(a + 1, y + 6); m.res(a + 1, y + 7); m.deco('bottle', (a + 1) * 16 + 4, (y + 3) * 16);
-      const id = (m.rooms ||= []).push({ x: a, y: y + 1, w: 3, h: 4, dx: a + 1, dy: y + 5 }) - 1; for (const [q, i] of [[0.5, 0], [2.5, 1]]) m.enemies.push({ kind: kd === 'stab' && !i ? 'oficir' : 'vojnik', x: (a + q) * 16, y: (y + 3.5 + i * 0.6) * 16, ang: i ? Math.PI : 0, room: id });
+      for (const [q, i] of [[0.5, 0], [2.5, 1]]) m.enemies.push({ kind: kd === 'stab' && !i ? 'oficir' : 'vojnik', x: (a + q) * 16, y: (y + 3.5 + i * 0.6) * 16, ang: i ? Math.PI : 0, room: k });
     }
     else if (kd === 'arms') { m.prop('crate', a, y + 1); m.prop('locker', a + 1, y + 1); m.prop('locker', a + 2, y + 1); m.prop('crate', a, y + 2); m.light((a + 1.5) * 16, (y + 3) * 16, 40, COLD, 0.5, 1); }
     else if (kd === 'wc') { m.prop('toilet', a, y + 1); m.prop('sink', a + 2, y + 1); m.deco('puddle', (a + 1) * 16, (y + 3) * 16); m.light((a + 1.5) * 16, (y + 3) * 16, 40, COLD, 0.6, 1); }
