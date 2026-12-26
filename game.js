@@ -1570,7 +1570,8 @@ function getSprite(pal, wk, bl = 0) {
     else if (m === 'tank') { if (i) { limb(x1 - ux * 2, y1 - uy * 2, x1 + ux * 8, y1 + uy * 8, 0.9, '#8a7a4a'); disc(x1 + ux * 9, y1 + uy * 9, 1.6, '#3a3230'); } }
     else for (const s of [-1, 1]) { px(...at(2, s), '#5a6064'); px(...at(3, s), '#c8d0d4'); px(...at(4, s), '#eef2f4'); }
   }
-  if (wk === 'headonly') { faceUp(0, 0); for (const [x, y] of [[-6, -2], [-6, -1], [-6, 1], [-6, 2], [-7, 0], [-7, -1], [-7, 1], [-8, -1], [-8, 1], [-9, 0], [-9, 2]]) px(x, y, '#8a1010'); px(-7, 0, '#e8d8c0'); px(-6, 0, '#e8d8c0'); }
+  if (wk === 'headheld') faceUp(0, 0);
+  else if (wk === 'headonly') { faceUp(0, 0); for (const [x, y] of [[-6, -2], [-6, -1], [-6, 1], [-6, 2], [-7, 0], [-7, -1], [-7, 1], [-8, -1], [-8, 1], [-9, 0], [-9, 2]]) px(x, y, '#8a1010'); px(-7, 0, '#e8d8c0'); px(-6, 0, '#e8d8c0'); }
   else if (dead) {   // lying flat: legs toward -x, head flung toward +x
     const v = +wk[4] || 0, legs = pal.legs || '#1d1d22';
     const LG = [[[-4, -6], [-24, -9]], [[-4, 6], [-24, 10]], [[-4, -4], [-23, -2]], [[-4, 4], [-24, 2]], [[-4, -5], [-22, -12]], [[-4, 5], [-24, 1]]];
@@ -1589,6 +1590,7 @@ function getSprite(pal, wk, bl = 0) {
       blob(10, hy - 7, 25, hy + 7, (x, y) => ell(17, hy, 6.5, 5.4)(x, y) && (x * 7 + y * 5) % 11 !== 0, '#7a0c0c', { tex: (x, y) => ((x * 5 + y * 3) % 7 === 0 ? '#c03a34' : (x * 3 + y * 11) % 13 === 0 ? '#e4d4bc' : (x + y * 2) % 9 === 0 ? sh(pal.hair || '#3a2a20', 0) : pal.mech && (x * 3 + y * 7) % 10 === 0 ? '#7a8286' : null) });
       for (const [x, y] of [[25, -3], [27, 2], [22, 7], [14, -7], [26, 5]]) px(x, hy + y, '#8a1010');
     } else if (wk[5] === 't') { limb(12, 1, 14, 3, 2, pal.skin); faceUp(15, 6, 2); }   // the neck does not hold it any more
+    else if (wk[5] === 'h') limb(12, 0, 16, 0, 2, pal.skin);   // the head is drawn apart, in the hero's hands
     else if (wk[5] === 'e') faceUp(17, hy, 0, 'e');
     else faceUp(17, hy);
   } else {
@@ -2464,6 +2466,7 @@ const STOMPS = {
   kickoff: { hits: [0.26], len: 0.5, pose: 'kick', at: 'head', head: true, fan: true, snd: 'crack' }, stomp: { hits: [0.3], len: 0.6, pose: 'leg', at: 'head', crush: true },
   eyes:   { hits: [0.5], len: 0.7, pose: 'hold', at: 'crown', snd: 'stab', off: 8.5, eyes: true }, neck: { hits: [0.42], len: 0.64, pose: 'hold', snd: 'crack', dry: true, at: 'crown', loll: true },
   throat: { hits: [0.28], len: 0.62, pose: 'leg', at: 'neck', snd: 'crack', loll: true },
+  slam:   { hits: [0.46], len: 0.7, pose: 'hold', snd: 'crack', at: 'crown', off: 8.5 },   // lifted by the head, then the back of it on the floor, once
   // with something in the hand it is always that thing
   impale: { hits: [0.34], len: 0.74, pose: 'plunge', snd: 'stab', off: 7.5, hole: true }, twist: { hits: [0.46], len: 0.68, pose: 'hold', snd: 'crack', at: 'crown', loll: true, off: 11.5 },
   whip:   { hits: [0.17, 0.38], len: 0.54, pose: 'over', snd: 'crack', at: 'head', crush: true, off: 9 },
@@ -2478,14 +2481,14 @@ const STOMPS = {
   pin:    { hits: [0.22], len: 0.42, pose: 'aim', shot: true, pin: true }, burn: { hits: [0.2], len: 0.44, pose: 'aim', shot: true, burn: true },
 };
 const FATAL = {
-  none: ['kickoff', 'stomp', 'eyes', 'neck', 'throat'], knife: ['stabs', 'slit'], shank: ['stabs', 'slit'], cleaver: ['chops', 'behead', 'slit'], axe: ['split', 'behead', 'chops'],
+  none: ['kickoff', 'stomp', 'eyes', 'neck', 'throat', 'slam'], knife: ['stabs', 'slit'], shank: ['stabs', 'slit'], cleaver: ['chops', 'behead', 'slit'], axe: ['split', 'behead', 'chops'],
   bat: ['beat', 'golf'], pipe: ['impale', 'golf', 'beat'], baton: ['beat', 'choke'], pm: ['exec', 'twice'], tt: ['exec', 'twice'], aps: ['twice', 'riddle'], zipgun: ['exec'], ray: ['exec', 'twice'],
   shotgun: ['blast', 'butt'], aksu: ['riddle', 'butt'], ak47: ['riddle', 'butt'], ak74: ['riddle', 'butt'], pkm: ['riddle', 'butt'], rifle: ['exec', 'butt'], harpoon: ['pin'], crossbow: ['pin'], flare: ['burn'], wrench: ['twist', 'beat', 'golf'], torch: ['burn'], nailgun: ['twice', 'riddle'],
 };
 function startStomp(p, e) {
   const w = WEAP[p.weapon] || {}, empty = w.gun && p.ammo <= 0;
   let l = empty ? (w.len >= 12 ? ['butt', 'choke'] : ['whip', 'neck']) : FATAL[p.weapon] || FATAL.none;
-  if (e.dog) l = l.filter(k => !STOMPS[k].head && !['neck', 'choke', 'eyes', 'throat', 'twist'].includes(k));
+  if (e.dog) l = l.filter(k => !STOMPS[k].head && !['neck', 'choke', 'eyes', 'throat', 'twist', 'slam'].includes(k));
   if (!l.length) l = ['stomp'];
   if (l.length > 1) l = l.filter(k => k !== p.lastStomp);
   const kind = l[randi(0, l.length - 1)];
@@ -3310,6 +3313,7 @@ function drawActor(a, pal, wk, dead, scale) {
     else if (D.pose === 'stab') ctx.translate(post > pre ? 6 * post : -5 * pre, 0);
     else if (D.pose === 'over') { const up = 1 + 0.32 * pre * (end ? 0 : 1); ctx.rotate(post > pre ? 0.25 * post : -0.45 * pre); ctx.scale(up, up); ctx.translate(post > pre ? 5 * post : -3 * pre, 0); }
     else if (D.pose === 'swing') ctx.rotate(end ? 1.5 - 0.6 * (1 - post) : -1.5 * clamp(S.t / 0.16, 0, 1) + 1.6 * clamp((S.t - 0.18) / 0.06, 0, 1));
+    else if (S.kind === 'slam') ctx.translate(end ? 2 * post : -2.5 * slamLift(S), 0);
     else if (D.pose === 'hold') { const u = end ? post : clamp(S.t / h, 0, 1); ctx.translate(end ? 0 : -1 * u, 0); ctx.rotate(end ? 0.55 * post : Math.sin(S.t * 46) * 0.05 * u - 0.3 * u * u); }
     else if (D.pose === 'aim') ctx.translate(-2.5 * post, 0);
   }
@@ -3332,6 +3336,8 @@ function drawActor(a, pal, wk, dead, scale) {
     for (let t = -0.9; t <= 0.9; t += 0.11) ctx.fillRect(Math.round(a.x + Math.cos(a.ang + t) * r), Math.round(a.y + Math.sin(a.ang + t) * r), 1, 1);
   }
 }
+// how high the head is held, 0..1: slowly up, then down at once
+const slamLift = S => S.k ? 0 : S.t < 0.4 ? clamp((S.t - 0.1) / 0.2, 0, 1) : clamp(1 - (S.t - 0.4) / 0.06, 0, 1);
 // a pipe held upright in both fists, seen from above: long while it is lifted, short once it stands in the chest
 function drawPlunge(S) {
   const D = STOMPS[S.kind], h = D.hits[0], end = S.k > 0, up = end ? clamp((S.t - h - 0.22) / 0.16, 0, 1) * 0.6 : clamp(S.t / 0.2, 0, 1) * (S.t > h - 0.06 ? 0.4 : 1), L = 1.5 + 8 * up;   // pulled out again at the end
@@ -3476,6 +3482,7 @@ function stompLook(p) {
   if (D.pose === 'leg' || D.pose === 'kick') return w === 'none' ? 'balance' : w;
   if (D.pose === 'plunge') return 'plunge';
   if (S.kind === 'eyes') return 'gouge';
+  if (S.kind === 'slam') return 'grab';
   if (S.kind === 'neck') return S.k ? 'snap' : 'grab';
   return S.kind === 'choke' ? 'choke' : w;
 }
@@ -3546,7 +3553,9 @@ function render() {
   for (const n of npcs) if (n.alive && vis(n)) drawNpc(n);
   for (const e of enemies) if (e.alive && e.down > 0 && vis(e)) {
     if (e.dog) drawAnimal({ kind: 'rott', x: e.x, y: e.y, ang: e.ang, walk: 0 }, true);
-    else { const a0 = e.ang, u = Math.max(0, e.jolt || 0) / 0.12; e.ang += 0.16 * u * (e.joltD || 1); drawActor(e, e.pal, 'dead0', true, e.scale); e.ang = a0; }
+    else { const a0 = e.ang, u = Math.max(0, e.jolt || 0) / 0.12; e.ang += 0.16 * u * (e.joltD || 1); const S = player.stomp, up = S && S.e === e && S.kind === 'slam' ? slamLift(S) : 0; drawActor(e, e.pal, up ? 'dead0h' : 'dead0', true, e.scale);
+      if (up) { const k = e.scale || 1, d = (8.5 + 2.5 * up) * k; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(Math.round(e.x + Math.cos(e.ang) * 8.5 * k) - 3, Math.round(e.y + Math.sin(e.ang) * 8.5 * k) - 1, 6, 5); drawActor({ x: e.x + Math.cos(e.ang) * d, y: e.y + Math.sin(e.ang) * d, ang: e.ang, blood: e.blood }, e.pal, 'headheld', true, k * (1 + 0.3 * up)); }
+      e.ang = a0; }
     if (e.sink > 0.04) drawSunk(e);
     if (e.held > 0) continue;
     ctx.fillStyle = '#ffe060';
