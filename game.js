@@ -130,7 +130,7 @@ function lookFor(kind, seed) {
   if (L.cap) o.capc = pick(r, L.cap);
   o.head = pick(r, L.head);
   o.shades = r() < (L.shades || 0); o.chain = r() < (L.chain || 0); o.tel = r() < (L.tel || 0);
-  o.braces = L.braces; o.apron = L.apron; o.beard = L.beard && r() < 0.7; o.glow = L.glow; o.claw = L.claw; o.tag = L.tag; o.mech = L.mech; o.dirt = L.dirt; o.leather = L.apron2; o.zebra = L.zebra; o.vest = L.vest; if (L.legs) o.legs = L.legs;
+  o.braces = L.braces; o.apron = L.apron; o.beard = L.beard && r() < 0.7; o.glow = L.glow; o.claw = L.claw; o.tag = L.tag; o.mech = L.mech; o.dirt = L.dirt; o.leather = L.apron2; o.zebra = L.zebra; o.vest = L.vest; o.glove = L.glove; const et = ETYPES[kind]; o.oil = !!et && !!et.robo; o.blades = !!et && et.weapons.includes('claw') && (!et.boss || kind === 'kapetan'); if (L.legs) o.legs = L.legs;
   o.skin = pick(r, ['#d8a47c', '#e0b090', '#c89070', '#d0a080']);
   if (L.glove) o.skin = L.glove;
   return (looksCache[key] = o);
@@ -989,7 +989,7 @@ let fuel = [], bombs = [];
 function runBelts(dt) {
   if (!L.belts) return; const v = BELT_V * dt, at = o => BELT[groundAt(o.x, o.y)];
   for (const o of [player, ...enemies, ...npcs]) { const b = o.alive && !o.leap && !o.boss && !o.stomp && !o.tied && at(o); if (b) { moveActor(o, b[0] * v, b[1] * v); if (o.homeX !== undefined) { o.homeX += b[0] * v; o.homeY += b[1] * v; } } }
-  for (const o of [...items, ...corpses]) { const b = !o.flying && at(o); if (b && !solidAt(o.x + b[0] * 5, o.y + b[1] * 5)) { o.x += b[0] * v; o.y += b[1] * v; } }
+  for (const o of [...items, ...corpses]) { const b = !o.flying && at(o); if (b && !solidAt(o.x + b[0] * 5, o.y + b[1] * 5) && !(o.pal && bodyIn(o, o.x + b[0] * v, o.y + b[1] * v, o.ang) > bodyIn(o, o.x, o.y, o.ang))) { o.x += b[0] * v; o.y += b[1] * v; } }
 }
 function crushNow(h) {   // the press comes down: flat is flat
   shake = Math.max(shake, dist(h.cx, h.cy, player.x, player.y) < 130 ? 5 : 1); makeNoise(h.cx, h.cy, 60);
@@ -1356,6 +1356,7 @@ function buildLevelCanvas() {
 // ---------------------------------------------------------------- sprites
 // Drawn at double detail: 64x64 canvas in half-pixel units, shown at 32x32 on the 2x-res screen.
 const spriteCache = {};
+const OILC = ['#0a0a0e', '#17161c', '#241c16'];
 const BLOODC = ['#8a0e0e', '#6a0808', '#a81818', '#4e0606', '#7a0a0a'];
 const sh = (col, a) => shade(col.length === 4 ? '#' + col[1] + col[1] + col[2] + col[2] + col[3] + col[3] : col, a);
 function getSprite(pal, wk, bl = 0) {
@@ -1469,7 +1470,7 @@ function getSprite(pal, wk, bl = 0) {
 
   function vestBody(dead) {   // body armour: police cloth, welded steel, the brass collar of a diving suit
     const v = pal.vest, x0 = dead ? -7 : -8, x1 = dead ? 9 : 3;
-    if (v === 'brass') { for (let a = 0; a < TAU; a += 0.1) for (const q of [6.6, 7.6]) px(Math.round(2 + Math.cos(a) * q), Math.round(Math.sin(a) * q), q < 7 ? '#c89a3c' : '#7a5820'); for (let k = 0; k < 6; k++) px(Math.round(2 + Math.cos(k * 1.05) * 7), Math.round(Math.sin(k * 1.05) * 7), '#f0d080'); return; }
+    if (v === 'brass') { const X = dead ? 13 : 2; for (let a = 0; a < TAU; a += 0.1) for (const q of [6.6, 7.6]) px(Math.round(X + Math.cos(a) * q), Math.round(Math.sin(a) * q), q < 7 ? '#c89a3c' : '#7a5820'); for (let k = 0; k < 6; k++) px(Math.round(X + Math.cos(k * 1.05) * 7), Math.round(Math.sin(k * 1.05) * 7), '#f0d080'); return; }
     const c = v === 'steel' ? '#6e7880' : '#39433a'; blob(x0 - 1, -9, x1 + 1, 9, (x, y) => x >= x0 && x <= x1 && Math.abs(y) <= 8, c, { tex: (x, y, k) => (v === 'steel' ? ((x * 7 + y * 13) % 41 === 0 ? '#7a4a2c' : null) : (x + 20) % 4 === 0 ? sh(k, -16) : null) });
     if (v === 'steel') { for (const y of [-6, 6]) for (const x of [x0 + 2, x1 - 2]) px(x, y, '#d0d8dc'); for (let y = -7; y <= 7; y++) px(x0 + 5, y, '#3a4248'); if (!dead) for (const s of [-1, 1]) { blob(-8, 11 * s - 4, 3, 11 * s + 4, sup(-2.5, 10.8 * s, 5, 3.4), '#7c868e'); px(-2, 11 * s, '#d0d8dc'); } }
     else { for (const y of [-6, 3]) rect(x1 - 3, y, 3, 4, '#2a322c'); if (!dead) for (const s of [-1, 1]) { rect(-5, 10 * s - 1, 5, 2, '#c89a28'); px(-3, 10 * s, '#7a1c1c'); } }
@@ -1485,25 +1486,111 @@ function getSprite(pal, wk, bl = 0) {
     else if (m === 'coil') { for (let x = -10; x <= -2; x++) for (let y = -8; y <= 8; y++) px(x, y, x === -10 || x === -2 || Math.abs(y) === 8 ? '#1c1618' : (y + 20) % 3 === 0 ? '#5e2c14' : (y + 20) % 3 === 1 ? '#e09048' : '#b06428'); }
     else if (m === 'acid') { blob(-14, -7, 0, 7, sup(-7, 0, 6.6, 6.4), '#5a6260'); blob(-11, -4, -3, 4, ell(-7, 0, 3.8, 3.8), '#6ad02a'); px(-8, -2, '#e0ffb0'); limb(-3, -6, 5, -9, 0.8, '#7ac030'); }
   }
-  if (wk === 'headonly') { head(0, 0); for (const [x, y] of [[-6, -1], [-6, 1], [-7, 0], [-5, 2], [-5, -2], [-7, 2]]) px(x, y, '#8a1010'); px(-6, 0, '#e8d8c0'); }
+  // ----- the same heads seen from the front: a dead man lies on his back. +x is the crown, -x the chin; tw: turned to the side; st: 'e' = eyes pushed in
+  function faceUp(hx, hy, tw = 0, st = '') {
+    const hd = pal.head || (pal.hat ? (pal.hatDot ? 'hardhat' : 'helmet') : pal.cap ? 'cop' : 'hair'), skin = pal.glove ? '#d0a080' : pal.skin, hair = pal.hair || '#3a2a1a';
+    const H = (x, y, col) => { const Y = y + tw; if (x * x + Y * Y <= 44) px(hx + x, hy + Y, col); };
+    const ball = (r, col, o) => disc(hx, hy, r, col, o);
+    const crown = (from, r, col, o) => blob(hx - 8, hy - 8, hx + 9, hy + 8, (x, y) => ell(hx, hy, r, r)(x, y) && x - hx >= from + (Math.abs(y - hy) > 3 ? -2 : 0), col, o);
+    const eye = (x, y, iris = '#1a1412') => { const s = Math.sign(y); H(x, y, '#f0ece2'); H(x, y + s, '#e0dace'); H(x, y, iris); H(x, y - s, '#e8e4da'); H(x - 1, y, sh(skin, -40)); };
+    const eyes = (iris) => { for (const s of [-1, 1]) { eye(1, 2 * s, iris); for (const k of [1, 2, 3]) H(2, k * s, sh(hair, -20)); } };
+    const nose = () => { H(0, 0, sh(skin, 22)); H(-1, 0, sh(skin, 26)); H(0, 1, sh(skin, -24)); H(-1, 1, sh(skin, -30)); H(-2, 0, sh(skin, -44)); H(-2, -1, sh(skin, -34)); H(-2, 1, sh(skin, -44)); };
+    const mouth = () => { for (const y of [-1, 0, 1]) H(-4, y, '#4a1210'); H(-3, 0, sh(skin, -20)); H(-4, 2, '#7a1010'); H(-5, 2, '#8a1010'); H(-5, 0, sh(skin, 10)); };
+    const face = () => { for (const s of [-1, 1]) for (const x of [-1, 0, 1]) px(hx + x, hy + 6 * s, sh(skin, x ? -14 : -34)); blob(hx - 7, hy - 6, hx + 7, hy + 6, sup(hx, hy, 6, 5.6), skin); if (pal.beard) blob(hx - 7, hy - 6, hx, hy + 6, (x, y) => ell(hx, hy, 6, 5.6)(x, y) && x - hx <= -2 - (Math.abs(y - hy) < 3 ? 1 : -1), '#6a645a'); eyes(); nose(); mouth(); };
+    const lens = (x, y, col, r = 1.9) => { disc(hx + x, hy + y, r, '#121416'); H(x, Math.round(y), col); H(x + 1, Math.round(y), sh(col, 40)); H(x, Math.round(y) + 1, sh(col, -20)); };
+    const hole = (x, y) => { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) H(x + a, y + b, '#120c0a'); H(x, y, '#e8dccc'); };
+    const filter = (x = -4) => { disc(hx + x, hy, 2, '#23261f'); H(x, 0, '#5a6050'); H(x - 1, 0, '#0c0e0c'); };
+    let eyeY = 2;
+    switch (hd) {
+      case 'bald': face(); H(4, -2, sh(skin, 36)); H(4, -1, sh(skin, 30)); H(3, 2, sh(skin, -20)); break;
+      case 'beanie': { const cc = pal.capc || '#2a2a6a'; face(); crown(3, 6.4, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); for (let y = -5; y <= 5; y++) H(3, y, sh(cc, 30)); break; }
+      case 'kepka': { const cc = pal.capc || '#3a3a44'; face(); crown(4, 6.8, cc); blob(hx + 1, hy - 6, hx + 6, hy + 6, ell(hx + 3.6, hy, 1.8, 5.2), sh(cc, -18)); break; }
+      case 'ushanka': { ball(7, '#5e4c3a', { tex: (x, y, k) => ((x * 7 + y * 3) % 5 === 0 ? sh(k, 22) : null) }); disc(hx - 1, hy, 4.4, skin); eyes(); nose(); mouth(); if (pal.beard) for (const y of [-3, -2, 2, 3]) H(-4, y, '#6a645a'); H(5, 0, '#a82020'); break; }
+      case 'beret': face(); crown(3, 5.9, hair); blob(hx + 1, hy - 7, hx + 9, hy + 4, ell(hx + 5, hy - 1.5, 2.8, 5.2), '#3a6ac0'); H(4, -1, '#e0c040'); break;
+      case 'cop': case 'major': { const cc = hd === 'major' ? '#42536e' : '#3a4a60'; face(); crown(4, 7.4, cc); for (let y = -5; y <= 5; y++) H(4, y, '#b02828'); blob(hx + 1, hy - 5, hx + 5, hy + 5, ell(hx + 3, hy, 1.4, 4.4), '#141418'); H(5, 0, '#e0b840'); H(6, 0, '#d8b040'); break; }
+      case 'helmet': ball(7, '#3c483a', { tex: (x, y, k) => ((x * 5 + y * 3) % 9 === 0 ? sh(k, -12) : null) }); blob(hx - 6, hy - 5, hx + 4, hy + 5, ell(hx - 1, hy, 4.4, 4.4), skin); eyes(); nose(); mouth(); for (let y = -4; y <= 4; y++) H(3, y, y & 1 ? '#5a7080' : '#2a3440'); for (const s of [-1, 1]) H(-4, 3 * s, '#17181a'); break;   // visor pushed up
+      case 'hardhat': face(); crown(4, 6.6, '#e8b818'); for (let y = -6; y <= 6; y++) H(3, y, '#c89a10'); H(5, 0, '#f8d850'); break;
+      case 'zekcap': face(); crown(3, 6, '#8c98a2', { tex: (x, y) => ((y + 40) % 4 < 2 ? '#2a3344' : null) }); for (let y = -5; y <= 5; y++) H(3, y, '#1e2634'); break;
+      case 'cabbage': ball(6.8, '#5a9036', { tex: (x, y) => { const d = Math.hypot(x - hx - 2, y - hy); return Math.abs(d - 6) < 0.5 || Math.abs(d - 3.4) < 0.45 ? '#8ac858' : (x - hx) * 2 === (y - hy) ? '#3a6a20' : null; } }); hole(1, -3); hole(1, 3); for (const y of [-2, -1, 0, 1, 2]) H(-3, y, '#141c08'); H(-3, 0, '#c08070'); eyeY = 3; break;
+      case 'dog': for (const s of [-1, 1]) limb(hx + 3, hy + 5 * s, hx + 3, hy + 9 * s, 1.6, sh(hair, -30)); ball(6, hair, { tex: (x, y, k) => ((x * 5 + y * 3) % 7 === 0 ? sh(k, 24) : null) }); blob(hx - 7, hy - 4, hx + 1, hy + 4, ell(hx - 3, hy, 3.6, 2.8), sh(hair, 24)); for (const [x, y] of [[-3, 0], [-2, 0], [-3, 1], [-3, -1], [-2, 1], [-2, -1]]) H(x, y, '#0a0a0a'); H(-5, 0, '#8a2a2a'); hole(1, -3); hole(1, 3); for (let x = 2; x <= 6; x += 2) H(x, 0, '#d8d0b8'); eyeY = 3; break;
+      case 'beak': for (let k = 0; k < 9; k++) { const a = -1.5 + k * 0.375; limb(hx + Math.cos(a) * 4, hy + Math.sin(a) * 4, hx + Math.cos(a) * (8 + k % 2), hy + Math.sin(a) * (8 + k % 2), 0.8, k % 3 ? hair : sh(hair, -34)); } ball(5.8, '#4e3826', { tex: (x, y, k) => ((x + y) % 5 === 0 ? sh(k, -16) : null) }); lens(2, -3, '#9ab8a8'); lens(2, 3, '#9ab8a8'); blob(hx - 7, hy - 3, hx + 1, hy + 3, (x, y) => x <= hx + 1 && Math.abs(y - hy) <= 2.8 + (x - hx - 1) * 0.32, '#b89a5c'); for (let x = -5; x <= 0; x++) H(x, 0, '#3a2a1a'); eyeY = 3; break;
+      case 'horns': for (const s of [-1, 1]) { limb(hx + 3, hy + 4 * s, hx + 4, hy + 9 * s, 1.3, '#e8e0c8'); limb(hx + 4, hy + 9 * s, hx + 8, hy + 10 * s, 1, '#8a7a5a'); } ball(5.8, hair); blob(hx - 8, hy - 6, hx + 6, hy + 6, (x, y) => x <= hx + 5 && x >= hx - 7 && Math.abs(y - hy) <= 2 + (x - hx + 7) * 0.26, '#d4c8a6', { tex: (x, y) => ((x * 7 + y * 3) % 13 === 0 ? '#a8986e' : null) }); hole(1, -3); hole(1, 3); H(-5, -1, '#3a2a1c'); H(-5, 1, '#3a2a1c'); H(4, 0, '#8a7a5a'); H(3, 0, '#8a7a5a'); eyeY = 3; break;
+      case 'mud': ball(6.4, '#4a3a28', { tex: (x, y, k) => ((x * 3 + y * 7) % 6 === 0 ? '#5e4a32' : (x * 5 + y) % 11 === 0 ? '#3a2c1c' : null) }); lens(1, -3, '#8a9a78'); lens(1, 3, '#8a9a78'); filter(); eyeY = 3; break;
+      case 'tv': for (const s of [-1, 1]) limb(hx + 6, hy + 2 * s, hx + 11, hy + 7 * s, 0.6, '#aaaaaa'); blob(hx - 7, hy - 8, hx + 7, hy + 8, (x, y) => Math.abs(x - hx) <= 6 && Math.abs(y - hy) <= 7, '#5a3e28'); rect(hx - 4, hy - 5, 9, 9, '#10161e'); disc(hx, hy - 1, 3.6, skin); for (const y of [-3, 1]) { px(hx + 1, hy + y, '#f0ece2'); px(hx + 1, hy + y + (y < 0 ? 1 : -1), '#141012'); } px(hx - 1, hy - 1, sh(skin, -30)); for (const y of [-2, -1, 0]) px(hx - 3, hy + y, '#4a1210'); px(hx + 2, hy + 6, '#c8c0a0'); px(hx - 1, hy + 6, '#c8c0a0'); for (let k = 0; k < 4; k++) px(hx + 4 - k, hy - 5 + k, '#8aa4b8'); break;
+      case 'heat': ball(6.8, '#a6acb0', { tex: (x, y, k) => ((x * 3 + y * 5 + 90) % 8 === 0 ? sh(k, -34) : (x * 5 + y) % 13 === 0 ? '#7a5236' : null) }); rect(hx - 3, hy - 4, 6, 9, '#2a2624'); rect(hx - 2, hy - 3, 4, 7, '#5a2c10'); for (const y of [-2, 2]) { px(hx + 1, hy + y, '#f0dcc0'); px(hx, hy + y, '#1a0c06'); } for (let k = 0; k < 4; k++) px(hx + 1 - k, hy - 3 + k, '#ffa030'); break;
+      case 'altyn': ball(7.2, '#76806e', { tex: (x, y, k) => ((x * 5 + y * 3) % 17 === 0 ? sh(k, -20) : null) }); blob(hx - 7, hy - 6, hx + 4, hy + 6, ell(hx - 1.5, hy, 4.8, 5.2), '#4c564a'); rect(hx, hy - 4, 3, 9, '#0c1012'); for (let y = -3; y <= 3; y++) px(hx + 1, hy + y, y < 0 ? '#b0ccd4' : '#5a7a84'); for (const y of [-2, 0, 2]) px(hx - 4, hy + y, '#1a201a'); break;
+      case 'horsemask': for (const s of [-1, 1]) limb(hx + 4, hy + 4 * s, hx + 8, hy + 5 * s, 1.1, '#5a3820'); ball(6, '#7a5030'); blob(hx - 9, hy - 4, hx + 2, hy + 4, ell(hx - 3.5, hy, 5, 3.4), '#84583a'); for (let x = -5; x <= 4; x++) H(x, 0, '#e4dccc'); for (const s of [-1, 1]) { disc(hx + 1, hy + 4 * s, 1.4, '#f0ece0'); px(hx + 1, hy + 4 * s, '#0a0a0a'); px(hx - 6, hy + 2 * s, '#1a0e08'); } for (let y = -2; y <= 2; y++) H(5, y, '#1a120c'); eyeY = 4; break;
+      case 'alien': blob(hx - 7, hy - 7, hx + 9, hy + 7, (x, y) => ell(hx + 1.5, hy, 6.4, 6.4)(x, y) || ell(hx - 3, hy, 4, 3.4)(x, y), '#8aa88c', { tex: (x, y, k) => ((x * 7 + y * 5) % 19 === 0 ? sh(k, -22) : null) }); for (const s of [-1, 1]) { for (const [x, y] of [[0, 1], [0, 2], [1, 2], [1, 3], [2, 3], [2, 4], [1, 4], [0, 3], [3, 4]]) H(x, y * s, '#08080a'); H(2, 3 * s, '#9ababa'); } for (let x = 3; x <= 6; x++) H(x, 0, x & 1 ? '#c8ccc8' : '#4a5a4c'); H(-4, -1, '#2a3a2e'); H(-4, 0, '#2a3a2e'); H(-4, 1, '#2a3a2e'); break;
+      case 'frog': ball(6.2, '#1e2c26', { tex: (x, y, k) => ((x + y * 3) % 7 === 0 ? sh(k, 14) : null) }); for (const s of [-1, 1]) { disc(hx + 1, hy + 3 * s, 3, '#0c100e'); disc(hx + 1, hy + 3 * s, 2, '#c8b838'); H(2, 3 * s, '#fff0a0'); } filter(-4); limb(hx - 4, hy + 2, hx + 3, hy + 8, 1, '#1a1e1c'); disc(hx + 5, hy + 9, 1.4, '#d86a20'); eyeY = 3; break;
+      case 'drowned': ball(6.4, '#4a5644', { tex: (x, y, k) => ((x * 7 + y * 5) % 9 < 2 ? '#36482e' : null) }); for (const s of [-1, 1]) { limb(hx + 3, hy + 3 * s, hx - 3, hy + 7 * s, 0.9, '#3a5230'); lens(1, 3 * s, '#a8c0b0'); } filter(); limb(hx - 5, hy + 1, hx - 9, hy + 6, 1.1, '#2c312c', { tex: (x, y) => ((x + y) & 1 ? '#4a524a' : null) }); eyeY = 3; break;
+      case 'bandage': ball(6, '#c4b898', { tex: (x, y) => ((x + y * 2 + 80) % 5 === 0 ? '#8e8266' : (x * 3 - y + 80) % 11 === 0 ? '#a89a78' : null) }); lens(1, -3, '#b8d860'); hole(1, 2); for (const [x, y] of [[-4, -1], [-4, 0], [-4, 1], [-3, 0]]) H(x, y, '#140c0a'); H(-3, -1, '#e8e0d0'); H(-3, 1, '#e8e0d0'); for (const [x, y] of [[4, 2], [4, 3], [3, 3], [-1, 4], [-2, 4]]) H(x, y, '#7a1c16'); break;
+      case 'diver': ball(7, '#a8803a', { tex: (x, y, k) => ((x + y) % 5 === 0 ? sh(k, -16) : null) }); for (const s of [-1, 1]) disc(hx + 1, hy + 6 * s, 1.5, '#6a5020'); disc(hx - 0.5, hy, 4.2, '#6a5020'); disc(hx - 0.5, hy, 3.4, '#1c343a'); for (const [x, y, q] of [[1, -1, '#e8e0d0'], [1, 1, '#e8e0d0'], [0, 0, sh(skin, -30)], [-1, 0, sh(skin, -40)], [-2, 0, '#4a1210'], [0, -2, sh(skin, -50)], [0, 2, sh(skin, -50)], [2, -2, '#8ad0d8'], [-3, 1, '#8ad0d8']]) H(x, y, q); H(5, 0, '#e0b860'); eyeY = 1; break;
+      case 'motor': ball(6.4, '#6a7074', { tex: (x) => ((x - hx + 9) % 3 === 0 ? '#2e3236' : null) }); blob(hx - 7, hy - 5, hx + 4, hy + 5, ell(hx - 1.5, hy, 4.4, 4), skin); eyes(); nose(); mouth(); disc(hx + 6, hy, 1.4, '#24282a'); px(hx + 7, hy, '#e8e0d0'); limb(hx + 3, hy - 5, hx + 6, hy - 8, 1.1, '#8a5030'); for (const s of [-1, 1]) H(-3, 4 * s, '#2a1c12'); break;
+      case 'piston': ball(6.6, '#7e868a', { tex: (x, y) => { const d = Math.hypot(x - hx, y - hy); return Math.abs(d - 4.8) < 0.6 ? '#3a4044' : (x * 7 + y * 11) % 23 === 0 ? '#7a4a2c' : null; } }); for (let y = -4; y <= 4; y++) { H(0, y, '#101214'); H(1, y, '#101214'); } for (const y of [-2, 2]) { H(0, y, '#d8a884'); H(1, y, '#ece8dc'); H(1, y - Math.sign(y), '#141012'); } for (const y of [-2, 0, 2]) H(-3, y, '#101214'); disc(hx + 5, hy, 1.7, '#2a2e30'); px(hx + 5, hy, '#8a8468'); break;
+      case 'furnace': ball(6, '#4a3828'); blob(hx - 5, hy - 6, hx + 5, hy + 6, (x, y) => Math.abs(x - hx) <= 4 && Math.abs(y - hy) <= 5, '#34302e'); for (let y = -3; y <= 3; y++) for (let x = -2; x <= 2; x++) H(x, y, y % 2 ? '#141010' : x > 0 ? '#c87a28' : '#8a4a1c'); for (const y of [-2, 2]) H(1, y, '#f0dcc0'); for (const [x, y] of [[-3, -4], [3, -4], [-3, 4], [3, 4]]) H(x, y, '#8a8480'); break;
+      case 'coil': face(); crown(3, 6.4, '#3a3436', { tex: (x, y) => (Math.floor(Math.hypot(x - hx, y - hy) * 1.4) % 2 ? '#c8763a' : '#6e3618') }); lens(1, -3, '#a8c8d0'); lens(1, 3, '#a8c8d0'); limb(hx + 4, hy + 4, hx - 5, hy + 8, 0.7, '#a02018'); eyeY = 3; break;
+      case 'acidmask': ball(6.2, '#4e5a2c', { tex: (x, y, k) => ((x * 3 + y * 5) % 8 === 0 ? sh(k, -20) : null) }); lens(1, -3, '#c8ff60', 2.2); lens(1, 3, '#c8ff60', 2.2); filter(); for (const s of [-1, 1]) limb(hx - 4, hy + 2 * s, hx - 6, hy + 6 * s, 0.9, '#2a2e1c'); eyeY = 3; break;
+      case 'welder': ball(6, '#4a3626'); blob(hx - 7, hy - 6, hx + 5, hy + 6, (x, y) => x <= hx + 4 && ell(hx - 1, hy, 6, 5.4)(x, y), '#2c2e32'); rect(hx, hy - 3, 3, 7, '#1c4a34'); for (let y = -2; y <= 2; y++) px(hx + 1, hy + y, y % 2 ? '#5ac888' : '#2f7a56'); break;
+      case 'oily': ball(6.2, '#141418', { tex: (x, y, k) => ((x * 5 + y * 3) % 11 === 0 ? '#2e2a3a' : null) }); lens(1, -3, '#a89a70'); lens(1, 3, '#a89a70'); filter(); H(4, -2, '#8a86a0'); H(4, -1, '#5a566e'); eyeY = 3; break;
+      case 'gasmask': ball(6, '#3a4038'); lens(1, -3, '#8aa8a0', 2.1); lens(1, 3, '#8aa8a0', 2.1); filter(); eyeY = 3; break;
+      default: face(); crown(3, 6, hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 ? sh(cc, -14) : null) });
+    }
+    if (pal.shades && st !== 'e') { for (const s of [-1, 1]) for (const x of [0, 1]) for (const k of [1, 2, 3]) H(x, k * s, '#08080a'); H(1, 0, '#08080a'); H(1, -3, '#5a5a62'); H(1, 2, '#5a5a62'); }
+    if (st === 'e') for (const s of [-1, 1]) { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1]]) H(1 + a, eyeY * s + b, '#240303'); H(1, eyeY * s, '#6e0a0a'); for (let k = 2; k < 6; k++) { H(1 - k, eyeY * s + s * (k >> 2), '#a01010'); if (k < 5) H(1 - k, eyeY * s + s, '#6e0808'); } H(2, eyeY * s + s, '#b01414'); H(3, eyeY * s, '#8a0e0e'); }   // blood runs out of the sockets
+  }
+  // ----- what a man wears when he lies on it: the machine on his back sticks out left and right, the harness and its pipes lie on his chest
+  function deadPack() {
+    const m = pal.mech;
+    if (m === 'motor') { rect(-10, -9, 19, 18, '#1a1c1e'); for (const s of [-1, 1]) for (const x of [-10, -3, 4]) { const y = s > 0 ? 6 : -13; rect(x, y, 6, 8, '#15171a'); rect(x + 1, y + 1, 4, 6, '#7a8286'); rect(x + 1, y + 1, 1, 6, '#b8c0c4'); for (let k = 1; k < 7; k += 2) rect(x + 1, y + k, 4, 1, '#3a4044'); } limb(-10, 10, -17, 13, 1.3, '#8a4a2a'); px(-18, 13, '#2a1c14'); }
+    else if (m === 'piston') { rect(-11, -10, 21, 21, '#22262a'); for (const s of [-1, 1]) { rect(-11, 9 * s - 1, 20, 2, '#5a6266'); blob(1, s * 9 - 5, 13, s * 9 + 5, sup(7, s * 9, 5.4, 4.4), '#6a7276'); } }
+    else if (m === 'tank') for (const s of [-1, 1]) { blob(-13, 8.5 * s - 6, 13, 8.5 * s + 6, sup(-1, 8.5 * s, 11, 5), '#b02c1c'); rect(-6, Math.round(10.5 * s) - 1, 8, 2, '#ecdcc0'); rect(10, Math.round(8.5 * s) - 1, 3, 2, '#c8a030'); }
+    else if (m === 'coil') for (let x = -11; x <= 9; x++) for (let y = -11; y <= 11; y++) px(x, y, Math.abs(y) === 11 || x === -11 || x === 9 ? '#1c1618' : (x + 20) % 3 === 0 ? '#5e2c14' : (x + 20) % 3 === 1 ? '#e09048' : '#b06428');
+    else if (m === 'acid') { blob(-12, -12, 11, 12, sup(-1, 0, 10.5, 11.4), '#5a6260'); for (const s of [-1, 1]) { rect(-6, s > 0 ? 8 : -10, 9, 3, '#6ad02a'); px(-4, 9 * s, '#e0ffb0'); px(0, 9 * s, '#e0ffb0'); } for (const [x, y] of [[-9, 13], [-7, 14], [-4, 13], [-8, 12]]) px(x, y, '#7ac030'); }
+    else if (m === 'leak') { blob(-12, -11, 11, 11, sup(-1, 0, 10.5, 10.6), '#76823a'); for (const x of [-7, 4]) rect(x, -10, 2, 21, '#d8c020'); px(-10, 11, '#c8ff70'); px(-9, 12, '#8ad040'); px(-12, 9, '#8ad040'); }
+    else if (m === 'caps') { rect(-11, -11, 20, 23, '#17191c'); for (const s of [-1, 1]) for (const x of [-9, -3, 3]) { rect(x, s > 0 ? 8 : -10, 4, 3, '#b8682c'); px(x, s > 0 ? 8 : -10, '#e8a060'); } px(8, -9, '#70ff90'); }
+    else if (m === 'dive' || m === 'suit') { const c = m === 'suit' ? '#a87c30' : '#c8b030', w = m === 'suit' ? 4.8 : 4; for (const s of [-1, 1]) { blob(-13, 8 * s - 6, 11, 8 * s + 6, sup(-1, 8 * s, 10, w), c); rect(8, Math.round(9 * s) - 1, 2, 2, '#2a2a2c'); } }
+  }
+  function deadHarness() {
+    const m = pal.mech; for (const s of [-1, 1]) { for (let x = -7; x <= 9; x++) { px(x, 5 * s, '#20160e'); px(x, 4 * s, '#3a2a1c'); } px(6, 5 * s, '#c8a860'); } for (let y = -7; y <= 7; y++) { px(-4, y, '#20160e'); px(-3, y, '#3a2a1c'); } rect(-5, -1, 3, 3, '#c8a860'); px(-4, 0, '#20160e');
+    if (m === 'motor') { gp(1, -3, 6, 6, '#7a8286'); px(3, -1, '#1a1c1e'); px(4, 1, '#1a1c1e'); limb(1, 2, -8, 9, 0.7, '#a02018'); for (let k = 0; k < 6; k++) px(-1 - k, -3 - (k >> 1), k & 1 ? '#b8c0c4' : '#3a4044'); }
+    else if (m === 'piston') { rect(-1, -5, 9, 10, '#22262a'); for (let x = 0; x < 7; x++) for (let y = -4; y < 4; y++) px(x, y, (x + y + 20) % 6 < 3 ? '#c89a20' : '#2a2620'); for (const s of [-1, 1]) { limb(7, 7 * s, -9, 7 * s, 0.9, '#a8b0b4'); disc(-9, 7 * s, 1.7, '#5a6266'); } }
+    else if (m === 'tank') { limb(9, -7, 2, 0, 0.8, '#1a1a1a'); limb(2, 0, 9, 7, 0.8, '#1a1a1a'); disc(2, 0, 1.8, '#c8a030'); px(2, 0, '#1a1a1a'); }
+    else if (m === 'coil') { for (const x0 of [-9, 3]) for (let x = x0; x < x0 + 6; x++) for (let y = -8; y <= 8; y++) px(x, y, x === x0 || x === x0 + 5 ? '#1c1618' : (x + 20) % 2 ? '#e09048' : '#7a3c18'); limb(9, 5, 0, -2, 0.7, '#a02018'); }
+    else if (m === 'acid') { limb(9, 3, 1, 1, 0.8, '#7ac030'); limb(1, 1, -2, 9, 0.8, '#7ac030'); disc(3, -2, 2, '#c8ccc0'); px(3, -2, '#a01818'); }
+    else if (m === 'leak') { disc(2, 0, 2.4, '#d8c020'); px(2, -1, '#1a1a10'); px(1, 1, '#1a1a10'); px(3, 1, '#1a1a10'); }
+    else if (m === 'caps') { limb(8, -5, 0, 0, 0.7, '#a02018'); limb(0, 0, 7, 6, 0.7, '#c8a030'); rect(-1, -2, 4, 4, '#464c50'); px(0, -1, '#70ff90'); }
+    else if (m === 'dive' || m === 'suit') { limb(12, -2, 4, -7, 0.9, '#17191a'); disc(2, 0, 1.6, '#c8ccd0'); if (m === 'suit') limb(9, 6, -8, 9, 1, '#7a2c1c'); }
+  }
+  function deadHand(x0, y0, x1, y1, i) {   // tools that are strapped on stay on
+    const L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L, m = pal.mech, at = (f, s) => [Math.round(x1 + ux * f - uy * s), Math.round(y1 + uy * f + ux * s)];
+    hand(x1, y1, pal.claw);
+    if (!pal.blades) return;
+    if (m === 'piston') { limb(x0 + uy * 2, y0 - ux * 2, x1 + uy * 2, y1 - ux * 2, 0.8, '#c0c8cc'); disc(x0 + ux * 5, y0 + uy * 5, 1.8, '#5a6266'); disc(x1 + ux * 1.5, y1 + uy * 1.5, 3.5, '#7e868a'); px(...at(4, 0), '#d8e0e4'); px(...at(4, 1), '#d8e0e4'); px(...at(4, -1), '#d8e0e4'); }
+    else if (m === 'motor') { if (i) { disc(x1 + ux, y1 + uy, 3, '#c86a1c'); for (let k = 4; k < 11; k++) for (const s of k < 7 ? [-1, 0, 1] : [0]) px(...at(k, s), k % 2 ? '#e0e8ec' : '#8a9296'); } }
+    else if (m === 'tank') { if (i) { limb(x1 - ux * 2, y1 - uy * 2, x1 + ux * 8, y1 + uy * 8, 0.9, '#8a7a4a'); disc(x1 + ux * 9, y1 + uy * 9, 1.6, '#3a3230'); } }
+    else for (const s of [-1, 1]) { px(...at(2, s), '#5a6064'); px(...at(3, s), '#c8d0d4'); px(...at(4, s), '#eef2f4'); }
+  }
+  if (wk === 'headonly') { faceUp(0, 0); for (const [x, y] of [[-6, -2], [-6, -1], [-6, 1], [-6, 2], [-7, 0], [-7, -1], [-7, 1], [-8, -1], [-8, 1], [-9, 0], [-9, 2]]) px(x, y, '#8a1010'); px(-7, 0, '#e8d8c0'); px(-6, 0, '#e8d8c0'); }
   else if (dead) {   // lying flat: legs toward -x, head flung toward +x
     const v = +wk[4] || 0, legs = pal.legs || '#1d1d22';
     const LG = [[[-4, -6], [-24, -9]], [[-4, 6], [-24, 10]], [[-4, -4], [-23, -2]], [[-4, 4], [-24, 2]], [[-4, -5], [-22, -12]], [[-4, 5], [-24, 1]]];
-    for (const [[x0, y0], [x1, y1]] of LG.slice(v * 2, v * 2 + 2)) { limb(x0, y0, x1, y1, 2.4, legs); disc(x1 - 1, y1, 2, '#141214'); }
+    for (const [[x0, y0], [x1, y1]] of LG.slice(v * 2, v * 2 + 2)) { limb(x0, y0, x1, y1, 2.4, legs); disc(x1 - 1, y1, 2, '#141214'); if (pal.mech === 'piston') { limb(x0, y0 - 1, x1 + 3, y1 - 1, 0.8, '#a8b0b4'); disc((x0 + x1) / 2, (y0 + y1) / 2, 2.4, '#5a6266'); } }
+    if (pal.mech) deadPack();
     const AR = [[[6, -6, 10, -18], [6, 6, 18, 14]], [[6, -6, -2, -16], [6, 6, 14, 16]], [[6, -6, 18, -12], [4, 6, -8, 10]]][v];
-    for (const [x0, y0, x1, y1] of AR) { limb(x0, y0, x1, y1, 2.2, pal.j); hand(x1, y1); }
+    AR.forEach(([x0, y0, x1, y1], i) => { limb(x0, y0, x1, y1, 2.2, pal.j); deadHand(x0, y0, x1, y1, i); });
     blob(-12, -9, 15, 9, sup(2, 0, 11, 8), pal.j, { tex: pal.knit ? knitTex : zebraTex });
     if (pal.stripe) for (let x = -6; x <= 10; x++) { px(x, -2, pal.stripe); px(x, 2, pal.stripe); }
-    if (pal.mech) { rect(-6, -5, 11, 10, '#1a1c1e'); for (const y of [-3, 1]) { rect(-5, y, 9, 3, pal.mech === 'tank' ? '#8a2418' : pal.mech === 'coil' ? '#a05a28' : pal.mech === 'acid' ? '#5aa82a' : pal.mech === 'leak' ? '#76823a' : pal.mech === 'dive' || pal.mech === 'suit' ? '#b89030' : '#6a7276'); for (const x of [-3, 0, 3]) rect(x, y, 1, 3, '#2a2e30'); } }
+    if (pal.mech) deadHarness();
     if (pal.vest) vestBody(true);
     if (pal.apron) for (let x = -6; x <= 10; x++) for (let y = -4; y <= 4; y++) px(x, y, (x * 3 + y * 7) % 11 === 0 ? '#9a1010' : '#ece8e0');
     const hy = v === 1 ? 2 : v === 2 ? -2 : 0;
     if (wk[5] === 'x') { disc(13, hy, 3.4, '#6e0a0a'); disc(14, hy, 1.6, '#c03030'); px(14, hy, '#e8d8c0'); px(15, hy, '#e8d8c0'); for (const [x, y] of [[17, -2], [18, 1], [16, 3], [20, 0], [17, 4]]) px(x, hy + y, '#8a1010'); }
     else if (wk[5] === 'c') {   // crushed
-      blob(10, hy - 7, 25, hy + 7, (x, y) => ell(17, hy, 6.5, 5.4)(x, y) && (x * 7 + y * 5) % 11 !== 0, '#7a0c0c', { tex: (x, y) => ((x * 5 + y * 3) % 7 === 0 ? '#c03a34' : (x * 3 + y * 11) % 13 === 0 ? '#e4d4bc' : (x + y * 2) % 9 === 0 ? sh(pal.hair || '#3a2a20', 0) : null) });
+      blob(10, hy - 7, 25, hy + 7, (x, y) => ell(17, hy, 6.5, 5.4)(x, y) && (x * 7 + y * 5) % 11 !== 0, '#7a0c0c', { tex: (x, y) => ((x * 5 + y * 3) % 7 === 0 ? '#c03a34' : (x * 3 + y * 11) % 13 === 0 ? '#e4d4bc' : (x + y * 2) % 9 === 0 ? sh(pal.hair || '#3a2a20', 0) : pal.mech && (x * 3 + y * 7) % 10 === 0 ? '#7a8286' : null) });
       for (const [x, y] of [[25, -3], [27, 2], [22, 7], [14, -7], [26, 5]]) px(x, hy + y, '#8a1010');
-    } else if (wk[5] === 't') { limb(12, 1, 14, 3, 2, pal.skin); head(15, 6); }   // the neck does not hold it any more
-    else head(17, hy);
+    } else if (wk[5] === 't') { limb(12, 1, 14, 3, 2, pal.skin); faceUp(15, 6, 2); }   // the neck does not hold it any more
+    else if (wk[5] === 'e') faceUp(17, hy, 0, 'e');
+    else faceUp(17, hy);
   } else {
     // weapon + arms underneath, torso, then head on top
     if (tied) { limb(-2, -10, -9, -4, 2.2, pal.j); hand(-10, -3); limb(-2, 10, -9, 4, 2.2, pal.j); hand(-10, 3); }
@@ -1524,9 +1611,9 @@ function getSprite(pal, wk, bl = 0) {
       case 'rest': arm(-1, -10, 1, -9); arm(-1, 10, 8, 8); break;   // one hand down, the other with a cigarette or a bottle
       case 'grab': arm(-1, -10, 13, -4, null, 8, -9); arm(-1, 10, 13, 4, null, 8, 9); break;
       case 'snap': arm(-1, -10, 14, 4, null, 9, -6); arm(-1, 10, 7, 1, null, 7, 9); break;
+      case 'gouge': for (const s of [-1, 1]) { arm(-1, 10 * s, 14, 4 * s, null, 8, 10 * s); rect(15, 3 * s - 1, 3, 2, pal.skin); px(17, 2 * s, sh(pal.skin, -30)); } break;   // both thumbs
+      case 'plunge': arm(-1, -10, 12, -3, null, 7, -9); arm(-1, 10, 12, 3, null, 7, 9); break;
       case 'beltR': arm(-1, -10, 11, -3, null, 7, -9); arm(-1, 10, -1, 13); break;
-      case 'punchL': arm(-1, -10, 18, -1, null, 9, -7); arm(-1, 10, 6, 9); break;
-      case 'punchR': arm(-1, 10, 18, 1, null, 9, 7); arm(-1, -10, 6, -9); break;
       case 'balance': arm(-2, -10, 3, -17); arm(-2, 10, -3, 17); break;
       case 'choke': arm(-1, -10, 13, -8, null, 7, -11); arm(-1, 10, 13, 8, null, 7, 11); gp(12, -11, 3, 22, '#18181a'); hand(13, -8); hand(13, 8); break;
       case 'mouth': arm(-1, -10, 1, -9); arm(-1, 10, 10, 3, null, 7, 9); break;   // the same hand raised to the mouth
@@ -1573,12 +1660,18 @@ function getSprite(pal, wk, bl = 0) {
   if (pal.dirt) {   // oil and soot, never washed off
     const img = g.getImageData(0, 0, 64, 64).data, r = mkRng(key.length * 77 + pal.id.charCodeAt(pal.id.length - 1) * 13); for (let k = 0; k < 34; k++) { const x = 14 + (r() * 34 | 0), y = 14 + (r() * 36 | 0); for (const [a, b] of [[0, 0], [1, 0], [0, 1]]) if (img[((y + b) * 64 + x + a) * 4 + 3] > 0) { g.fillStyle = k % 3 ? 'rgba(14,12,12,0.42)' : 'rgba(60,34,18,0.4)'; g.fillRect(x + a, y + b, 1, 1); } }
   }
-  // blood soaking into clothes and hands
+  if (pal.char) {   // burnt: the same man with the same kit, black and brown
+    const id = g.getImageData(0, 0, 64, 64), d = id.data, r = mkRng(key.length * 53 + 7);
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) * (0.26 + r() * 0.16), h = r() < 0.02 ? 60 : 0; d[i] = l + d[i] * 0.1 + 14 + h; d[i + 1] = l * 0.86 + d[i + 1] * 0.08 + 9 + h * 0.3; d[i + 2] = l * 0.78 + d[i + 2] * 0.07 + 7; }
+    g.putImageData(id, 0, 0);
+  }
+  // blood soaking into clothes and hands; oil too, where there is an engine
   if (bl > 0) {
     const img = g.getImageData(0, 0, 64, 64).data, r = mkRng(bl * 7717 + key.length * 131);
     const op = (x, y) => x >= 0 && y >= 0 && x < 64 && y < 64 && img[(y * 64 + x) * 4 + 3] > 0;
     for (let k = 0; k < bl * 7; k++) {
-      const x = 32 + Math.round((r() - 0.5) * (dead ? 44 : 30)), y = 32 + Math.round((r() - 0.5) * (dead ? 22 : 28)), rad = 0.6 + r() * (0.8 + bl * 0.3), col = BLOODC[(r() * BLOODC.length) | 0];
+      const x = 32 + Math.round((r() - 0.5) * (dead ? 44 : 30)), y = 32 + Math.round((r() - 0.5) * (dead ? 22 : 28)), rad = 0.6 + r() * (0.8 + bl * 0.3), col = pal.oil && k % 2 ? OILC[k % 3] : BLOODC[(r() * BLOODC.length) | 0];
+      if (dead && x > 42 && Math.abs(y - 32) < 7 && k % 4) continue;   // the face stays readable
       for (let yy = -3; yy <= 3; yy++) for (let xx = -3; xx <= 3; xx++) if (xx * xx + yy * yy <= rad * rad && op(x + xx, y + yy)) { g.fillStyle = col; g.fillRect(x + xx, y + yy, 1, 1); }
       if (r() < 0.4) for (let d = 1; d < 4; d++) if (op(x + d, y + d)) { g.fillStyle = col; g.fillRect(x + d, y + d, 1, 1); }   // drip
     }
@@ -1775,6 +1868,32 @@ function moveActor(a, dx, dy) {
   const guard = a !== player && fires.length > 0;
   if (dx) { const d0 = guard ? fireDanger(a.x, a.y) : 0; a.x += dx; if (hitsWall(a.x, a.y, a.r) || (guard && fireDanger(a.x, a.y) > d0 + 1e-3)) a.x -= dx; }
   if (dy) { const d0 = guard ? fireDanger(a.x, a.y) : 0; a.y += dy; if (hitsWall(a.x, a.y, a.r) || (guard && fireDanger(a.x, a.y) > d0 + 1e-3)) a.y -= dy; }
+}
+// a lying body is 24 px long: how much of it would be inside a wall (counts a lot) or under furniture (counts little)
+const LYING = [[-12, -4], [-12, 4], [-8, 0], [-4, -5], [-4, 5], [3, -8], [3, 0], [8, 7], [7, -4], [13, 0], [11, -3], [11, 4]], LYING_DOG = [[-7, 0], [-3, 3], [-3, -3], [4, 3], [4, -3], [8, 0]], LYING_HEAD = [[3, 0], [-3, 0], [0, 3], [0, -3]];
+function bodyIn(o, x, y, ang) {
+  const c = Math.cos(ang), s = Math.sin(ang), k = o.scale || 1; let n = 0;
+  for (const [a, b] of o.head ? LYING_HEAD : o.dog || o.animal ? LYING_DOG : LYING) {
+    const X = x + (a * c - b * s) * k, Y = y + (a * s + b * c) * k, tx = Math.floor(X / T), ty = Math.floor(Y / T);
+    if (isWall(tx, ty)) n += 4;
+    else if (solid(tx, ty)) { const q = (tx + ty * mw) * 4, u = X - tx * T, v = Y - ty * T; if (u >= propIn[q] && u <= T - propIn[q + 2] && v >= propIn[q + 1] && v <= T - propIn[q + 3]) n++; }
+  }
+  return n;
+}
+// moves and turns a body that has just fallen so that it lies on the floor, not in the wall
+function layDown(o, r = 0) {
+  if (o.hydra || o.big || o.boss) return;
+  let best = bodyIn(o, o.x, o.y, o.ang) * 6; if (!best) return;
+  const x0 = o.x, y0 = o.y, a0 = o.ang; let bx = x0, by = y0, ba = a0;
+  for (let d = 0; d <= 14; d += 2) for (let k = 0; k < (d ? 12 : 1); k++) {
+    const x = x0 + Math.cos(k * TAU / 12) * d, y = y0 + Math.sin(k * TAU / 12) * d;
+    if (d * 0.5 >= best || (r ? hitsWall(x, y, r) : solidAt(x, y)) || d > 3 && !los(x0, y0, x, y)) continue;
+    for (let j = 0; j < 16; j++) {
+      const da = (j & 1 ? -1 : 1) * ((j + 1) >> 1) * Math.PI / 8, base = d * 0.5 + Math.abs(da) * 1.5; if (base >= best) continue;
+      const v = base + bodyIn(o, x, y, a0 + da) * 6; if (v < best) { best = v; bx = x; by = y; ba = a0 + da; }
+    }
+  }
+  o.x = bx; o.y = by; o.ang = ba;
 }
 // how deep (px) a point is inside a fire's danger zone (full radius + pad)
 function fireDanger(x, y, pad = 9) {
@@ -2095,11 +2214,12 @@ function kill(e, ang, how, byPlayer) {
   e.alive = false; e.down = 0;
   if (how === 'drown') { splash(e.x, e.y, '#2c2f1c'); AudioSys.sfx('splash'); if (byPlayer) { combo = comboTimer > 0 ? combo + 1 : 1; comboTimer = 2.5; score += 100 * combo; } return; }
   dropWeapon(e, ang);
-  corpses.push({ v: randi(0, 2), x: e.x + Math.cos(ang) * 3, y: e.y + Math.sin(ang) * 3, ang: ang + rand(-0.4, 0.4), pal: e.pal, animal: e.dog ? 'rott' : null, scale: e.scale, burnt: how === 'fire' || how === 'zap', hydra: e.kind === 'hidra' });
+  corpses.push({ v: randi(0, 2), x: e.x + Math.cos(ang) * 3, y: e.y + Math.sin(ang) * 3, ang: ang + rand(-0.4, 0.4), pal: e.pal, animal: e.dog ? 'rott' : null, scale: e.scale, burnt: how === 'fire' || how === 'zap', hydra: e.kind === 'hidra', oil: !!e.robo });
   const cp = corpses[corpses.length - 1], slide = how === 'boom' ? rand(120, 200) : how === 'gun' ? rand(50, 110) : how === 'kick' ? rand(35, 55) : how === 'stomp' ? 8 : rand(25, 60);
   cp.vx = Math.cos(ang) * slide; cp.vy = Math.sin(ang) * slide; cp.smear = how !== 'fire'; cp.blood = how === 'boom' ? 4 : randi(1, 3);
-  if (e.toxic) spillToxic(e.x, e.y, 18, 6); if (e.robo) { oilSpray(e, ang); AudioSys.sfx('clank'); if (dctx) for (let k = 0; k < 3; k++) DECOR.oil(dctx, e.x + rand(-6, 6) | 0, e.y + rand(-6, 6) | 0); }
+  if (e.toxic) spillToxic(e.x, e.y, 18, 6); if (e.robo) { oilSpray(e, ang); AudioSys.sfx('clank'); emitters.push({ type: 'pool', oil: true, x: e.x - Math.cos(ang) * 5, y: e.y - Math.sin(ang) * 5, t: 0, ttl: 7, age: 0, max: 13 }, { type: 'spurt', oil: true, x: e.x, y: e.y, ang: ang + 2 + rand(-0.8, 0.8), t: 0, ttl: 1.4, age: 0 }); }
   if (e.kind === 'hidra') cp.vx = cp.vy = 0; if (e.kind === 'kentaur') { cp.big = e.kind; cp.ang = e.ang; cp.vx = cp.vy = 0; cp.smear = false; cp.x = e.x; cp.y = e.y; }
+  layDown(cp);
   if (e.kind === 'hidra') { for (let k = 0; k < 4; k++) oilSpray(e, k * 1.6); AudioSys.sfx('steam'); AudioSys.sfx('boom'); }
   else if (e.magma) { cp.burnt = true; cp.vx *= 0.2; cp.vy *= 0.2; blasts.push({ c: cp, t: 0, fuse: how === 'boom' ? rand(0.15, 0.3) : 0.6, byPlayer, atk: byPlayer ? atkNow : null }); for (let k = 0; k < 20; k++) particles.push({ x: e.x, y: e.y, vx: rand(-90, 90), vy: rand(-90, 90), life: rand(0.2, 0.7), col: ['#ffd040', '#ff8a20', '#e04010'][k % 3], decal: k % 3 === 2, size: 2 }); }
   else if (how === 'snap') { cp.blood = 0; cp.smear = false; cp.vx = cp.vy = 0; }   // a broken neck does not bleed
@@ -2138,7 +2258,7 @@ function killNpc(n, ang, byPlayer) {
   corpses.push({ v: randi(0, 2), x: n.x, y: n.y, ang: ang + rand(-0.4, 0.4), pal: n.pal, animal: n.human ? null : n.kind });
   bloodSplat(n.x, n.y, ang, n.kind === 'cow' ? 2 : n.human ? 1.5 : 0.7);
   if (n.human || n.kind === 'cow') { gore(n.x, n.y, ang, n.kind === 'cow' ? 2 : 1); gibs(n.x, n.y, ang, 5); }
-  const cp = corpses[corpses.length - 1]; cp.vx = Math.cos(ang) * 50; cp.vy = Math.sin(ang) * 50; cp.smear = true; cp.blood = 2;
+  const cp = corpses[corpses.length - 1]; cp.vx = Math.cos(ang) * 50; cp.vy = Math.sin(ang) * 50; cp.smear = true; cp.blood = 2; layDown(cp);
   AudioSys.sfx(n.kind === 'cow' ? 'moo' : 'death'); shake = Math.max(shake, 1.5);
   if (byPlayer && dist(player.x, player.y, n.x, n.y) < 40) { heroBlood = Math.min(4.9, heroBlood + 0.6); player.blood = heroBlood; }
   if (n.human && byPlayer) { score = Math.max(0, score - 300); note = 'CIVILIAN −300'; noteTimer = 1.8; }
@@ -2150,7 +2270,7 @@ function knockDown(e, ang) {
   if (e.kind === 'brute' || e.kind === 'klipan') { e.stun = 0.35; AudioSys.sfx('punch'); return; }
   e.down = 1.8; e.state = 'hunt'; e.windup = 0; e.atk = null; e.want = null; e.wantT = 0; e.coward = undefined;
   dropWeapon(e, ang);
-  moveActor(e, Math.cos(ang) * 5, Math.sin(ang) * 5);
+  moveActor(e, Math.cos(ang) * 5, Math.sin(ang) * 5); layDown(e, e.r);
   AudioSys.sfx('punch'); shake = Math.max(shake, 1.5);
 }
 function killPlayer(ang, how) {
@@ -2160,7 +2280,7 @@ function killPlayer(ang, how) {
   if (how === 'drown') { splash(p.x, p.y, '#2c2f1c'); AudioSys.sfx('splash'); AudioSys.sfx('die'); shake = 3; if (phase === 'play') { phase = 'dead'; phaseTimer = 0; showMsg('DEAD', '[R]'); } return; }
   corpses.push({ v: randi(0, 2), x: p.x, y: p.y, ang: ang + rand(-0.4, 0.4), pal: PAL.player });
   bloodSplat(p.x, p.y, ang, 1.8); gore(p.x, p.y, ang, 1); gibs(p.x, p.y, ang, 8); redFlash = 0.35;
-  const cp = corpses[corpses.length - 1]; cp.vx = Math.cos(ang) * 60; cp.vy = Math.sin(ang) * 60; cp.smear = true; if (how === 'fire') cp.burnt = true;
+  const cp = corpses[corpses.length - 1]; cp.vx = Math.cos(ang) * 60; cp.vy = Math.sin(ang) * 60; cp.smear = true; if (how === 'fire') cp.burnt = true; layDown(cp);
   AudioSys.sfx('death'); AudioSys.sfx('die');
   shake = 5; hitstop = 0.1;
   if (phase === 'play') { phase = 'dead'; phaseTimer = 0; showMsg('DEAD', '[R]'); }
@@ -2340,12 +2460,17 @@ function torchFlame(a, byPlayer) {
 // finishing someone on the floor. What happens depends on what the hero is holding; never the same one twice in a row.
 // hits: moments of contact, the last one kills. pose: how the hero moves. head: the head comes off.
 const STOMPS = {
-  stomp:  { hits: [0.2], len: 0.4, pose: 'leg', at: 'head', crush: true }, kick: { hits: [0.17], len: 0.38, pose: 'leg', at: 'head', loll: true }, double: { hits: [0.15, 0.37], len: 0.55, pose: 'leg', at: 'head', crush: true },
-  punches: { hits: [0.1, 0.22, 0.34, 0.5], len: 0.62, pose: 'fists', at: 'chest' }, neck: { hits: [0.34], len: 0.52, pose: 'hold', snd: 'crack', dry: true, at: 'crown', loll: true },
+  // bare hands: five of them, each one clear movement
+  kickoff: { hits: [0.26], len: 0.5, pose: 'kick', at: 'head', head: true, fan: true, snd: 'crack' }, stomp: { hits: [0.3], len: 0.6, pose: 'leg', at: 'head', crush: true },
+  eyes:   { hits: [0.5], len: 0.7, pose: 'hold', at: 'crown', snd: 'stab', off: 8.5, eyes: true }, neck: { hits: [0.42], len: 0.64, pose: 'hold', snd: 'crack', dry: true, at: 'crown', loll: true },
+  throat: { hits: [0.28], len: 0.62, pose: 'leg', at: 'neck', snd: 'crack', loll: true },
+  // with something in the hand it is always that thing
+  impale: { hits: [0.34], len: 0.74, pose: 'plunge', snd: 'stab', off: 7.5, hole: true }, twist: { hits: [0.46], len: 0.68, pose: 'hold', snd: 'crack', at: 'crown', loll: true, off: 11.5 },
+  whip:   { hits: [0.17, 0.38], len: 0.54, pose: 'over', snd: 'crack', at: 'head', crush: true, off: 9 },
   stabs:  { hits: [0.1, 0.21, 0.32], len: 0.44, pose: 'stab', snd: 'stab' }, slit: { hits: [0.28], len: 0.46, pose: 'hold', snd: 'stab', fan: true, at: 'crown', loll: true },
   chops:  { hits: [0.13, 0.29, 0.44], len: 0.54, pose: 'over', snd: 'chop' }, behead: { hits: [0.25], len: 0.45, pose: 'over', at: 'head', snd: 'chop', head: true, fan: true },
   split:  { hits: [0.32], len: 0.55, pose: 'over', snd: 'chop', split: true },
-  beat:   { hits: [0.12, 0.26, 0.41], len: 0.52, pose: 'over', snd: 'crack', at: 'head', crush: true }, golf: { hits: [0.24], len: 0.44, pose: 'swing', at: 'head', snd: 'crack', head: true },
+  beat:   { hits: [0.2, 0.46], len: 0.62, pose: 'over', snd: 'crack', at: 'head', crush: true }, golf: { hits: [0.24], len: 0.44, pose: 'swing', at: 'head', snd: 'crack', head: true },
   choke:  { hits: [0.5], len: 0.62, pose: 'hold', snd: 'crack', dry: true, at: 'crown', loll: true },
   exec:   { hits: [0.2], len: 0.4, pose: 'aim', shot: true, at: 'head' }, twice: { hits: [0.16, 0.3], len: 0.46, pose: 'aim', shot: true },
   blast:  { hits: [0.2], len: 0.44, pose: 'aim', at: 'head', shot: true, burst: true }, riddle: { hits: [0.12, 0.19, 0.26, 0.33, 0.4], len: 0.52, pose: 'aim', shot: true },
@@ -2353,24 +2478,23 @@ const STOMPS = {
   pin:    { hits: [0.22], len: 0.42, pose: 'aim', shot: true, pin: true }, burn: { hits: [0.2], len: 0.44, pose: 'aim', shot: true, burn: true },
 };
 const FATAL = {
-  none: ['stomp', 'kick', 'double', 'punches', 'neck'], knife: ['stabs', 'slit'], shank: ['stabs', 'slit'], cleaver: ['chops', 'behead', 'slit'], axe: ['split', 'behead', 'chops'],
-  bat: ['beat', 'golf'], pipe: ['beat', 'golf'], baton: ['beat', 'choke'], pm: ['exec', 'twice'], tt: ['exec', 'twice'], aps: ['twice', 'riddle'], zipgun: ['exec'], ray: ['exec', 'twice'],
-  shotgun: ['blast', 'butt'], aksu: ['riddle', 'butt'], ak47: ['riddle', 'butt'], ak74: ['riddle', 'butt'], pkm: ['riddle', 'butt'], rifle: ['exec', 'butt'], harpoon: ['pin'], crossbow: ['pin'], flare: ['burn'], wrench: ['beat', 'golf'], torch: ['burn'], nailgun: ['twice', 'riddle'],
+  none: ['kickoff', 'stomp', 'eyes', 'neck', 'throat'], knife: ['stabs', 'slit'], shank: ['stabs', 'slit'], cleaver: ['chops', 'behead', 'slit'], axe: ['split', 'behead', 'chops'],
+  bat: ['beat', 'golf'], pipe: ['impale', 'golf', 'beat'], baton: ['beat', 'choke'], pm: ['exec', 'twice'], tt: ['exec', 'twice'], aps: ['twice', 'riddle'], zipgun: ['exec'], ray: ['exec', 'twice'],
+  shotgun: ['blast', 'butt'], aksu: ['riddle', 'butt'], ak47: ['riddle', 'butt'], ak74: ['riddle', 'butt'], pkm: ['riddle', 'butt'], rifle: ['exec', 'butt'], harpoon: ['pin'], crossbow: ['pin'], flare: ['burn'], wrench: ['twist', 'beat', 'golf'], torch: ['burn'], nailgun: ['twice', 'riddle'],
 };
 function startStomp(p, e) {
   const w = WEAP[p.weapon] || {}, empty = w.gun && p.ammo <= 0;
-  let l = empty ? (w.len >= 12 ? ['butt', 'stomp', 'kick'] : FATAL.none) : FATAL[p.weapon] || FATAL.none;
-  if (e.dog) l = l.filter(k => !STOMPS[k].head && k !== 'neck' && k !== 'choke');
-  if (!l.length) l = ['stomp', 'kick'];
+  let l = empty ? (w.len >= 12 ? ['butt', 'choke'] : ['whip', 'neck']) : FATAL[p.weapon] || FATAL.none;
+  if (e.dog) l = l.filter(k => !STOMPS[k].head && !['neck', 'choke', 'eyes', 'throat', 'twist'].includes(k));
+  if (!l.length) l = ['stomp'];
   if (l.length > 1) l = l.filter(k => k !== p.lastStomp);
   const kind = l[randi(0, l.length - 1)];
   p.lastStomp = kind; p.stomp = Object.assign({ e, kind, t: 0, k: 0, w: 0 }, stompPlace(p, e, STOMPS[kind])); p.swing = 0;
 }
 // where the blow lands (hx, hy) and where the hero has to stand for it (px, py)
 function stompPlace(p, e, D) {
-  const c = Math.cos(e.ang), s = Math.sin(e.ang), k = e.scale || 1, hd = D.at && !e.dog ? 8.5 * k : 0, hx = e.x + c * hd, hy = e.y + s * hd;
-  if (D.at === 'chest' && !e.dog) return { hx, hy, px: e.x + c * 0.5 * k, py: e.y + s * 0.5 * k, close: true };
-  const off = D.pose === 'aim' ? 15 : D.pose === 'leg' ? 9.5 : D.pose === 'hold' ? (D.dry ? 9 : 8) : D.pose === 'fists' ? 8 : 12;
+  const c = Math.cos(e.ang), s = Math.sin(e.ang), k = e.scale || 1, hd = !D.at || e.dog ? 0 : D.at === 'neck' ? 6.2 * k : 8.5 * k, hx = e.x + c * hd, hy = e.y + s * hd;
+  const off = D.off || (D.pose === 'aim' ? 15 : D.pose === 'leg' || D.pose === 'kick' ? 9.5 : D.pose === 'hold' ? (D.dry ? 9 : 8) : 12);
   const at = a => ({ hx, hy, px: hx + Math.cos(a) * off, py: hy + Math.sin(a) * off }), ok = q => !hitsWall(q.px, q.py, p.r) && los(p.x, p.y, q.px, q.py);
   const by = (a, b) => dist(a.px, a.py, p.x, p.y) - dist(b.px, b.py, p.x, p.y), sides = [at(e.ang + Math.PI / 2), at(e.ang - Math.PI / 2)].sort(by), crown = at(e.ang);
   const l = !D.at || e.dog ? sides : D.at === 'crown' ? [crown, ...sides] : [...sides, crown].sort(by);
@@ -2381,11 +2505,12 @@ function updateStomp(p, dt) {
   if (e.alive) {   // steps up to the right spot first, then strikes
     e.down = Math.max(e.down, 0.3); e.held = 0.1;
     const d = dist(p.x, p.y, S.px, S.py), v = Math.min(d, 170 * dt), a = Math.atan2(S.py - p.y, S.px - p.x), go = d > 1;
-    if (go) { if (S.close) { p.x += Math.cos(a) * v; p.y += Math.sin(a) * v; } else moveActor(p, Math.cos(a) * v, Math.sin(a) * v); p.walk += v * 0.16; }
+    if (go) { moveActor(p, Math.cos(a) * v, Math.sin(a) * v); p.walk += v * 0.16; }
     p.ang = turnTo(p.ang, Math.atan2(S.hy - p.y, S.hx - p.x), dt * 22);
     if (go && d > 2.5 && S.t === 0 && (S.w += dt) < 0.24) return;
   }
   S.t += dt;
+  if (D.eyes && e.alive && S.t > 0.2) { e.jolt = 0.12; e.joltD = Math.sin(S.t * 40) > 0 ? 0.5 : -0.5; if (Math.random() < 0.5) for (const sd of [-1, 1]) particles.push({ x: S.hx - Math.sin(e.ang) * sd, y: S.hy + Math.cos(e.ang) * sd, vx: rand(-30, 30), vy: rand(-30, 30), life: rand(0.1, 0.3), col: Math.random() < 0.5 ? C.blood : '#b01414', decal: true, size: 1 }); }
   while (S.k < D.hits.length && S.t >= D.hits[S.k]) {
     S.k++; const last = S.k >= D.hits.length;
     if (D.shot) {
@@ -2394,24 +2519,24 @@ function updateStomp(p, dt) {
     } else { shake = Math.max(shake, 4); AudioSys.sfx(D.snd || 'punch'); AudioSys.sfx('thud'); }
     if (!e.alive) continue;
     e.jolt = 0.12; e.joltD = S.k % 2 ? 1 : -1;
-    if (!last) { if (e.blood !== undefined) e.blood = Math.min(4, e.blood + 1); bloodSplat(S.hx, S.hy, p.ang + (D.pose === 'fists' ? 1.3 * e.joltD : 0), 0.45); gibs(S.hx, S.hy, p.ang + rand(-0.6, 0.6), 2); hitstop = Math.max(hitstop, D.hits.length > 3 ? 0.015 : 0.04); continue; }
+    if (!last) { if (e.blood !== undefined) e.blood = Math.min(4, e.blood + 1); bloodSplat(S.hx, S.hy, p.ang, 0.45); if (e.robo) oilSpray(e, p.ang); gibs(S.hx, S.hy, p.ang + rand(-0.6, 0.6), 2); hitstop = Math.max(hitstop, 0.04); continue; }
     finish(p, e, S.kind, D);
   }
   if (S.t >= D.len) p.stomp = null;
 }
 function finish(p, e, kind, D) {
   const n0 = corpses.length, a = p.ang, x = e.x, y = e.y, hx = p.stomp.hx, hy = p.stomp.hy;
-  goreAt = D.at ? { x: hx, y: hy } : null; atkNow = { n: 0 }; kill(e, a, D.burn ? 'fire' : D.dry ? 'snap' : kind === 'kick' ? 'kick' : 'stomp', true); atkNow = null; goreAt = null; if (!D.shot) makeNoise(p.x, p.y, D.dry ? 20 : 40);
+  goreAt = D.at ? { x: hx, y: hy } : null; atkNow = { n: 0 }; kill(e, a, D.burn ? 'fire' : D.dry ? 'snap' : 'stomp', true); atkNow = null; goreAt = null; if (!D.shot) makeNoise(p.x, p.y, D.dry ? 20 : 40);
   const c = corpses.length > n0 ? corpses[corpses.length - 1] : null;
-  if (c && !c.hydra) { c.x = x; c.y = y; c.ang = e.ang + (kind === 'kick' ? 0.25 * (Math.random() < 0.5 ? -1 : 1) : 0); c.v = 0; if (!c.animal) { c.loll = !!D.loll; c.crush = !!D.crush; } }   // the body stays the way it lay
+  if (c && !c.hydra) { c.x = x; c.y = y; c.ang = e.ang; c.v = 0; if (!c.animal) { c.loll = !!D.loll; c.crush = !!D.crush; c.eyes = !!D.eyes; c.hole = !!D.hole; if (D.dry) c.vx = c.vy = 0; } }   // the body stays the way it lay
   if (D.burn) { for (let k = 0; k < 26; k++) particles.push({ x: x + rand(-6, 6), y: y + rand(-6, 6), vx: rand(-25, 25), vy: rand(-60, -10), life: rand(0.3, 1), col: (p.weapon === 'ray' ? ['#c0ffd0', '#70ff90', '#2a8a40'] : ['#ffd040', '#ff8a20', '#c02808'])[k % 3], size: k % 4 ? 1 : 2 }); tempLights.push({ x, y, r: 60, i: 1, ttl: 0.3, col: p.weapon === 'ray' ? [90, 255, 130] : [255, 130, 50] }); return; }
   if (!D.dry) gibs(D.at ? hx : x, D.at ? hy : y, a, D.burst || D.split ? 22 : 8);
   if (D.split) { for (const sd of [-1, 1]) { gore(x, y, a + sd * 1.2, 1); bloodSplat(x, y, a + sd * 1.3, 1.6); } if (c) { c.cut = true; c.blood = 4; } }
   if (D.burst) { bloodSplat(hx, hy, a, 2.4); if (c && !c.animal && !c.hydra) { c.nohead = true; c.blood = 4; } }
   if (D.fan) for (let k = 0; k < 40; k++) { const q = a + (kind === 'slit' ? 0 : Math.PI / 2) + rand(-0.35, 0.35), v = rand(60, 190); particles.push({ x: hx, y: hy, vx: Math.cos(q) * v, vy: Math.sin(q) * v, life: rand(0.15, 0.5), col: ['#a01010', '#7a0808', '#c02020'][k % 3], decal: true, size: k % 5 ? 1 : 2 }); }
   if (D.head && c && !c.animal && !c.hydra) {
-    c.nohead = true; c.blood = 4; const q = a + (D.pose === 'swing' ? -0.5 : 1.2) + rand(-0.3, 0.3), v = D.pose === 'swing' ? 250 : 95;
-    corpses.push({ head: true, x: hx, y: hy, ang: q, spin: v / 14, pal: c.pal, scale: c.scale, vx: Math.cos(q) * v, vy: Math.sin(q) * v, smear: true, blood: 3 });
+    c.nohead = true; c.blood = 4; const far = D.pose === 'swing' ? 250 : D.pose === 'kick' ? 230 : 95, q = a + (far === 250 ? -0.5 : far === 230 ? 0 : 1.2) + rand(-0.25, 0.25), v = far;
+    corpses.push({ head: true, x: hx, y: hy, ang: q, spin: v / 14, pal: c.pal, scale: c.scale, vx: Math.cos(q) * v, vy: Math.sin(q) * v, smear: true, blood: 3, oil: c.oil, burnt: c.burnt });
   }
   if (D.pin && c) { c.pin = p.weapon; c.pinA = a; c.vx = c.vy = 0; }
 }
@@ -2923,10 +3048,11 @@ function updateCorpses(dt) {
     if (!c.hydra && !blasts.length && groundAt(c.x, c.y) === 's') { c.sink = (c.sink || 0) + dt * 0.2; if (c.sink >= 1) gone = true; }   // the mire keeps the dead
     if (!c.vx && !c.vy) continue;
     const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt, bn = c.head ? -0.4 : 0;   // a head bounces off walls
-    if (solidAt(nx, c.y)) c.vx *= bn; else c.x = nx;
-    if (solidAt(c.x, ny)) c.vy *= bn; else c.y = ny;
+    const in0 = bodyIn(c, c.x, c.y, c.ang);
+    if (solidAt(nx, c.y) || bodyIn(c, nx, c.y, c.ang) > in0) c.vx *= bn; else c.x = nx;
+    if (solidAt(c.x, ny) || bodyIn(c, c.x, ny, c.ang) > in0) c.vy *= bn; else c.y = ny;
     if (c.head) c.ang += c.spin * dt * Math.min(1, Math.hypot(c.vx, c.vy) / 60);
-    if (c.smear && dctx) for (let k = 0; k < 3; k++) dpx(c.x + rand(-2.5, 2.5), c.y + rand(-2.5, 2.5), Math.random() < 0.5 ? C.blood : C.blood2, 2);
+    if (c.smear && dctx) for (let k = 0; k < 3; k++) dpx(c.x + rand(-2.5, 2.5), c.y + rand(-2.5, 2.5), c.oil && k ? OILC[k] : Math.random() < 0.5 ? C.blood : C.blood2, 2);
     const f = Math.exp((c.head ? -3 : -7) * dt); c.vx *= f; c.vy *= f;
     if (Math.hypot(c.vx, c.vy) < 3) c.vx = c.vy = 0;
   }
@@ -2977,7 +3103,7 @@ function updateWorldFx(dt) {
       e.age += dt;
       if (e.t <= 0) {
         e.t = 0.025; const beat = Math.max(0, Math.sin(e.age * 9)), v = 40 + 120 * beat * Math.max(0, 1 - e.age / 1.6);
-        if (v > 45) for (let k = 0; k < 2; k++) { const a = e.ang + rand(-0.25, 0.25); particles.push({ x: e.x, y: e.y, vx: Math.cos(a) * v * rand(0.6, 1), vy: Math.sin(a) * v * rand(0.6, 1), life: rand(0.12, 0.35), col: Math.random() < 0.6 ? C.blood : '#b01414', decal: true, size: Math.random() < 0.3 ? 2 : 1 }); }
+        if (v > 45) for (let k = 0; k < 2; k++) { const a = e.ang + rand(-0.25, 0.25); particles.push({ x: e.x, y: e.y, vx: Math.cos(a) * v * rand(0.6, 1), vy: Math.sin(a) * v * rand(0.6, 1), life: rand(0.12, 0.35), col: e.oil ? OILC[randi(0, 2)] : Math.random() < 0.6 ? C.blood : '#b01414', decal: true, size: Math.random() < 0.3 ? 2 : 1 }); }
       }
       continue;
     }
@@ -2985,7 +3111,7 @@ function updateWorldFx(dt) {
       e.age += dt;
       if (e.t <= 0 && dctx) {
         e.t = 0.05; const rr = Math.min(e.max, 2 + e.age * 2.2);
-        for (let k = 0; k < 4; k++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * rr; dpx(e.x + Math.cos(a) * d * 1.2, e.y + Math.sin(a) * d * 0.85, Math.random() < 0.7 ? '#5a0606' : '#6e0a0a', 2); }
+        for (let k = 0; k < 4; k++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * rr; dpx(e.x + Math.cos(a) * d * 1.2, e.y + Math.sin(a) * d * 0.85, e.oil ? (Math.random() < 0.06 ? '#3a3648' : Math.random() < 0.6 ? '#0a0a0e' : '#17161c') : Math.random() < 0.7 ? '#5a0606' : '#6e0a0a', 2); }
       }
       continue;
     }
@@ -3139,7 +3265,7 @@ function drawFires() {
     }
   }
 }
-const BURNT = { id: 'burnt', j: '#231a15', s: '#0e0907', hair: '#0a0705', skin: '#3a2218', legs: '#160f0c' };
+const burntPal = p => p.burnt || (p.burnt = Object.assign({}, p, { id: p.id + '~', char: true }));
 function drawPool(q) {
   if (q.x < view.x - 50 || q.y < view.y - 50 || q.x > view.x + W + 50 || q.y > view.y + H + 50) return;
   const tick = Math.floor(time * 3);
@@ -3174,12 +3300,13 @@ function drawActor(a, pal, wk, dead, scale) {
   if (!dead && a.stomp) {
     const S = a.stomp, D = STOMPS[S.kind], h = D.hits[Math.min(S.k, D.hits.length - 1)], pre = S.k < D.hits.length ? clamp(1 - (h - S.t) / 0.12, 0, 1) : 0;
     const post = S.k > 0 ? clamp(1 - (S.t - D.hits[S.k - 1]) / 0.15, 0, 1) : 0, end = S.k >= D.hits.length;
-    if (S.kind === 'kick') { const back = end ? 0 : clamp(S.t / 0.1, 0, 1), hit = end ? clamp(1 - (S.t - D.hits[0]) / 0.2, 0, 1) : 0; ctx.rotate(-0.4 * back + 0.35 * hit); drawBoot(end ? 3 + 8 * hit : 2 - 8 * back, 1.5, pal, 1); }
+    if (D.pose === 'kick') { const back = end ? 0 : clamp(S.t / 0.16, 0, 1), hit = end ? clamp(1 - (S.t - D.hits[0]) / 0.24, 0, 1) : clamp((S.t - 0.19) / 0.07, 0, 1); ctx.rotate(-0.3 * back * (1 - hit) + 0.25 * hit); ctx.translate(2 * hit, 0); drawBoot(3 - 9 * back * (1 - hit) + 9 * hit, 1.5, pal, 1 + 0.12 * hit); }
     else if (D.pose === 'leg') {   // the knee comes up towards the viewer, then the boot goes down on the head
       const down = end || (S.k && post > 0.35), up = end ? 0 : clamp((S.t - (S.k ? D.hits[S.k - 1] + 0.08 : 0)) / 0.1, 0, 1) * (pre > 0.75 ? 1 - (pre - 0.75) * 4 : 1);
-      ctx.translate(down ? 1.5 : -1.5 * up, 0); drawBoot(down ? 9 * Math.max(post, end ? 0.55 : 0.8) : 1 + 6 * (1 - up), 1.5, pal, 1 + 0.32 * up);
+      ctx.translate(down ? 1.5 : -1.5 * up, 0); if (S.kind === 'throat' && end) ctx.rotate(Math.sin(clamp((S.t - h) / 0.2, 0, 1) * TAU) * 0.22);   // the heel turns on the neck
+      drawBoot(down ? 9 * Math.max(post, end ? 0.75 : 0.8) : 1 + 6 * (1 - up), 1.5, pal, 1 + 0.32 * up);
     }
-    else if (D.pose === 'fists') { const sd = S.k % 2 ? 1 : -1; ctx.rotate(-0.22 * sd * post); ctx.translate(2 * post - 1.5 * pre, 0); }
+    else if (D.pose === 'plunge') { const up = end ? 0 : clamp(S.t / 0.2, 0, 1) * (pre > 0.6 ? 1 - (pre - 0.6) * 2.5 : 1); ctx.translate(-1.5 * up + (end ? 1 : 0), 0); ctx.scale(1 + 0.14 * up, 1 + 0.14 * up); }
     else if (D.pose === 'stab') ctx.translate(post > pre ? 6 * post : -5 * pre, 0);
     else if (D.pose === 'over') { const up = 1 + 0.32 * pre * (end ? 0 : 1); ctx.rotate(post > pre ? 0.25 * post : -0.45 * pre); ctx.scale(up, up); ctx.translate(post > pre ? 5 * post : -3 * pre, 0); }
     else if (D.pose === 'swing') ctx.rotate(end ? 1.5 - 0.6 * (1 - post) : -1.5 * clamp(S.t / 0.16, 0, 1) + 1.6 * clamp((S.t - 0.18) / 0.06, 0, 1));
@@ -3192,7 +3319,8 @@ function drawActor(a, pal, wk, dead, scale) {
     ctx.fillStyle = '#121014'; ctx.fillRect(s + 1, -4, 1.5, 2.5); ctx.fillRect(-s + 1, 1.5, 1.5, 2.5);
   }
   const bl = Math.min(4, Math.floor(a.blood || 0));
-  ctx.drawImage(getSprite(a.burnt ? BURNT : pal, wk, a.burnt ? 0 : bl), -16, -16, 32, 32);
+  ctx.drawImage(getSprite(a.burnt ? burntPal(pal) : pal, wk, a.burnt ? 0 : bl), -16, -16, 32, 32);
+  if (!dead && a.stomp && STOMPS[a.stomp.kind].pose === 'plunge') drawPlunge(a.stomp);
   if (wk === 'tied') { ctx.fillStyle = '#b8945a'; ctx.fillRect(-2, -7, 1, 15); ctx.fillRect(1, -7, 1, 15); ctx.fillRect(-4, -1, 2, 3); }
   if (a.flash > 0) { const fx = (WEAP[wk] && WEAP[wk].len) || 10; const fy = /^(pm|pistol|tt|aps|ray|zipgun|nailgun)$/.test(wk) ? 1 : 3; ctx.fillStyle = '#ff9a30'; ctx.fillRect(fx, fy - 2, 4, 4); ctx.fillStyle = '#ffe680'; ctx.fillRect(fx, fy - 1, 3, 2); ctx.fillStyle = '#fff'; ctx.fillRect(fx, fy - 0.5, 2, 1); }
   ctx.restore();
@@ -3203,6 +3331,14 @@ function drawActor(a, pal, wk, dead, scale) {
     const r = (WEAP[wk].reach || 15) - 2; ctx.fillStyle = 'rgba(255,255,255,0.75)';
     for (let t = -0.9; t <= 0.9; t += 0.11) ctx.fillRect(Math.round(a.x + Math.cos(a.ang + t) * r), Math.round(a.y + Math.sin(a.ang + t) * r), 1, 1);
   }
+}
+// a pipe held upright in both fists, seen from above: long while it is lifted, short once it stands in the chest
+function drawPlunge(S) {
+  const D = STOMPS[S.kind], h = D.hits[0], end = S.k > 0, up = end ? clamp((S.t - h - 0.22) / 0.16, 0, 1) * 0.6 : clamp(S.t / 0.2, 0, 1) * (S.t > h - 0.06 ? 0.4 : 1), L = 1.5 + 8 * up;   // pulled out again at the end
+  const R = (x, y, w, q, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, q); };
+  R(6.5 - L, -1.5, L + 2.5, 3, '#0a0709'); R(7 - L, -1, L + 1.5, 2, '#8a8a80'); R(7 - L, -1, L + 1.5, 0.5, '#b8b8ac'); R(6.5 - L, -1.5, 2.5, 3, '#5a5a54'); R(7 - L, -1, 1.5, 2, '#17171a');
+  if (end) R(7.5, -1, 1.5, 2, '#8a1010');
+  for (const y of [-2.5, 0.5]) { R(5, y, 2.5, 2, '#0a0709'); R(5.5, y + 0.25, 1.5, 1.5, PAL.player.skin); }
 }
 // the hero's leg seen from above: thigh, shin, laced boot. z > 1: lifted towards the viewer
 function drawBoot(x, y, pal, z) {
@@ -3337,8 +3473,9 @@ function drawCursor() {
 }
 function stompLook(p) {
   const S = p.stomp, D = STOMPS[S.kind], w = p.weapon || 'none';
-  if (D.pose === 'leg') return w === 'none' ? 'balance' : w;
-  if (D.pose === 'fists') { const h = D.hits.findIndex(t => t > S.t - 0.05); return S.t < 0.03 || h < 0 ? 'none' : h % 2 ? 'punchL' : 'punchR'; }
+  if (D.pose === 'leg' || D.pose === 'kick') return w === 'none' ? 'balance' : w;
+  if (D.pose === 'plunge') return 'plunge';
+  if (S.kind === 'eyes') return 'gouge';
   if (S.kind === 'neck') return S.k ? 'snap' : 'grab';
   return S.kind === 'choke' ? 'choke' : w;
 }
@@ -3346,6 +3483,7 @@ function stompLook(p) {
 function drawWound(c) {
   ctx.save(); ctx.translate(Math.round(c.x), Math.round(c.y)); ctx.rotate(c.ang);
   if (c.cut) { ctx.fillStyle = '#2a0404'; ctx.fillRect(-3, -1, 14, 2); ctx.fillStyle = '#b01818'; for (let k = 0; k < 7; k++) ctx.fillRect(-3 + k * 2, k % 2 ? -1.5 : 0.5, 1.5, 1); ctx.fillStyle = '#e0d0b8'; for (let k = 0; k < 3; k++) ctx.fillRect(k * 3, -0.5, 1, 1); }
+  if (c.hole) { ctx.fillStyle = '#4e0606'; ctx.fillRect(-1.5, -2, 4, 4); ctx.fillStyle = '#a01414'; ctx.fillRect(-1, -2.5, 2, 1); ctx.fillRect(2, 0, 1, 2); ctx.fillStyle = '#140202'; ctx.fillRect(-0.5, -1, 2, 2); }
   if (c.pin) { ctx.rotate(c.pinA - c.ang - 0.35); ctx.fillStyle = c.pin === 'harpoon' ? '#c8d0d4' : '#b89a68'; ctx.fillRect(-9, -0.5, 10, 1); ctx.fillStyle = c.pin === 'harpoon' ? '#8a9498' : '#e8e4d8'; ctx.fillRect(-10, -1, 2, 2); ctx.fillStyle = '#5a0808'; ctx.fillRect(0, -1, 2, 2); }
   ctx.restore();
 }
@@ -3391,7 +3529,7 @@ function render() {
   const bw = Math.min(W + 17, levelCanvas.width - bx), bh = Math.min(H + 17, levelCanvas.height - by);
   if (bw > 0 && bh > 0) { ctx.drawImage(levelCanvas, bx, by, bw, bh, bx, by, bw, bh); ctx.drawImage(decal, bx, by, bw, bh, bx, by, bw, bh); }
   const vis = o => { const m = o.boss ? 80 : 24; return o.x > view.x - m && o.x < view.x + W + m && o.y > view.y - m && o.y < view.y + H + m; };
-  for (const c of corpses) if (vis(c)) { if (c.hydra) drawHydra(c, true); else if (c.big) drawBig(c, true); else if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, c.head ? 'headonly' : 'dead' + (c.v || 0) + (c.nohead ? 'x' : c.crush ? 'c' : c.loll ? 't' : ''), true, c.scale); if (c.cut || c.pin) drawWound(c);  if (c.sink > 0) drawSunk(c); }
+  for (const c of corpses) if (vis(c)) { if (c.hydra) drawHydra(c, true); else if (c.big) drawBig(c, true); else if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, c.head ? 'headonly' : 'dead' + (c.v || 0) + (c.nohead ? 'x' : c.crush ? 'c' : c.eyes ? 'e' : c.loll ? 't' : ''), true, c.scale); if (c.cut || c.pin || c.hole) drawWound(c);  if (c.sink > 0) drawSunk(c); }
   drawGear(vis);
   for (const q of pools) drawPool(q);
   for (const b of blasts) if (vis(b.c)) {   // about to blow
@@ -3514,7 +3652,7 @@ loadSection(0, 0, { weapon: 'knife', ammo: 0 }); toTitle();
 requestAnimationFrame(frame);
 
 window.__game = { get hard() { return hard; }, set hard(v) { hard = v; }, killPlayer, solid, hold(v) { mouse.down = v; }, get riot() { return { riotOn, phaseTimer, vip, traps }; }, mkEnemy, killNpc, gear: () => ({ weak, hazards, gates, levers, traps, vip, globs, fuel, bombs }), pull: l => pullLever(l), groundAt, getSprite, lookFor, PAL,
-  get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires, liveProps, emitters, blasts, pools, bullets, corpses }; }, get view() { return view; }, explode, propHit, isWall,
+  get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires, liveProps, emitters, blasts, pools, bullets, corpses }; }, get view() { return view; }, explode, propHit, isWall, bodyIn, layDown,
   goto(li, si) { tiedDone = true; loadSection(li, si, { weapon: 'knife', ammo: 0 }); },
   step(n, input) { for (let i = 0; i < n; i++) { if (input) input(i); if (hitstop > 0) hitstop -= 1 / 60; else update(1 / 60); } render(); drawUI(n / 60); }, get ui() { return { menuItems, menuSel, menuPage, paused, pauseSel, bannerT, msg }; },
   give(w, ammo) { player.weapon = w; player.ammo = ammo; },
