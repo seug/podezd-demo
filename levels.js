@@ -473,6 +473,15 @@ function marketLayout(m, z, r, lay) {
   if (z.fill === 'meat') { for (let k = 0; k < 8; k++) { const s = m.freeSpot(1, 1, 18, 20, r); if (s) m.prop('carcass', s.x, s.y); } }
   for (let k = 0; k < 6; k++) m.deco('cable', (1 + r() * 18) * 16, (1 + r() * 19) * 16);
 }
+// behind a barred gate a few steps from the way out: a back yard with thirty bald men in leather. Nobody has to open it
+function marketGang(m, rng) {
+  m.carve(43, 11, 16, 10, ','); m.carve(54, 21, 3, 1, ','); clearAt(m, 54, 22); clearAt(m, 55, 22); clearAt(m, 56, 22); clearAt(m, 57, 22); clearAt(m, 55, 23);
+  for (const [x, y] of [[54, 22], [55, 22], [56, 22], [55, 23], [54, 20], [55, 20], [56, 20]]) m.res(x, y);
+  gate(m, 54, 21, 3, 1, 'mob'); lever(m, 57, 22, 'mob', {}); m.mob = {};
+  for (const [t, x, y] of [['container', 43, 11], ['tyre', 58, 11], ['barrelfire', 46, 16], ['bags', 58, 20]]) if (PROPS[t]) m.prop(t, x, y);
+  let n = 0; for (let y = 20; y > 10 && n < 30; y--) for (let x = 58; x > 43 && n < 30; x--) if (m.floor(x, y) && m.occ[x + y * m.w] < 2 && ((x + y) & 1) === 0) { m.enemies.push({ kind: 'lisac', x: x * 16 + 8 + (rng() - 0.5) * 5, y: y * 16 + 8 + (rng() - 0.5) * 5, ang: Math.PI / 2, fixed: true, mob: true }); m.occ[x + y * m.w] = 2; n++; }
+  m.light(51 * 16, 15 * 16, 120, [255, 200, 130], 0.75, 1); m.light(55.5 * 16, 19.5 * 16, 60, [255, 220, 170], 0.7, 0); for (let k = 0; k < 40; k++) m.deco(pick(rng, ['butt', 'butt', 'bottle', 'dirt', 'trash', 'puddle']), (43 + rng() * 15) * 16, (11 + rng() * 9) * 16);
+}
 function buildMarket(si) {
   const P = PIJ[si], rng = mkRng(4242 + si * 977), zA = MZ[P.z[0]], zB = MZ[P.z[1]];
   const len = si < 3 ? 4 : 5, path = marketPath(rng, len);
@@ -509,6 +518,7 @@ function buildMarket(si) {
     if (ax !== bx) m.carve(Math.max(ax, bx) * PG.cw, ay * PG.ch + 10, 1, 3, f);
     else m.carve(ax * PG.cw + 13, Math.max(ay, by) * PG.ch, 2, 1, f);
   }
+  if (si === 0) marketGang(m, rng);
   return m;
 }
 

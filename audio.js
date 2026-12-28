@@ -487,6 +487,7 @@ const AudioSys = {
       case 'stab': this.tone('square', 700, t, 0.07, 0.18, null, 90); this.noise(t, 0.06, 0.2, 'bandpass', 1200, null, 2); break;
       case 'ring': for (const q of [0, 0.42]) { this.tone('square', 860, t + q, 0.3, 0.05); this.tone('square', 690, t + q + 0.02, 0.3, 0.04); } break;
       case 'lighter': this.noise(t, 0.04, 0.2, 'highpass', 4200); this.noise(t + 0.09, 0.05, 0.24, 'highpass', 3600); break;
+      case 'squeak': { const f = 2300 + Math.random() * 1500; this.tone('square', f, t, 0.045, 0.016, null, f * 1.3); this.tone('square', f * 1.15, t + 0.07, 0.04, 0.012, null, f); break; }
       case 'pee': this.noise(t, 0.2, 0.05, 'bandpass', 2300, null, 0.8); this.noise(t, 0.2, 0.03, 'highpass', 4200); break;
       case 'wind': this.noise(t, 1.6, 0.1, 'bandpass', 520, null, 1.4); break;
       case 'punch': this.tone('square', 160, t, 0.08, 0.25, null, 60); this.noise(t, 0.05, 0.2, 'lowpass', 900); break;

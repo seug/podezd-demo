@@ -75,6 +75,15 @@ add('krvkada', 2, 1, 1, (g, X, Y) => { R(g, X + 1, Y + 2, 30, 12, '#d8d4c8'); R(
 // ------------------------------------------------------------ the roof
 add('antena', 1, 1, 1, (g, X, Y) => { R(g, X + 6, Y + 6, 5, 5, '#22252c'); R(g, X + 8, Y, 1, 13, '#9aa2ac'); for (const [y, w] of [[1, 5], [4, 7], [7, 6]]) R(g, X + 8 - w, Y + y, w * 2 + 1, 1, '#c0c8d0'); R(g, X + 5, Y + 12, 7, 2, SNOW[1]); });
 add('dimnjak', 1, 1, 2, (g, X, Y, r) => { box(g, X + 1, Y + 1, 14, 14, '#6a4236'); for (let j = 4; j < 14; j += 3) R(g, X + 2, Y + j, 12, 1, '#46241c'); R(g, X + 4, Y + 5, 8, 7, '#08080a'); cap(g, X + 1, Y, 14, 3, r); });
+// ------------------------------------------------------------ the proctology department
+add('proktokres', 2, 1, 1, (g, X, Y) => {   // couch with a step and two leg rests, an oilcloth over it
+  R(g, X + 3, Y + 13, 3, 2, '#14181a'); R(g, X + 24, Y + 13, 3, 2, '#14181a'); box(g, X + 1, Y + 3, 23, 10, '#7a8a88'); R(g, X + 2, Y + 4, 21, 7, '#8a4a32'); R(g, X + 2, Y + 4, 21, 1, '#b06a48'); R(g, X + 2, Y + 4, 5, 7, '#d8d4c4'); R(g, X + 15, Y + 4, 8, 7, '#c8a83c'); R(g, X + 16, Y + 6, 5, 1, '#8a7020');
+  R(g, X + 24, Y + 2, 6, 2, '#a8b2b4'); R(g, X + 24, Y + 12, 6, 2, '#a8b2b4'); R(g, X + 28, Y + 1, 3, 4, '#2a2e30'); R(g, X + 28, Y + 11, 3, 4, '#2a2e30'); R(g, X + 25, Y + 6, 5, 4, '#5a6264'); });
+add('klizma', 1, 1, 1, (g, X, Y) => {   // the big mug on a stand, a red hose
+  R(g, X + 4, Y + 13, 9, 2, '#3a4244'); R(g, X + 8, Y + 5, 1, 9, '#98a2a4'); R(g, X + 3, Y, 9, 8, '#2a3032'); R(g, X + 4, Y + 1, 7, 6, '#d8dcd0'); R(g, X + 4, Y + 1, 7, 1, '#3a5a9a'); R(g, X + 5, Y + 3, 1, 3, '#f4f6ee'); for (const [x, y] of [[11, 7], [12, 8], [12, 9], [11, 10], [10, 11], [11, 12], [12, 13]]) R(g, X + x, Y + y, 2, 1, '#a03424'); });
+add('cevi', 1, 1, 2, (g, X, Y) => {   // glass cupboard with the steel tubes, by size
+  box(g, X + 1, Y + 1, 14, 14, '#b8beb4'); R(g, X + 3, Y + 3, 10, 10, '#2c3a3e'); for (let k = 0; k < 5; k++) { R(g, X + 3 + k * 2, Y + 4 + (4 - k), 1, 4 + k, '#c8d2d4'); R(g, X + 3 + k * 2, Y + 4 + (4 - k), 1, 1, '#f4f8f8'); } R(g, X + 3, Y + 12, 10, 1, '#90b0b4'); });
+dec('plakat', (g, x, y, r) => { x = (x >> 4) * 16 + 3; y = (y >> 4) * 16 + 3; R(g, x, y, 10, 8, '#c8bfa0'); R(g, x + 1, y + 1, 8, 1, '#8a2a20'); g.fillStyle = '#a05a48'; for (const [a, b] of [[2, 3], [3, 3], [4, 4], [5, 4], [6, 3], [6, 5], [5, 6], [4, 6], [3, 5]]) g.fillRect(x + a, y + b, 1, 1); });
 dec('ivica', (g, x, y, r) => { for (let k = 0; k < 16; k++) if (r() < 0.8) R(g, x + k, y + (r() * 2 | 0), 1, 1 + (r() * 2 | 0), pick(r, ['#5a5e66', '#3a3e46', '#787c84'])); });
 })();
 
@@ -126,4 +135,22 @@ function addKrov(m) {
   for (const [t, x, y] of [['antena', 24, 49], ['antena', 27, 58], ['antena', 45, 50], ['antena', 41, 58], ['dimnjak', 25, 53], ['dimnjak', 30, 48], ['dimnjak', 42, 54], ['dimnjak', 47, 57], ['ventbox', 31, 57], ['ventbox', 39, 48], ['smet', 38, 51], ['smet', 32, 51], ['smet', 28, 54], ['smet', 46, 53], ['smet', 36, 58], ['chair', 34, 60], ['bags', 39, 50]]) m.prop(t, x, y);
   m.light(35.5 * 16, 51.6 * 16, 88, [255, 205, 130], 0.8, 1); m.deco('bulb', 35.5 * 16, 51 * 16); for (const [t, x, y] of [['bottle', 34.8, 60.2], ['bottle', 33.7, 60.8], ['butt', 34.5, 61], ['butt', 34.9, 61.2], ['put', 34.6, 54], ['put', 33.8, 56], ['cable', 27, 56], ['cable', 43, 52], ['cable', 38, 55]]) m.deco(t, x * 16, y * 16);
   for (let k = 0; k < 40; k++) m.deco('grudva', (K.x + 1 + rng() * (K.w - 3)) * 16, (K.y + 1 + rng() * (K.h - 3)) * 16);
+}
+
+// Between the market and the quarries: the storm drain. No fight, only rats, one drunk, and moonlight at the far end.
+function buildKolektor() {
+  const m = new MB(78, 29), rng = mkRng(2077), W = m.w; m.label = 'Kolektor'; m.under = 'ispod pijace, ka Klimovu'; m.walk = m.peace = true; m.liq = 'sewage'; m.water = true; m.ambient = 0.44; m.song = 2; m.ws = new Array(W * m.h).fill('beton');
+  for (const y of [4, 18]) { m.carve(2, y, 73, 7, 'h'); zLiquid(m, y === 4 ? 7 : 2, y + 2, y === 4 ? 63 : 68, 3); }
+  m.carve(68, 11, 6, 7, 'h'); zLiquid(m, 70, 7, 2, 14); zBridge(m, 70, 13, 2, 2, 'g'); for (const [x, y] of [[15, 6], [31, 6], [50, 6], [58, 20], [40, 20], [23, 20], [11, 20]]) zBridge(m, x, y, 2, 3, 'g');
+  for (let y = 16; y < 27; y++) for (let x = 0; x < 6; x++) m.ws[x + y * W] = 'trees'; for (const y of [18, 19, 23, 24]) m.carve(2, y, 4, 1, 'e');   // the mouth of the pipe
+  m.start = { x: 3 * 16 + 8, y: 5 * 16, ang: 0 }; m.trigger(2, 18, 2, 7, 'next'); m.light(2.5 * 16, 21.5 * 16, 118, [170, 192, 235], 1, 0); m.light(3.5 * 16, 4.5 * 16, 72, [255, 220, 160], 0.8, 0); m.deco('stairs', 2 * 16 + 2, 4 * 16 + 2); m.deco('stairs', 2 * 16 + 2, 5 * 16 + 2);
+  for (let y = 17; y < 26; y++) for (let x = 1; x < 9; x++) m.res(x, y); for (let x = 2; x < 7; x++) for (let y = 4; y < 11; y++) m.res(x, y);
+  for (const [t, x, y] of [['barrelfire', 45, 9], ['mattress', 47, 10], ['bags', 49, 10], ['crate', 43, 10], ['bags', 22, 4], ['pipestack', 36, 4], ['tyre', 27, 10], ['barrel', 60, 4], ['bags', 65, 10], ['tyre', 72, 16], ['crate', 52, 18], ['pipestack', 34, 24], ['bags', 29, 18], ['tyre', 17, 24], ['barrel', 47, 24]]) m.prop(t, x, y, 'potato');
+  for (let k = 0; k < 330; k++) m.deco(pick(rng, ['slime', 'slime', 'puddle', 'dirt', 'rust', 'trash', 'mold', 'bones', 'paper']), (2 + rng() * 73) * 16, (4 + rng() * 21) * 16);
+  for (const [x, y, c] of [[13, 5, 0], [24, 9, 0], [34, 5, 1], [45, 8, 1], [56, 5, 0], [66, 9, 0], [71, 14, 1], [62, 19, 0], [50, 23, 0], [38, 19, 1], [26, 23, 0], [15, 19, 0]]) m.light(x * 16, y * 16, 78, [[180, 200, 130], [255, 190, 110]][c], 0.62, rng() < 0.4 ? 1 : 0);
+  m.npc('drunk', 47, 9, { role: 'act', act: 'drink', ang: Math.PI }); m.tip = { x: 47 * 16, y: 9 * 16, text: 'Klimovo? Straight on. Do not lie down here.' };
+  m.rats = []; for (let k = 0; k < 120; k++) { const s = m.freeSpot(8, 4, 73, 24, rng); if (s) m.rats.push({ kind: 'rat', x: s.x * 16 + 3 + rng() * 10, y: s.y * 16 + 3 + rng() * 10, ang: rng() * 6.28, t: rng() * 2, v: 0, walk: 0 }); }
+  for (const [x, y] of [[29, 9], [55, 9], [66, 5], [44, 18], [19, 18]]) for (let k = 0; k < 9; k++) m.rats.push({ kind: 'rat', x: x * 16 + rng() * 22, y: y * 16 + 3 + rng() * 22, ang: rng() * 6.28, t: 1 + rng() * 3, v: 0, walk: 0 });   // they sit on something
+  m.horde = { x: 46 * 16, y: 18 * 16, n: 54 };
+  return m;
 }

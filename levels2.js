@@ -20,6 +20,7 @@ function noise2(rng, w, h, cell) {   // smooth value noise on a w x h grid
   return (x, y) => { const u = x / cell, v = y / cell, a = u | 0, b = v | 0, fu = u - a, fv = v - b, s = t => t * t * (3 - 2 * t), q = (i, j) => g[i + j * gw]; return (q(a, b) * (1 - s(fu)) + q(a + 1, b) * s(fu)) * (1 - s(fv)) + (q(a, b + 1) * (1 - s(fu)) + q(a + 1, b + 1) * s(fu)) * s(fv); };
 }
 function buildKarjeri(si) {
+  if (si < 0) return buildKolektor();   // the way there: see story.js
   const Z = KK[si], rng = mkRng(9100 + si * 517); if (Z.build) { const m = Z.build(rng); if (Z.build !== buildReactor) weakWalls(m, mkRng(5100 + si)); m.label = `${si + 1}. ${Z.name}`; m.ambient = Z.dark; return m; }
   const W = 80, H = 50, m = new MB(W, H); m.label = `${si + 1}. ${Z.name}`; m.ambient = Z.dark; m.water = true; m.traps = []; m.ws = new Array(W * H).fill(null);
   // the route: a chain of clearings that swings north and south, plus side clearings
