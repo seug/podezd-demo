@@ -339,6 +339,9 @@ function prisonIso(rng) {
   cellRow(m, rng, 8, 6, 14, true, 'c'); cellRow(m, rng, 8, 6, 20, false, 'c'); cellRow(m, rng, 40, 4, 14, true, 'c'); cellRow(m, rng, 40, 4, 20, false, 'c');
   m.carve(33, 2, 6, 32, ','); m.wall(33, 9, 6, 1); m.carve(35, 9, 2, 1, ','); m.wall(33, 25, 6, 1); m.carve(35, 25, 2, 1, ',');       // cross corridor
   m.carve(40, 2, 16, 7, '.'); m.door(39, 5, '.', false); m.carve(12, 2, 20, 6, ';'); m.door(32, 5, ';', false); m.carve(12, 27, 20, 7, ','); m.door(32, 30, ',', false); m.carve(40, 27, 22, 7, ','); m.door(39, 30, ',', false);
+  // one cell has a single man in it: he sits on the floor by the wall (samacAI in game.js)
+  m.npcs = m.npcs.filter(n => !(n.x > 20 * 16 && n.x < 23 * 16 && n.y > 20 * 16 && n.y < 25 * 16));
+  m.npc('samac', 22, 22, { caged: true, role: 'caged', ang: Math.PI, bary: 21 * 16 + 8, cx: 21.5 * 16 }); m.light(21.5 * 16, 22 * 16, 44, [215, 220, 190], 0.6, 0);
   // the VIP's cell at the far end of the block
   m.carve(58, 13, 6, 9, ':'); m.wall(57, 13, 1, 2); m.wall(57, 20, 1, 2); gate(m, 57, 15, 1, 5, 'vip', { cell: true, vert: true });
   for (const [t, x, y, v] of [['bed', 63, 13, '#8a4a4a'], ['tv', 59, 13], ['table', 61, 13, 'cloth'], ['chair', 61, 14], ['fridge', 58, 21], ['sofa', 60, 21], ['plant', 63, 21]]) m.prop(t, x, y, v);

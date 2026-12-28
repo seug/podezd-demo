@@ -60,6 +60,7 @@ const PAL = {
   zek:      { id: 'zek', j: '#8c98a2', s: '#5a646c', hair: '#8a7a6a', skin: '#d0a080', legs: '#5c6874', head: 'zekcap', tag: 1, zebra: '#2a3344' },
   zatvorenik: { id: 'zatvorenik', j: '#8c98a2', s: '#5a646c', hair: '#6a5a4a', skin: '#d0a080', legs: '#5c6874' },
   vip:      { id: 'vip', j: '#d8d2c4', s: '#8a8478', hair: '#b8b8b4', skin: '#d8a47c', legs: '#2c3444', head: 'hair', chain: 1, shades: 1 },
+  samac:    { id: 'samac', j: '#8c98a2', s: '#5a646c', hair: '#120d0b', skin: '#54341f', legs: '#5c6874', head: 'bald', tag: 1, zebra: '#2a3344' },
   ribar:    { id: 'ribar', j: '#4a5a3a', s: '#2a3422', hair: '#5a4a3a', skin: '#d8a47c', legs: '#2e3424', head: 'ushanka' },
   slesar:   { id: 'slesar', j: '#2c3a52', s: '#182234', hair: '#2a221c', skin: '#b08466', legs: '#222a38', head: 'kepka', dirt: 1 },
   weird:    { id: 'weird', j: '#2a2030', s: '#140e18', hair: '#1a1420', skin: '#b8c0a8', legs: '#111' },
@@ -404,7 +405,7 @@ function mkNpc(s) {
   const an = ANIMALS[s.kind];
   return { kind: s.kind, human: !an, pal: PAL[s.kind] || PAL.buyer, x: s.x, y: s.y, r: an ? an.r : 4.5,
     speed: an ? an.speed : 28, ang: s.ang ?? Math.random() * TAU, baseAng: s.ang ?? 0, role: s.role || 'wander', act: s.act || null, ft: Math.random(),
-    vip: !!s.vip, hp: s.vip ? ez(4, 7) : 1, free: !!s.free, caged: !!s.caged, bary: s.bary || s.y, state: 'calm', t: Math.random() * 2, alive: true, walk: 0, homeX: s.x, homeY: s.y, wr: (s.wr || 3) * T, moving: false, fx: 0, fy: 0 };
+    vip: !!s.vip, hp: s.vip ? ez(4, 7) : 1, free: !!s.free, caged: !!s.caged, bary: s.bary || s.y, cx: s.cx, state: 'calm', t: Math.random() * 2, alive: true, walk: 0, homeX: s.x, homeY: s.y, wr: (s.wr || 3) * T, moving: false, fx: 0, fy: 0 };
 }
 const mkItem = (type, x, y, ammo) => ({ type, x, y, ammo, vx: 0, vy: 0, rot: Math.random() * TAU, spin: 0, flying: false, t: 0 });
 
@@ -1078,7 +1079,7 @@ function searchParty(list) {
 function openGate(g) { if (g.open) return; g.open = true; for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) block[g.x + i + (g.y + j) * mw] = 0; flowTimer = 0; }
 function startRiot() {
   riotOn = true; AudioSys.sfx('siren'); L.riot = true;
-  for (const n of npcs) if (n.caged && !n.vip && n.alive) { n.alive = false; const e = mkEnemy({ kind: 'zatvorenik', x: n.x, y: n.y, ang: n.ang, war: true }); e.pal = n.pal; e.job = { type: 'walk', hx: e.x, hy: e.y, t: rand(0.5, 3), path: null, R: 8 }; enemies.push(e); }
+  for (const n of npcs) if (n.caged && !n.vip && n.kind !== 'samac' && n.alive) { n.alive = false; const e = mkEnemy({ kind: 'zatvorenik', x: n.x, y: n.y, ang: n.ang, war: true }); e.pal = n.pal; e.job = { type: 'walk', hx: e.x, hy: e.y, t: rand(0.5, 3), path: null, R: 8 }; enemies.push(e); }
   npcs = npcs.filter(n => n.alive);
   for (const s of L.reinforce || []) { const e = mkEnemy(Object.assign({ war: true }, s)); e.state = 'hunt'; enemies.push(e); }
   for (const e of enemies) e.war = true;
@@ -1178,11 +1179,44 @@ function vipAI(n, dt) {
   if (hitsWall(n.x, n.y, n.r)) { const g = freeNear(n); if (g) { n.x = g.x; n.y = g.y; } }
 }
 function cagedAI(n, dt) {   // prisoners: on the bunk, pacing the cell, or hanging on the bars when somebody walks by
+  if (n.kind === 'samac') { samacAI(n, dt); return; }
   const d = dist(n.x, n.y, player.x, player.y);
   if (n.act === 'sit') { n.ang = turnTo(n.ang, n.baseAng, dt * 3); return; }
   if (d < 90) { n.ang = turnTo(n.ang, Math.atan2(player.y - n.y, player.x - n.x), dt * 4); if (Math.abs(n.y - n.bary) > 6) stepToward(n, n.x, n.bary, 34 * dt); return; }
   n.pt = (n.pt || 0) - dt; if (n.pt <= 0) { n.pt = rand(1.5, 4); n.gx = n.homeX + rand(-14, 14); n.gy = n.homeY + rand(-12, 12); }
   if (dist(n.x, n.y, n.gx, n.gy) > 3) { stepToward(n, n.gx, n.gy, 20 * dt); n.ang = turnTo(n.ang, Math.atan2(n.gy - n.y, n.gx - n.x), dt * 5); }
+}
+// the big quiet man alone in his cell in Karcer. He harms nobody and does not leave, not even when the bars open.
+// A loaded gun in the cell or within an arm's length of the bars: he fetches it, sits down again, turns to the wall, one shot.
+function samacAI(n, dt) {
+  const S = n.sam || (n.sam = { m: 'sit', t: 0 }), go = m => { S.m = m; S.t = 0; }, p = player; S.t += dt;
+  const walk = (x, y) => { const X = n.x, Y = n.y; stepToward(n, x, y, 30 * dt); n.walk += dist(X, Y, n.x, n.y) * 0.16; n.ang = turnTo(n.ang, Math.atan2(y - n.y, x - n.x), dt * 4); };
+  if (S.m === 'sit') {   // head down; looks up when somebody stands at the bars
+    if (dist(n.x, n.y, n.homeX, n.homeY) > 3 && S.t < 5) { walk(n.homeX, n.homeY); return; }
+    const near = p.alive && dist(n.x, n.y, p.x, p.y) < 70 && los(n.x, n.y, p.x, p.y);
+    n.ang = turnTo(n.ang, near ? Math.atan2(p.y - n.y, p.x - n.x) : n.baseAng + Math.sin(time * 0.5) * 0.06, dt * 2);
+    if (p.alive && dist(n.x, n.y, p.x, p.y) < 150) S.it = items.find(it => VIP_GUNS(it) && Math.hypot(it.vx, it.vy) < 4 && Math.abs(it.x - n.cx) < 26 && it.y > n.bary - 31 && it.y < n.bary + 62 && los(n.x, n.y, it.x, it.y));
+    if (S.it) go('see');
+  } else if (S.m === 'see' || S.m === 'fetch') {
+    const it = S.it; if (!items.includes(it) || S.t > 7) { S.it = null; go('sit'); return; }
+    if (S.m === 'see') { n.ang = turnTo(n.ang, Math.atan2(it.y - n.y, it.x - n.x), dt * 3); if (S.t > 1) go('fetch'); return; }
+    if (dist(n.x, n.y, it.x, it.y) < (it.y < n.bary ? 32 : 13)) { items.splice(items.indexOf(it), 1); n.gun = it.type; n.ammo = it.ammo; S.it = null; AudioSys.sfx('pickup'); go('back'); } else walk(it.x, Math.max(it.y, n.bary));
+  } else if (S.m === 'back') { if (dist(n.x, n.y, n.homeX, n.homeY) > 3 && S.t < 4) walk(n.homeX, n.homeY); else go('hold'); }
+  else if (S.m === 'hold') { n.ang = turnTo(n.ang, n.baseAng, dt * 3); if (S.t > 2.2) go('turn'); }
+  else { n.ang = turnTo(n.ang, Math.PI / 2, dt * 2); if (S.t > 2) samacEnd(n); }
+}
+function samacEnd(n) {   // no points, no cry; the guards hear the shot
+  const w = WEAP[n.gun], it = mkItem(n.gun, n.x - 7, n.y + 2, n.ammo - 1), cp = { v: 0, x: n.x - 3, y: n.y, ang: n.ang + 0.3, pal: n.pal, scale: SAMAC, vx: 0, vy: 0, blood: 2 };
+  n.alive = false; n.gun = null; it.wb = 1.5; items.push(it); corpses.push(cp); layDown(cp);
+  AudioSys.sfx(w.snd); tempLights.push({ x: n.x, y: n.y, r: 60, i: 0.9, ttl: 0.06, col: [255, 200, 120] }); shake = Math.max(shake, 2);
+  bloodSplat(n.x, n.y, n.ang, 1.2); emitters.push({ type: 'pool', x: cp.x, y: cp.y, t: 0, ttl: 7, age: 0, max: 12 }); makeNoise(n.x, n.y, 200);
+}
+const SAMAC = 1.18;
+function drawSamac(n) {
+  const m = n.sam ? n.sam.m : 'sit', up = m === 'fetch' || m === 'back' || m === 'sit' && dist(n.x, n.y, n.homeX, n.homeY) > 3;
+  if (!up) { ctx.save(); ctx.translate(sn(n.x), sn(n.y)); ctx.rotate(n.ang); const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };   // on the floor, legs stretched out
+    R(-7, -7, 13, 14, 'rgba(0,0,0,0.3)'); for (const y of [-4.5, 1]) { R(1, y, 12.5, 4, '#0a0709'); R(1, y + 0.5, 9.5, 3, n.pal.legs); for (let x = 2; x < 10; x += 2) R(x, y + 0.5, 1, 3, n.pal.zebra); R(10.5, y + 0.5, 2.5, 3, n.pal.skin); } ctx.restore(); }
+  drawActor(n, n.pal, n.gun ? n.gun : 'rest', !up, SAMAC);
 }
 // riot shield: stops whatever comes from the front
 function blocked(e, ang) {
@@ -4289,6 +4323,7 @@ function drawNpc(n) {
     ctx.save(); ctx.translate(Math.round(n.x + Math.sin(time * 50) * 0.6), sn(n.y)); ctx.rotate(n.ang);
     ctx.drawImage(getSprite(n.pal, 'tied'), -16, -16, 32, 32); ctx.restore(); return;
   }
+  if (n.kind === 'samac') { drawSamac(n); return; }
   if (n.caged) { drawActor(n, n.pal, 'none', n.act === 'sit'); return; }
   const seated = (n.role === 'sitter' && n.state !== 'flee') || (n.role === 'act' && /^(tv|eat|toilet|drink)$/.test(n.act));
   drawActor(n, n.pal, n.vip && n.gun ? n.gun : n.role === 'act' && n.act === 'smoke' ? (smokeUp(n) ? 'mouth' : 'rest') : 'none', seated);
