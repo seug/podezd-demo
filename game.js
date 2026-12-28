@@ -28,7 +28,7 @@ const C = {
   blood: '#8a0e0e', blood2: '#5c0808',
 };
 const PAL = {
-  player:   { id: 'player', j: '#6a5e4e', s: '#3e3428', hair: '#4a3020', skin: '#d8a47c', legs: '#34405a', knit: true, hero: true },
+  player:   { id: 'player', j: '#6a5e4e', s: '#3e3428', hair: '#3a261a', skin: '#d8a47c', legs: '#34405a', knit: true, hero: true, head: 'junak' },
   thug:     { id: 'thug', j: '#2b44a0', s: '#18286a', hair: '#b98a6a', skin: '#d8a47c', legs: '#1a1f40', stripe: '#e8e8e8' },
   gopnik:   { id: 'gopnik', j: '#1e1e24', s: '#0c0c10', hair: '#2a2a30', skin: '#d8a47c', legs: '#111', stripe: '#e8e8e8', cap: '#3a3a44' },
   gunman:   { id: 'gunman', j: '#2e2525', s: '#120e0e', hair: '#1c1612', skin: '#cf9a74', legs: '#111' },
@@ -2176,6 +2176,12 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
     const lens = (x, y, col, r = 1.9) => { disc(hx + x, hy + y, r, '#121416'); H(Math.round(x), Math.round(y), col); H(Math.round(x) + 1, Math.round(y), col); H(Math.round(x), Math.round(y) - 1, sh(col, 50)); };
     switch (hd) {
       case 'hair': ears(); ball(5.6, pal.hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 && x < hx + 2 ? sh(cc, -14) : null) }); face(); break;
+      case 'junak': {   // about thirty: short dark hair, a straight hairline, a strong jaw with a shadow of stubble; the collar and a dark edge keep the head apart from the coat
+        blob(hx - 9, hy - 8, hx + 3, hy + 8, (x, y) => ell(hx - 1.4, hy, 7.2, 7.4)(x, y) && x - hx < 2, sh(pal.s, -4)); for (let y = -5; y <= 5; y++) H(-8 + (Math.abs(y) > 3 ? 1 : 0), y, sh(pal.j, 16));
+        disc(hx, hy, 6.3, '#17100c'); ears(); ball(5.6, pal.hair);
+        for (const [x, y] of [[-3, -3], [-2, -3], [-1, -3], [0, -3], [-4, -1], [-3, -1], [-2, -1], [-1, 1], [0, 1], [-3, 2], [-2, 2]]) H(x, y, sh(pal.hair, 26)); for (const [x, y] of [[-4, 1], [-3, 4], [-2, 4], [-4, -3]]) H(x, y, sh(pal.hair, -16));
+        blob(hx + 1, hy - 4, hx + 7, hy + 4, (x, y) => ell(hx, hy, 5.8, 5.6)(x, y) && x - hx >= (Math.abs(y - hy) >= 3 ? 3 : 2.2), pal.skin);
+        for (const t of [-1, 1]) { H(4, 2 * t, sh(pal.hair, -10)); H(4, 1 * t, sh(pal.hair, 6)); H(5, 2 * t, sh(pal.skin, -34)); H(3, 4 * t, sh(pal.skin, -40)); } H(5, 0, sh(pal.skin, 14)); H(6, 0, sh(pal.skin, -14)); break; }
       case 'duga': blob(hx - 11, hy - 6, hx + 2, hy + 6, ell(hx - 4.5, hy, 6, 5.4), sh(pal.hair, -14), { tex: (x, y, cc) => ((y + 9) % 3 === 0 ? sh(cc, -18) : null) }); ball(5.9, pal.hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 && x < hx + 2 ? sh(cc, 16) : null) }); face(); H(4, -2, '#1a1010'); H(4, 2, '#1a1010'); break;   // long hair down the back
       case 'bald': ears(); ball(5.6, pal.skin); H(-1, -2, sh(pal.skin, 40)); H(0, -2, sh(pal.skin, 30)); H(-2, 3, sh(pal.skin, -30)); H(-3, 2, sh(pal.skin, -30)); break;
       case 'beanie': { const cc = pal.capc || '#2a2a6a'; ears(); ball(5.8, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); for (let y = -5; y <= 5; y++) H(2, y, sh(cc, 30)); face(); break; }
@@ -2286,6 +2292,9 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
     const filter = (x = -4) => { disc(hx + x, hy, 2, '#23261f'); H(x, 0, '#5a6050'); H(x - 1, 0, '#0c0e0c'); };
     let eyeY = 2;
     switch (hd) {
+      case 'junak': {
+        face(); const beard = sh(skin, -46); for (const t of [-1, 1]) { for (const [x, y] of [[-5, 1], [-5, 2], [-4, 3], [-3, 4], [-2, 4], [-3, 3]]) H(x, y * t, beard); H(-1, 5 * t, sh(hair, 4)); H(0, 5 * t, hair); H(1, 5 * t, hair); H(2, 5 * t, hair); } H(-5, 0, beard);
+        crown(3, 6, hair); for (const [x, y] of [[4, -2], [4, 1], [5, -1], [5, 2]]) H(x, y, sh(hair, 26)); break; }
       case 'duga': blob(hx - 8, hy - 9, hx + 9, hy + 9, (x, y) => ell(hx + 1, hy, 7.4, 8.2)(x, y), sh(hair, -10), { tex: (x, y, k) => ((y + 9) % 3 === 0 ? sh(k, -16) : null) }); face(); crown(3, 6.6, hair); if (st === 's') { for (const s of [-1, 1]) { rect(hx, hy + (s < 0 ? -4 : 1), 3, 4, skin); for (const y of [1, 2, 3]) H(1, y * s, '#2a1a18'); } } H(-4, 0, '#a02430'); H(-4, 1, '#a02430'); H(-4, -1, '#a02430'); break;
       case 'bald': face(); H(4, -2, sh(skin, 36)); H(4, -1, sh(skin, 30)); H(3, 2, sh(skin, -20)); break;
       case 'beanie': { const cc = pal.capc || '#2a2a6a'; face(); crown(3, 6.4, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); for (let y = -5; y <= 5; y++) H(3, y, sh(cc, 30)); break; }
@@ -4174,22 +4183,35 @@ function* atTheGate() {
   AudioSys.sfx('lighter'); p.smoke = 1; p.pose = 'mouth'; tempLights.push({ x: p.x, y: p.y + 8, r: 40, i: 0.9, ttl: 0.5, col: [255, 180, 80] }); yield* rest(1.4); p.pose = 'rest'; yield* rest(1.2); p.pose = 'mouth'; yield* rest(1); p.pose = 'rest';
   // three of them, from the dark end of the fence
   const looks = [0, 1, 5].map(k => lookFor('gopnik', k)), gang = looks.map((pal, k) => { const n = mkNpc({ kind: 'gopnik', x: p.x - 184 - k * 15, y: p.y + 8 + [0, 9, 17][k], role: 'cast', ang: 0 }); n.pal = pal; npcs.push(n); return n; });
-  const spots = [[-21, 6], [-9, 23], [15, 20]], step = gang.map((n, k) => walk(n, p.x + spots[k][0], p.y + spots[k][1], 54 + k * 3)); step.forEach(s => s.next());
+  const spots = [[-15, 1], [-7, 13], [11, 11]], step = gang.map((n, k) => walk(n, p.x + spots[k][0], p.y + spots[k][1], 54 + k * 3)); step.forEach(s => s.next());
   let left = step.slice(), look = false; while (left.length) { const dt = yield; left = left.filter(s => !s.next(dt).done); if (!look && gang[0].x > p.x - 90) { look = true; } if (look) p.ang = turnTo(p.ang, Math.atan2(gang[0].y - p.y, gang[0].x - p.x), dt * 4); }
   for (const n of gang) n.ang = Math.atan2(p.y - n.y, p.x - n.x);
   yield* speak('Gopnik', 'Hey, brother. Got a smoke?'); yield* speak('You', 'Just the one.'); p.pose = 'mouth'; yield* rest(0.5);
   yield* speak('Gopnik', "One. And even that one is God's gift.");
-  // the beating
-  const blow = function* (n, atk, dmg, gap) {
-    n.ang = Math.atan2(p.y - n.y, p.x - n.x); n.atk = atk; n.atkT = 0; AudioSys.sfx('swing'); yield* rest(0.17); const a = n.ang;
-    AudioSys.sfx('punch'); AudioSys.sfx('thud'); shake = 4; redFlash = 0.16; bloodSplat(p.x + Math.cos(a) * 5, p.y + Math.sin(a) * 5, a, dmg); moveActor(p, Math.cos(a) * 2.5, Math.sin(a) * 2.5); p.blood = Math.min(4, (p.blood || 0) + 0.45); if (p.lie) p.ang += rand(-0.12, 0.12); yield* rest(gap);
+  // the beating: they stand on top of him and do not stop. pack() keeps all three close, wherever he falls or crawls
+  const away = [Math.PI + 0.1, 2.05, 0.8], near = [12, 12, 12], bleed = (k, a) => bloodSplat(p.x + Math.cos(a) * 4, p.y + Math.sin(a) * 4, a, k);
+  const pack = dt => gang.forEach((n, k) => {
+    if (n.atk && n.atkT < 0.3) return; const x = p.x + Math.cos(away[k]) * near[k], y = p.y + Math.sin(away[k]) * near[k], d = dist(n.x, n.y, x, y);
+    n.ang = turnTo(n.ang, Math.atan2(p.y - n.y, p.x - n.x), dt * 12); if (d > 1.5) { const a = Math.atan2(y - n.y, x - n.x), v = Math.min(d, 95 * dt); moveActor(n, Math.cos(a) * v, Math.sin(a) * v); n.walk += v * 0.16; }
+  });
+  const hold = function* (t) { while (t > 0) { const dt = yield; t -= dt; pack(dt); if (p.wound) p.wound.t += dt; } };
+  const blow = function* (ks, atk, dmg, push, gap) {   // one of them, or two at the same time
+    for (const k of ks) { const n = gang[k]; n.ang = Math.atan2(p.y - n.y, p.x - n.x); n.atk = atk; n.atkT = 0; } AudioSys.sfx('swing'); yield* hold(0.17);
+    for (const k of ks) { const a = Math.atan2(p.y - gang[k].y, p.x - gang[k].x); bleed(dmg, a); if (Math.random() < 0.5) bleed(dmg * 0.6, a + rand(-1.2, 1.2)); moveActor(p, Math.cos(a) * push, Math.sin(a) * push); gang[k].blood = Math.min(3, (gang[k].blood || 0) + 0.22); if (p.lie) p.ang += rand(0.06, 0.2) * (Math.random() < 0.5 ? -1 : 1); }
+    AudioSys.sfx('punch'); AudioSys.sfx('thud'); shake = atk === 'over' ? 6 : 4; redFlash = atk === 'over' ? 0.2 : 0.1; p.blood = Math.min(4, (p.blood || 0) + 0.35); if (!p.lie) p.wound = { t: 0, ang: gang[ks[0]].ang }; yield* hold(gap);
   };
-  p.pose = null; p.smoke = 0; yield* blow(gang[0], 'butt', 0.35, 0.3); makeNoise(p.x, p.y, 60); for (const n of npcs) if (n.role !== 'cast' && dist(n.x, n.y, p.x, p.y) < 210) { n.state = 'flee'; n.fx = p.x; n.fy = p.y; n.t = 7; }
-  p.wound = { t: 0, ang: 0.4 }; yield* blow(gang[1], 'jab', 0.35, 0.22); p.wound.t = 0; yield* blow(gang[2], 'jab', 0.4, 0.25);
-  p.wound = null; p.lie = true; p.ang = 2.7; AudioSys.sfx('thud'); shake = 5; yield* rest(0.45);
-  for (let k = 0; k < 9; k++) { yield* blow(gang[[0, 2, 1, 0, 1, 2, 0, 1, 2][k]], 'kick', 0.22 + k * 0.03, Math.max(0.1, 0.34 - k * 0.03)); dark = Math.min(0.9, k < 2 ? 0 : (k - 1) * 0.12); }
-  while (dark < 1) dark = Math.min(1, dark + (yield) * 1.4);
-  AudioSys.sfx('death'); yield* rest(1.6); wakeUp(); yield;
+  p.pose = null; p.smoke = 0; dpx(p.x + 5, p.y + 4, '#e8e0d0', 2); for (const n of npcs) if (n.role !== 'cast' && dist(n.x, n.y, p.x, p.y) < 210) { n.state = 'flee'; n.fx = p.x; n.fy = p.y; n.t = 7; }
+  yield* blow([0], 'butt', 0.5, 4, 0.22);   // on his feet: thrown from one to the other
+  yield* blow([2], 'jab', 0.35, 4, 0.1); yield* blow([1], 'jab', 0.35, 3, 0.1); yield* blow([0], 'jab', 0.4, 4, 0.08); yield* blow([2], 'kick', 0.3, 4, 0.14); yield* blow([1], 'butt', 0.45, 3, 0.1); yield* blow([0], 'jab', 0.4, 3, 0.06); yield* blow([1, 2], 'jab', 0.5, 2, 0.12); yield* blow([0], 'over', 0.8, 5, 0.05);
+  p.wound = null; p.lie = 'dead1'; p.ang = 2.7; near[0] = near[1] = near[2] = 11; AudioSys.sfx('thud'); AudioSys.sfx('shout'); shake = 6; for (let k = 0; k < 4; k++) dpx(p.x + rand(-12, 2), p.y + rand(2, 9), '#e8e0c8', 1); emitters.push({ type: 'pool', x: p.x - 4, y: p.y + 2, t: 0, ttl: 7, age: 0, max: 12 });
+  yield* hold(0.35);
+  for (const [ks, atk] of [[[0], 'kick'], [[2], 'kick'], [[1], 'kick'], [[0, 2], 'kick'], [[1], 'kick'], [[0], 'over']]) yield* blow(ks, atk, 0.4, 2, 0.1);
+  for (let t = 0; t < 1.3;) { const dt = yield; t += dt; const v = 9 * dt; moveActor(p, Math.cos(p.ang) * v, Math.sin(p.ang) * v); pack(dt); if (Math.random() < 0.5) dpx(p.x + rand(-4, 4), p.y + rand(-3, 3), Math.random() < 0.5 ? C.blood : C.blood2, 2); }   // he tries to crawl away
+  yield* blow([0], 'kick', 0.7, 4, 0.12); p.lie = 'dead0'; AudioSys.sfx('shout');   // turned over with a boot
+  const order = [[1], [2], [0], [1, 2], [0], [2], [1], [0, 1], [2], [0], [1, 2], [0, 1, 2], [0], [2], [0, 1, 2]];
+  for (let k = 0; k < order.length; k++) { yield* blow(order[k], k % 4 === 2 ? 'over' : 'kick', 0.4 + k * 0.02, 1.6, k > 11 ? 0.2 : 0.07); if (k === 5) emitters.push({ type: 'pool', x: p.x, y: p.y, t: 0, ttl: 7, age: 0, max: 15 }); if (k > 7) dark = Math.min(0.85, (k - 7) * 0.11); }
+  while (dark < 1) { const dt = yield; pack(dt); dark = Math.min(1, dark + dt * 0.7); }
+  AudioSys.sfx('thud'); yield* rest(0.4); AudioSys.sfx('thud'); yield* rest(1.3); wakeUp(); yield;
 }
 function* turn(a, to) { for (let t = 0; t < 0.5;) { const dt = yield; t += dt; a.ang = turnTo(a.ang, to, dt * 7); } }
 
@@ -4709,7 +4731,7 @@ function render() {
     if (e.scared > 0 && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ffd040'; const X = sn(e.x), Y = sn(e.y) - 12; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
   }
   drawHazards();
-  if (player.fall) drawFall(); else if (player.lie) drawActor(player, PAL.player, 'dead1', true); else if (player.alive) drawActor(player, PAL.player, player.tied ? 'tied' : player.pose ? player.pose : player.stomp ? stompLook(player) : (player.weapon || 'none'), false);
+  if (player.fall) drawFall(); else if (player.lie) drawActor(player, PAL.player, player.lie, true); else if (player.alive) drawActor(player, PAL.player, player.tied ? 'tied' : player.pose ? player.pose : player.stomp ? stompLook(player) : (player.weapon || 'none'), false);
   for (const it of items) if (it.flying) drawItem(it);
   for (const o of throws) { ctx.save(); ctx.translate(sn(o.x), sn(o.y)); ctx.rotate(o.rot); drawWeaponShape(o.type); ctx.restore(); }
   for (const b of bullets) {
