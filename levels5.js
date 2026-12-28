@@ -5,7 +5,7 @@
 // ======================================================================= Level 7: VOZ KUZMA VELIKI
 // The whole length of one train: from the platform into the last coach and forward to the driver's cab.
 const TR = [
-  { name: 'Peron', f: trPlatform, dark: 0.42, v: 0 }, { name: 'Plackart', f: trOpen, dark: 0.46 }, { name: 'Vojska, donji sprat', f: trLower, dark: 0.48 }, { name: 'Vojska, gornji sprat', f: trUpper, dark: 0.42 }, { name: 'Krov', f: trRoof, dark: 0.46, v: 330 },
+  { name: 'Peron, Novi Grad', f: trPlatform, dark: 0.42, v: 0 }, { name: 'Plackart', f: trOpen, dark: 0.46 }, { name: 'Vojska, donji sprat', f: trLower, dark: 0.48 }, { name: 'Vojska, gornji sprat', f: trUpper, dark: 0.42 }, { name: 'Krov', f: trRoof, dark: 0.46, v: 330 },
   { name: 'Vagon-restoran', f: trDiner, dark: 0.36 }, { name: 'Teretni vagoni', f: trFreight, dark: 0.44, v: 330 }, { name: 'Štab i tajno oružje', f: trStaff, dark: 0.48 }, { name: 'Lokomotiva', f: trLoco, dark: 0.46, v: 350 },
 ];
 function buildTrain(si) {
@@ -17,6 +17,7 @@ const WARM = [255, 214, 150], COLD = [180, 200, 240], TY = 7;   // TY: tiles of 
 const mast = (m, top, y, h, off, x0, x1) => (m.hz ||= []).push({ t: 'mast', top, y0: y * 16, y1: (y + h) * 16, off, x0: x0 * 16, x1: x1 * 16 });
 const trackMap = (w, ih) => { const m = new MB(w, ih + 2 + TY * 2); m.carve(0, 0, w, m.h, 'W'); return m; };
 const cDirt = (m, rng, n) => zDirt(m, rng, n, ['dirt', 'butt', 'butt', 'paper', 'paper', 'bottle', 'bottle', 'shoes', 'clothes', 'puddle', 'peel', 'news'].filter(t => DECOR[t]));
+const bottleOn = (m, x, y) => (m.vodka ||= []).push({ x: x * 16 + 8, y: y * 16 + 8 });   // a full bottle of vodka on a table: the officers know what to do with it
 // a coach: shell 9 rows high, vestibule at each end, n bays of 4 tiles between. Returns the x after it.
 const cLen = n => 4 * n + 9;
 function shell(m, x, n, f, ih = 7) {
@@ -33,7 +34,7 @@ function kupe(m, rng, x, n, kinds) {
     const a = x + 5 + k * 4, kd = (kinds && kinds[k]) || (k === 0 ? 'crew' : k === n - 1 ? 'wc' : 'kupe'); if (k < n - 1) m.wall(a + 3, y + 1, 1, 4); const f = kd === 'wc' ? ';' : '='; m.carve(a, y + 1, 3, 4, f); m.door(a + 1, y + 5, f, true);
     if (kd === 'kupe') { m.prop('berth', a, y + 1); m.prop('berth', a + 2, y + 1); m.prop('teatable', a + 1, y + 1); if (rng() < 0.4) m.prop('luggage', a + (rng() < 0.5 ? 0 : 2), y + 3); m.light((a + 1.5) * 16, (y + 2.8) * 16, 46, WARM, rng() < 0.3 ? 0.35 : 0.75, rng() < 0.2 ? 1 : 0); }
     else if (kd === 'vojska' || kd === 'stab') {
-      m.prop('berth', a, y + 1); m.prop('berth', a + 2, y + 1); m.prop('teatable', a + 1, y + 1); m.light((a + 1.5) * 16, (y + 2.8) * 16, 46, WARM, 0.7, 0); for (let j = 3; j < 6; j++) for (let i = 0; i < 3; i++) m.res(a + i, y + j); m.res(a + 1, y + 6); m.res(a + 1, y + 7); m.deco('bottle', (a + 1) * 16 + 4, (y + 3) * 16);
+      m.prop('berth', a, y + 1); m.prop('berth', a + 2, y + 1); m.prop('teatable', a + 1, y + 1); m.light((a + 1.5) * 16, (y + 2.8) * 16, 46, WARM, 0.7, 0); for (let j = 3; j < 6; j++) for (let i = 0; i < 3; i++) m.res(a + i, y + j); m.res(a + 1, y + 6); m.res(a + 1, y + 7); if (kd === 'stab') bottleOn(m, a + 1, y + 1); else m.deco('bottle', (a + 1) * 16 + 4, (y + 3) * 16);
       for (const [q, i] of [[0.5, 0], [2.5, 1]]) m.enemies.push({ kind: kd === 'stab' && !i ? 'oficir' : 'vojnik', x: (a + q) * 16, y: (y + 3.5 + i * 0.6) * 16, ang: i ? Math.PI : 0, room: k });
     }
     else if (kd === 'arms') { m.prop('crate', a, y + 1); m.prop('locker', a + 1, y + 1); m.prop('locker', a + 2, y + 1); m.prop('crate', a, y + 2); m.light((a + 1.5) * 16, (y + 3) * 16, 40, COLD, 0.5, 1); }
@@ -84,25 +85,25 @@ function trPlatform(rng) {   // the waiting hall, then the platform along the tr
   for (let j = 0; j < 9; j++) for (let i = 0; i < 37; i++) { m.g[y + j][6 + i] = M.g[TY + j][i]; m.occ[6 + i + (y + j) * m.w] = M.occ[i + (TY + j) * M.w]; }
   for (const p of M.props) m.props.push(Object.assign({}, p, { x: p.x + 6, y: p.y + dy })); for (const d of M.decor) m.deco(d.type, d.x + 96, d.y + dy * 16); for (const l of M.lights) m.light(l.x + 96, l.y + dy * 16, l.r, l.col, l.i, l.flicker);
   for (const i of [7, 8, 9]) { m.carve(i, y, 1, 1, 'k'); m.res(i, y - 1); m.res(i, y + 1); } c.x = 6; c.y = y; trEnd(m, c); zDirt(m, rng, 170, ['butt', 'butt', 'paper', 'dirt', 'puddle', 'bottle', 'shoes', 'leaf'].filter(t => DECOR[t]));
-  const av = { x: 112, y: 8, d: 11 }; zCrew(m, rng, av, [[['kartas', 'kartas'], 85, 4, 95, 11], [['transpol'], 97, 4, 102, 11], [['vojnik', 'dembel', 'transpol', 'vojnik'], 76, 15, 94, 21], [['kartas', 'dembel'], 56, 14, 74, 21], [['kartas'], 61, 9, 77, 13], [['vojnik', 'desantnik', 'vojnik'], 36, 15, 54, 21], [['dembel', 'kondukter'], 16, 15, 34, 21], [['zaceper'], 5, 10, 20, 13], [['kondukter'], 5, 16, 14, 21], [['vojnik', 'vojnik', 'kondukter', 'desantnik'], 14, 25, 38, 30]]);
+  const av = { x: 112, y: 8, d: 11 }; zCrew(m, rng, av, [[['kartas', 'kartas'], 85, 4, 95, 11], [['transpol'], 97, 4, 102, 11], [['vojnik', 'dembel', 'transpol', 'vojnik'], 76, 15, 94, 21], [['kartas', 'dembel'], 56, 14, 74, 21], [['kartas'], 61, 9, 77, 13], [['vojnik', 'padobranac', 'vojnik'], 36, 15, 54, 21], [['dembel', 'kondukter'], 16, 15, 34, 21], [['zaceper'], 5, 10, 20, 13], [['kondukter'], 5, 16, 14, 21], [['vojnik', 'vojnik', 'kondukter', 'padobranac'], 14, 25, 38, 30]]);
   zFolk(m, rng, ['putnik', 'putnik', 'babka', 'provodnica', 'buyer', 'putnik'], 60, 14, 116, 21); zFolk(m, rng, ['putnik', 'provodnica', 'babka'], 16, 14, 56, 21); zFolk(m, rng, ['babka', 'putnik'], 85, 4, 108, 11); return m;
 }
 function trOpen(rng) {
   const ns = [8, 8, 7], m = trackMap(ns.reduce((a, n) => a + cLen(n) + 2, 0) + 22, 7); let x = 11; const cs = []; ns.forEach((n, k) => { if (k) joinCoach(m, x - 2, TY); cs.push(plackart(m, rng, x, n)); x += cLen(n) + 2; });
   trStart(m, cs[0]); trEnd(m, cs[2]); cDirt(m, rng, 260); const av = { x: cs[0].x + 2, y: 11, d: 11 };
-  crewCoach(m, rng, cs[0], ['dembel', 'dembel', 'kartas', 'dembel', 'kondukter', 'desantnik'], av, 5); crewCoach(m, rng, cs[1], ['desantnik', 'desantnik', 'dembel', 'dembel', 'kartas', 'transpol', 'dembel', 'vojnik'], av, 5); crewCoach(m, rng, cs[2], ['vojnik', 'vojnik', 'vojnik', 'desantnik', 'vojnik', 'desantnik', 'vojnik', 'vojnik'], av, 0); return m;
+  crewCoach(m, rng, cs[0], ['dembel', 'dembel', 'kartas', 'dembel', 'kondukter', 'padobranac'], av, 5); crewCoach(m, rng, cs[1], ['padobranac', 'padobranac', 'dembel', 'dembel', 'kartas', 'transpol', 'dembel', 'vojnik'], av, 5); crewCoach(m, rng, cs[2], ['vojnik', 'vojnik', 'vojnik', 'padobranac', 'vojnik', 'padobranac', 'vojnik', 'vojnik'], av, 0); return m;
 }
 const V_ = 'vojska', AR_ = 'arms';
 function trLower(rng) {   // the lower floor of the two-floor coaches: a whole company travels here
   const ns = [8, 8, 8, 8], m = trackMap(ns.reduce((a, n) => a + cLen(n) + 2, 0) + 22, 7); let x = 11; const cs = [];
   const K = [['crew', 'bags', V_, AR_, V_, 'kupe', V_, 'wc'], ['crew', V_, 'kupe', V_, AR_, V_, 'kupe', 'wc'], [AR_, V_, V_, 'bags', 'kupe', V_, AR_, 'wc'], ['crew', V_, AR_, V_, 'kupe', V_, 'bags', 'wc']]; ns.forEach((n, k) => { if (k) joinCoach(m, x - 2, TY); cs.push(kupe(m, rng, x, n, K[k])); x += cLen(n) + 2; });
   trStart(m, cs[0]); trEnd(m, cs[3], 'stairs'); cDirt(m, rng, 260); const av = { x: cs[0].x + 2, y: 11, d: 14 };
-  cs.forEach((c, k) => crewIn(m, rng, [['vojnik', 'kondukter'], ['vojnik', 'desantnik'], ['desantnik', 'vojnik'], ['vojnik', 'desantnik', 'vojnik']][k], c.x + 5, c.y + 6, c.x + c.L - 6, c.y + 7, av)); return m;
+  cs.forEach((c, k) => crewIn(m, rng, [['vojnik', 'kondukter'], ['vojnik', 'padobranac'], ['padobranac', 'vojnik'], ['vojnik', 'padobranac', 'vojnik']][k], c.x + 5, c.y + 6, c.x + c.L - 6, c.y + 7, av)); return m;
 }
 function trUpper(rng) {   // upstairs: armchairs, compartments, armchairs, and a ladder to the roof
   const ns = [8, 8, 9], m = trackMap(ns.reduce((a, n) => a + cLen(n) + 2, 0) + 22, 7); let x = 11; const cs = []; ns.forEach((n, k) => { if (k) joinCoach(m, x - 2, TY); cs.push(k === 1 ? kupe(m, rng, x, n, ['crew', V_, AR_, V_, 'kupe', V_, V_, 'wc']) : seats(m, rng, x, n)); x += cLen(n) + 2; });
   trStart(m, cs[0]); for (let j = 8; j < 15; j++) m.deco('stairs', (cs[0].x + 1) * 16 + 2, j * 16 + 2); trEnd(m, cs[2]); m.prop('hatch', cs[2].x + cs[2].L - 3, 11); cDirt(m, rng, 200); const av = { x: cs[0].x + 2, y: 11, d: 12 };
-crewCoach(m, rng, cs[0], ['vojnik', 'vojnik', 'desantnik', 'vojnik', 'vojnik', 'kondukter', 'vojnik'], av, 2); crewIn(m, rng, ['vojnik', 'desantnik'], cs[1].x + 5, cs[1].y + 6, cs[1].x + cs[1].L - 6, cs[1].y + 7, av); crewCoach(m, rng, cs[2], ['vojnik', 'desantnik', 'vojnik', 'zaceper', 'vojnik', 'oficir', 'desantnik', 'vojnik'], av, 0); return m;
+crewCoach(m, rng, cs[0], ['vojnik', 'vojnik', 'padobranac', 'vojnik', 'vojnik', 'kondukter', 'vojnik'], av, 2); crewIn(m, rng, ['vojnik', 'padobranac'], cs[1].x + 5, cs[1].y + 6, cs[1].x + cs[1].L - 6, cs[1].y + 7, av); crewCoach(m, rng, cs[2], ['vojnik', 'padobranac', 'vojnik', 'zaceper', 'vojnik', 'oficir', 'padobranac', 'vojnik'], av, 0); return m;
 }
 function trRoof(rng) {   // on top, in the wind. Poles and signals stand close to the track
   const n = 4, len = 31, gap = 2, m = trackMap(n * (len + gap) + 20, 7), y = TY, cs = [];
@@ -113,11 +114,11 @@ function trRoof(rng) {   // on top, in the wind. Poles and signals stand close t
   }
   zStart(m, cs[0] + 1, y + 4); m.deco('stairs', (cs[0]) * 16 + 2, (y + 4) * 16 + 2); const ex = cs[3] + len - 3; m.trigger(ex, y + 2, 2, 5, 'next'); m.prop('hatch', ex, y + 4); m.light(ex * 16 + 16, (y + 4.5) * 16, 60, WARM, 0.8, 0); for (let j = 2; j < 7; j++) { m.res(ex, y + j); m.res(ex + 1, y + j); }
   mast(m, true, y, 2.7, 11, cs[0] + 8, ex); mast(m, false, y + 6.3, 2.7, 14, cs[0] + 8, ex); m.wind = true;
-  const av = { x: cs[0] + 1, y: y + 4, d: 12 }; [['zaceper', 'zaceper', 'vojnik', 'zaceper'], ['zaceper', 'desantnik', 'vojnik', 'zaceper', 'vojnik', 'zaceper'], ['desantnik', 'zaceper', 'desantnik', 'zaceper', 'vojnik', 'vojnik'], ['zaceper', 'zaceper', 'vojnik', 'desantnik', 'desantnik', 'vojnik', 'oficir']].forEach((l, k) => crewIn(m, rng, l, cs[k] + 1, y + 1, cs[k] + len - 2, y + 7, av)); return m;
+  const av = { x: cs[0] + 1, y: y + 4, d: 12 }; [['zaceper', 'zaceper', 'vojnik', 'zaceper'], ['zaceper', 'padobranac', 'vojnik', 'zaceper', 'vojnik', 'zaceper'], ['padobranac', 'zaceper', 'padobranac', 'zaceper', 'vojnik', 'vojnik'], ['zaceper', 'zaceper', 'vojnik', 'padobranac', 'padobranac', 'vojnik', 'oficir']].forEach((l, k) => crewIn(m, rng, l, cs[k] + 1, y + 1, cs[k] + len - 2, y + 7, av)); return m;
 }
 function trDiner(rng) {   // tables, the bar, the kitchen, then the coach where the staff sleeps
   const ns = [10, 7, 8], m = trackMap(ns.reduce((a, n) => a + cLen(n) + 2, 0) + 22, 7); let x = 11; const cs = [], y = TY;
-  { const c = shell(m, x, ns[0], ':'); openEnds(m, c, [y + 4], ':'); for (let i = x + 6; i < x + c.L - 7; i += 4) for (const j of [y + 1, y + 7]) { m.prop('table', i + 1, j, 'cloth'); m.prop('chair', i, j); m.prop('chair', i + 2, j); m.light((i + 1.5) * 16, (j + 0.5) * 16, 40, [255, 190, 110], 0.6, 0); } for (let i = x + 9; i < x + c.L - 5; i += 9) m.light(i * 16, (y + 4.5) * 16, 74, WARM, 0.55, 0); cs.push(c); x += c.L + 2; }
+  { const c = shell(m, x, ns[0], ':'); openEnds(m, c, [y + 4], ':'); for (let i = x + 6; i < x + c.L - 7; i += 4) for (const j of [y + 1, y + 7]) { m.prop('table', i + 1, j, 'cloth'); if (rng() < 0.7) bottleOn(m, i + 1, j); m.prop('chair', i, j); m.prop('chair', i + 2, j); m.light((i + 1.5) * 16, (j + 0.5) * 16, 40, [255, 190, 110], 0.6, 0); } for (let i = x + 9; i < x + c.L - 5; i += 9) m.light(i * 16, (y + 4.5) * 16, 74, WARM, 0.55, 0); cs.push(c); x += c.L + 2; }
   { joinCoach(m, x - 2, TY); const c = shell(m, x, ns[1], ';'); openEnds(m, c, [y + 6, y + 7], ';'); for (let i = x + 6; i < x + 14; i++) m.prop('counter', i, y + 5); m.wall(x + 15, y + 1, 1, 5); m.wall(x + 16, y + 5, 13, 1); m.door(x + 15, y + 3, ';', false); m.door(x + 24, y + 5, ';', true); m.wall(x + 29, y + 1, 1, 5);
     for (let i = x + 16; i < x + 29; i++) if (rng() < 0.8) m.prop(pick(rng, ['stove', 'stove', 'sink', 'fridge', 'steeltable']), i, y + 1); m.prop('steeltable', x + 19, y + 3); m.prop('steeltable', x + 22, y + 3); m.prop('fridge', x + 6, y + 1); m.prop('fridge', x + 7, y + 1); m.prop('crate', x + 10, y + 1); m.prop('crate', x + 11, y + 1); m.prop('tv', x + 12, y + 1); for (const [a, b] of [[8, 3], [20, 3], [26, 3], [10, 7], [24, 7]]) m.light((x + a) * 16, (y + b) * 16, 64, WARM, 0.66, a === 26 ? 1 : 0); m.carve(x + 30, y + 1, 2, 7, ';'); cs.push(c); x += c.L + 2; }
   joinCoach(m, x - 2, TY); cs.push(kupe(m, rng, x, ns[2], ['crew', 'stab', 'bags', 'stab', 'kupe', 'stab', 'bags', 'wc'])); trStart(m, cs[0]); trEnd(m, cs[2]); cDirt(m, rng, 200); steam(m, cs[1].x + 27, y + 2, 0, 1, 2.6);
@@ -133,7 +134,7 @@ function trFreight(rng) {   // open wagons: cars, timber, a tank with a plank be
   a = flat(24); m.prop('container', a + 4, y + 1); m.prop('container', a + 9, y + 6); m.prop('container', a + 13, y + 1); m.prop('crate', a + 5, y + 6); m.prop('crate', a + 6, y + 6); m.prop('timber', a + 14, y + 7);
   m.carve(a + 24, y + 3, 3, 3, 'W'); m.trigger(a + 22, y + 1, 2, 7, 'next'); for (let j = 1; j < 8; j++) { m.res(a + 22, y + j); m.res(a + 23, y + j); m.res(a + 21, y + j); m.deco('stripes', (a + 23) * 16, (y + j) * 16); } m.light((a + 22) * 16, (y + 4.5) * 16, 66, WARM, 0.8, 0);
   mast(m, true, y, 3, 16, at[0][0] + 8, at[1][0] + 24); m.wind = true; zDirt(m, rng, 130, ['dirt', 'butt', 'bottle', 'leaf', 'paper', 'puddle'].filter(t => DECOR[t])); const av = { x: at[0][0] + 1, y: y + 4, d: 12 };
-  [['zaceper', 'desantnik', 'vojnik', 'zaceper'], ['lozac', 'vojnik', 'zaceper', 'desantnik', 'vojnik', 'lozac'], ['zaceper', 'zaceper', 'vojnik'], ['lozac', 'desantnik', 'vojnik', 'lozac', 'vojnik', 'oficir'], ['desantnik', 'desantnik', 'vojnik', 'zaceper', 'vojnik', 'vojnik']].forEach((l, k) => crewIn(m, rng, l, at[k][0] + 1, y + 1, at[k][0] + at[k][1] - 2, y + 7, av)); return m;
+  [['zaceper', 'padobranac', 'vojnik', 'zaceper'], ['lozac', 'vojnik', 'zaceper', 'padobranac', 'vojnik', 'lozac'], ['zaceper', 'zaceper', 'vojnik'], ['lozac', 'padobranac', 'vojnik', 'lozac', 'vojnik', 'oficir'], ['padobranac', 'padobranac', 'vojnik', 'zaceper', 'vojnik', 'vojnik']].forEach((l, k) => crewIn(m, rng, l, at[k][0] + 1, y + 1, at[k][0] + at[k][1] - 2, y + 7, av)); return m;
 }
 function trStaff(rng) {   // the train chief, the police compartment with its cage, the post, the guard, and the wagon that is on no list
   const ns = [9, 7], m = trackMap(cLen(9) * 2 + cLen(7) + cLen(8) + 30, 7), y = TY; let x = 11; const cs = []; cs.push(kupe(m, rng, x, ns[0], ['crew', 'radio', 'kupe', 'police', 'cell', 'police', 'kupe', 'bags', 'wc'])); x += cLen(ns[0]) + 2;
@@ -146,8 +147,8 @@ function trStaff(rng) {   // the train chief, the police compartment with its ca
     for (const i of [10, 18, 26, 34]) m.light((x + i) * 16, (y + 4.5) * 16, 80, i % 4 ? [255, 90, 70] : COLD, 0.62, 0);
   }
   trStart(m, cs[0]); trEnd(m, cs[3]); cDirt(m, rng, 240); const av = { x: cs[0].x + 2, y: 11, d: 12 };
-  crewCoach(m, rng, cs[0], ['transpol', 'vojnik', 'transpol', 'oficir', 'vojnik', 'transpol', 'transpol'], av, 2); crewCoach(m, rng, cs[1], ['vojnik', 'desantnik', 'lozac', 'vojnik', 'desantnik'], av, 0); crewIn(m, rng, ['vojnik', 'desantnik'], cs[2].x + 5, y + 6, cs[2].x + cs[2].L - 6, y + 7, av);
-  { const c = cs[3], put = (kind, weapon, i, j) => m.enemies.push({ kind, weapon, x: (c.x + i + 0.5) * 16, y: (y + j + 0.5) * 16 }); put('desantnik', 'knife', 13, 1); put('vojnik', 'aksu', 20, 1); put('desantnik', 'knife', 24, 7); put('vojnik', 'ak74', 28, 7); put('oficir', 'aps', 33, 4); put('desantnik', 'knife', 31, 1); put('vojnik', 'aksu', 35, 3); put('desantnik', 'knife', 35, 6); }   // guards who know what they stand next to
+  crewCoach(m, rng, cs[0], ['transpol', 'vojnik', 'transpol', 'oficir', 'vojnik', 'transpol', 'transpol'], av, 2); crewCoach(m, rng, cs[1], ['vojnik', 'padobranac', 'lozac', 'vojnik', 'padobranac'], av, 0); crewIn(m, rng, ['vojnik', 'padobranac'], cs[2].x + 5, y + 6, cs[2].x + cs[2].L - 6, y + 7, av);
+  { const c = cs[3], put = (kind, weapon, i, j) => m.enemies.push({ kind, weapon, x: (c.x + i + 0.5) * 16, y: (y + j + 0.5) * 16 }); put('padobranac', 'knife', 13, 1); put('vojnik', 'aksu', 20, 1); put('padobranac', 'knife', 24, 7); put('vojnik', 'ak74', 28, 7); put('oficir', 'aps', 33, 4); put('padobranac', 'knife', 31, 1); put('vojnik', 'aksu', 35, 3); put('padobranac', 'knife', 35, 6); }   // guards who know what they stand next to
   { const a = cs[0].x + 21; for (const e of m.enemies) if (e.x >= a * 16 && e.x < (a + 3) * 16 && e.y < (y + 5) * 16) e.y = (y + 6) * 16 + 8; } return m;
 }
 function trLoco(rng) {   // two sections back to back: machine room, machine room, cab
@@ -165,4 +166,4 @@ function trLoco(rng) {   // two sections back to back: machine room, machine roo
   const av = { x: A + 2, y: c, d: 11 }; crewIn(m, rng, ['lozac', 'vojnik', 'vojnik', 'transpol'], A + 14, y + 1, A + 28, y + 11, av); crewIn(m, rng, ['lozac', 'vojnik'], B + 1, y + 1, B + 8, y + 11, av); crewIn(m, rng, ['lozac', 'vojnik', 'transpol'], B + 26, y + 1, B + 41, y + 11, av); return m;
 }
 
-LEVELS.push({ name: 'Voz Kuzma Veliki', sub: 'od zadnjeg vagona do kabine', sections: 9, build: buildTrain, songs: [12, 12, 12, 12, 12, 12, 13, 13, 13] });
+LEVELS.push({ name: 'Voz Kuzma Veliki', sub: 'železnice Serboslavije', sections: 9, build: buildTrain, songs: [12, 12, 12, 12, 12, 12, 13, 13, 13] });

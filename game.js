@@ -78,7 +78,7 @@ const LOOKS = {
   bomzh:    { j: ['#4a3e30', '#3a3a32', '#5a4a3a'], head: ['ushanka', 'hair', 'beanie'], hair: ['#6a6a6a', '#5a4a3a'], beard: 1 },
   bratok:   { j: ['#8a1a2e', '#1a1a1a', '#3a1a4a', '#6a5a20', '#2a2a5a'], stripe: [null, '#e8c020'], head: ['bald', 'hair'], shades: 0.4, chain: 0.8, hair: ['#1a1410'] },
   rifleman: { j: ['#55603a', '#4a4a3a', '#3a4a30', '#5a5a40'], head: ['hair', 'ushanka', 'beanie'], tel: 0.4, hair: ['#3a3020', '#1a1a1a'] },
-  vet:      { j: ['#5a6040', '#4a5038'], head: ['beret', 'hair', 'bald'], tel: 1, hair: ['#3a3020'] },
+  vet:      { j: ['#5a6040', '#4a5038'], head: ['beret', 'hair', 'bald'], camo: 1, hair: ['#3a3020'] },
   brute:    { j: ['#d8d0c0', '#3a3a3a', '#6a2020'], head: ['bald', 'hair'], tel: 0.3, hair: ['#c89878'] },
   grenadier:{ j: ['#5a5040', '#3a3a2a'], head: ['hair', 'beanie', 'ushanka'], hair: ['#5a4a3a'] },
   cop:      { j: ['#3e4d63', '#3a4a5a'], head: ['cop'] },
@@ -137,15 +137,15 @@ const LOOKS = {
   profesor: { j: ['#d6dccb'], stripe: [null], head: ['prof'], mech: 'acid', glove: '#3a4430', legs: '#2c2e2c' },
   // Voz Kuzma Veliki
   kondukter: { j: ['#26355a', '#2c3c62'], stripe: [null], head: ['railcap'], hair: ['#3a2a1a', '#8a8a86'], legs: '#1c2438' },
-  dembel:   { j: ['#4c5a34', '#55603a'], stripe: ['#e8e4d8', '#d8b840'], head: ['beret', 'hair', 'ushanka', 'bald'], tel: 0.7, chain: 0.4, hair: ['#6a4a2a', '#c8a060', '#2a1c12'] },
+  dembel:   { j: ['#4c5a34', '#55603a'], stripe: ['#e8e4d8', '#d8b840'], head: ['sajkaca', 'hair', 'beret', 'bald'], cap: ['#6a6a50'], chain: 0.4, hair: ['#6a4a2a', '#c8a060', '#2a1c12'] },
   transpol: { j: ['#39465a', '#424e60'], stripe: [null], head: ['cop', 'cop', 'helmet'], vest: 'cloth' },
   lozac:    { j: ['#3a3634', '#4a4038'], stripe: [null], head: ['driver', 'bald', 'kepka'], cap: ['#1c1a1a'], braces: '#6a4a2a', beard: 0.6, dirt: 1, legs: '#22201f' },
   kartas:   { j: ['#5a1c2a', '#23232a', '#2c4a3a', '#6a5a28'], stripe: [null, null, '#c8a030'], head: ['hair', 'kepka', 'bald'], shades: 0.3, chain: 0.7, hair: ['#1a1410', '#4a3a2a'], cap: ['#1c1c20'] },
-  desantnik: { j: ['#5b6444', '#6a6a4a'], stripe: [null], head: ['beret', 'beret', 'helmet'], tel: 1, vest: 'cloth', hair: ['#3a3020'], legs: '#4a5038' },
+  padobranac: { j: ['#5e6250', '#666450'], stripe: [null], head: ['beret', 'beret', 'slem'], camo: 1, scarf: '#8a1a24', vest: 'army', hair: ['#2a1c12', '#3a3020'], legs: '#4c4e3e' },
   zaceper:  { j: ['#23252b', '#3a2a24', '#2a3440'], stripe: [null, '#c84a20'], head: ['goggles'], cap: ['#2a2a30', '#5a1c1c', '#30402a'], claw: '#2a2420', legs: '#1c1e24' },
   kuvar:    { j: ['#dcd8cc', '#cfcabc'], stripe: [null], head: ['cook', 'cook', 'bald'], apron: 1, legs: '#3a3c44' },
-  vojnik:   { j: ['#5a6238', '#646a40', '#525a34'], stripe: [null], head: ['helmet', 'ushanka', 'helmet', 'beanie'], cap: ['#4a5230'], hair: ['#6a4a2a', '#3a2a1a'], vest: 'cloth', legs: '#454c2c' },
-  oficir:   { j: ['#4c5440', '#565c48'], stripe: ['#b02828'], head: ['major'], chain: 0, legs: '#2a3040', stache: 0.5, hair: ['#3a3028', '#7a7a76'] },
+  vojnik:   { j: ['#6a6a50', '#72705a', '#626450'], stripe: [null], head: ['slem', 'sajkaca', 'slem', 'sajkaca'], cap: ['#6a6a50', '#5e604a'], hair: ['#2a1c12', '#3a2a1a'], camo: 1, vest: 'army', stache: 0.35, legs: '#54543f' },
+  oficir:   { j: ['#6e6c54', '#64644e'], stripe: ['#b08a28'], head: ['oficap', 'oficap', 'sajkaca'], cap: ['#6a6a50'], scarf: '#e4dcc4', chain: 0, legs: '#46463a', stache: 0.7, hair: ['#2a1c12', '#7a7a76'] },
   masinist: { j: ['#2a3140'], stripe: [null], head: ['driver'], beard: 1, apron2: 1, dirt: 1, legs: '#1c2028' },
 };
 const looksCache = {};
@@ -161,7 +161,7 @@ function lookFor(kind, seed) {
   o.head = pick(r, L.head);
   o.shades = r() < (L.shades || 0); o.chain = r() < (L.chain || 0); o.tel = r() < (L.tel || 0);
   o.braces = L.braces; o.apron = L.apron; o.beard = L.beard && r() < 0.7; o.glow = L.glow; o.claw = L.claw; o.tag = L.tag; o.mech = L.mech; o.dirt = L.dirt; o.leather = L.apron2; o.zebra = L.zebra; o.vest = L.vest; o.glove = L.glove; const et = ETYPES[kind]; o.oil = !!et && !!et.robo; o.blades = !!et && et.weapons.includes('claw') && (!et.boss || kind === 'kapetan'); if (L.legs) o.legs = L.legs;
-  o.brows = L.brows; o.beardc = L.beardc; o.stache = L.stache && r() < L.stache;
+  o.camo = L.camo; o.scarf = L.scarf; o.brows = L.brows; o.beardc = L.beardc; o.stache = L.stache && r() < L.stache;
   o.skin = pick(r, L.skin || ['#d8a47c', '#e0b090', '#c89070', '#d0a080']);
   if (L.glove) o.skin = L.glove;
   return (looksCache[key] = o);
@@ -241,7 +241,7 @@ const ETYPES = {
   transpol:  { faction: 'cop', weapons: ['pm', 'aksu', 'pm', 'baton'] },
   lozac:     { faction: 'cop', weapons: ['shovel', 'shovel', 'wrench'], hp: 2, speed: 76 },
   kartas:    { faction: 'band', weapons: ['tt', 'knife', 'aps', 'knife'] },
-  desantnik: { faction: 'band', weapons: ['ak74', 'aksu', 'knife'], hp: 2 },
+  padobranac: { faction: 'cop', weapons: ['ak74', 'aksu', 'knife'], hp: 2 },
   zaceper:   { faction: 'band', weapons: ['claw'], speed: 112, r: 4 },
   kuvar:     { faction: 'cop', weapons: ['cleaver', 'cleaver', 'knife'], hp: 2, speed: 80 },
   vojnik:    { faction: 'cop', weapons: ['ak74', 'ak74', 'aksu', 'ak47'], speed: 88 },
@@ -375,7 +375,7 @@ function loadSection(li, si, carry) {
   const tied = !!b.start.tied && !tiedDone; vip = npcs.find(n => n.vip) || null; if (vip && vip.free && carry.vgun) { vip.gun = carry.vgun; vip.ammo = carry.vammo; }
   player = { x: b.start.x, y: b.start.y, r: 4.5, ang: b.start.ang || 0, weapon: carry.weapon, ammo: carry.ammo,
     alive: true, cd: 0, swing: 0, walk: 0, flash: 0, tied, cuts: 0, shield: !hard || !!carry.shield, safe: 0, wound: null, passed: null, tox: 0, stomp: null, sink: 0, trap: 0 };
-  armBoss(b, roam); assignJobs(roam); for (let k = 0; k < 30; k++) crowd(3);
+  armBoss(b, roam); assignJobs(roam); loadArmy(b); for (let k = 0; k < 30; k++) crowd(3);
   sectionStart = { score, weapon: carry.weapon, ammo: carry.ammo, shield: !!carry.shield, wb: carry.wb, vgun: carry.vgun, vammo: carry.vammo };
   loadTrain(); buildLevelCanvas();
   decal = document.createElement('canvas'); decal.width = mw * T; decal.height = mh * T; dctx = decal.getContext('2d');
@@ -395,7 +395,7 @@ function mkEnemy(s) {
   const a = s.ang ?? Math.floor(Math.random() * 4) * Math.PI / 2;
   const weapon = s.weapon !== undefined && s.weapon !== null ? s.weapon : et.weapons[Math.random() * et.weapons.length | 0];
   const seed = Math.random() * 1e6 | 0; if (weapon === 'none') s = Object.assign({}, s, { fists: true });
-  return { kind: s.kind, pal: lookFor(s.kind, seed), sense: !!et.sense, magma: !!et.magma, mud: !!et.mud, fireproof: !!et.fireproof, faction: et.faction, aqua: !!et.aqua, boss: !!et.boss, toxic: !!et.toxic, robo: !!et.robo, shieldman: !!et.shieldman, lurk: s.lurk || null, maxHp: et.boss ? Math.round(et.hp * ez(1, 0.7)) : et.hp || 1, sink: 0, dog: !!et.dog, hp: et.boss ? Math.round(et.hp * ez(1, 0.7)) : et.robo ? ez(et.hp, Math.max(2, et.hp - 1)) : et.hp || 1, dual: !!et.dual && weapon === 'aps', room: s.room, scale: et.scale || 1, speed: et.speed || 84,
+  return { kind: s.kind, pal: lookFor(s.kind, seed), sense: !!et.sense, magma: !!et.magma, mud: !!et.mud, fireproof: !!et.fireproof, faction: et.faction, aqua: !!et.aqua, boss: !!et.boss, toxic: !!et.toxic, robo: !!et.robo, shieldman: !!et.shieldman, lurk: s.lurk || null, maxHp: et.boss ? Math.round(et.hp * ez(1, 0.7)) : et.hp || 1, sink: 0, dog: !!et.dog, hp: et.boss ? Math.round(et.hp * ez(1, 0.7)) : et.robo ? ez(et.hp, Math.max(2, et.hp - 1)) : et.hp || 1, dual: !!et.dual && weapon === 'aps', room: s.room, plate: PLATE[s.kind] ? ez(...PLATE[s.kind]) : 0, nades: s.kind === 'padobranac' ? ez(2, 1) : s.kind === 'vojnik' && Math.random() < ez(0.5, 0.3) ? 1 : 0, scale: et.scale || 1, speed: et.speed || 84,
     x: s.x, y: s.y, r: et.r || 4.5, ang: a, look: a, weapon: s.fists ? null : weapon, reload: 0, ammo: et.ammo || (weapon && WEAP[weapon] && WEAP[weapon].gun ? loaded(s.kind, WEAP[weapon]) * (et.dual && weapon === 'aps' ? 2 : 1) : 0), alive: true, war: !!s.war, state: 'idle', cd: 0, react: 0, down: 0, stun: 0,
     swing: 0, windup: 0, walk: 0, flash: 0, seed: Math.random() * 10, pid: Math.random() * 997 | 0, flank: Math.random() < 0.5 ? 1 : -1, scan: Math.random() * 0.3, target: null, burst: 0,
     patrol: s.patrol ? { ax: s.x, ay: s.y, bx: s.patrol.x, by: s.patrol.y, toB: true, t: 0 } : null };
@@ -545,7 +545,6 @@ const TRICKS = {
   krojeni: { k: 'hurl',    min: 46, max: 140, wind: 0.65, rest: 0.6,  cd: [3.0, 4.6] },   // throws a stool
   trzaj:   { k: 'stutter', min: 22, max: 92,  wind: 0.22, rest: 0.55, cd: [1.4, 2.4] },   // stands dead still, darts, stands still again
   slepi:   { k: 'flail',   min: 0,  max: 62,  wind: 0.4,  rest: 0.7,  cd: [1.8, 2.8] },   // slashes blindly at the last sound he heard
-  oficir:  { k: 'vodka',   min: 62, max: 150, wind: 0.75, rest: 0.35, cd: [4.5, 7.5], n: 2 },   // one gulp, a burning rag, and the bottle flies
   motoras: { k: 'rev',     min: 34, max: 150, wind: 0.4,  rest: 0.9,  cd: [2.4, 3.8] },   // full throttle: he steers, but not well
   gorionik: { k: 'flame',  min: 0,  max: 60,  wind: 0.45, rest: 0.8,  cd: [2.2, 3.4] },   // a long tongue out of the burner
   kalem:   { k: 'zap',     min: 0,  max: 34,  wind: 0.5,  rest: 0.8,  cd: [2.0, 3.2] },   // lets the condensers go at whoever stands close
@@ -561,7 +560,6 @@ function startTrick(e, tg, d) {
   const near = r => enemies.some(o => o !== e && o.alive && o !== tg && dist(o.x, o.y, e.x, e.y) < r);
   if (/^(fan|lob|hurl|hook)$/.test(S.k) && allyInLine(e, tg, d, S.k === 'fan' ? 14 : 8)) return false;
   if (S.k === 'lob' && enemies.some(o => o !== e && o.alive && o !== tg && dist(o.x, o.y, tg.x, tg.y) < 26)) return false;
-  if (S.k === 'vodka' && (enemies.some(o => o !== e && o.alive && dist(o.x, o.y, tg.x, tg.y) < 44) || allyInLine(e, tg, d, 8) || L.weapon)) return false;
   if (S.k === 'flame' && allyInLine(e, tg, d, 14) || S.k === 'zap' && near(ZAP_R)) return false;
   if (S.k === 'slam' && near(SLAM_R) || S.k === 'flail' && near(22)) return false;
   if (/^(flank|stutter|flail|rev)$/.test(S.k) && (!clearRun(e, tg.x, tg.y) || fires.length && fireDanger((e.x + tg.x) / 2, (e.y + tg.y) / 2) > 0)) return false;
@@ -590,10 +588,9 @@ function updateTrick(e, dt) {
     else if (S.k === 'lob') { const d = dist(x, y, q.x, q.y), v = 150; flung.push({ type: 'jar', x, y, vx: c * v, vy: s * v, rot: 0, t: d / v, T: d / v, by: e }); }
     else if (S.k === 'slam') { slamFloor(e); rest(); return; }
     else if (S.k === 'zap') { discharge(e); rest(); return; }
-    else if (S.k === 'vodka') { throwObj(e, 'molotov', q.x, q.y, false); }
     else if (S.k === 'flame') AudioSys.sfx('flame');
     else if (S.k === 'rev') AudioSys.sfx('rev');
-    if (/^(fan|hurl|lob|vodka)$/.test(S.k)) { e.used = (e.used || 0) + 1; e.atk = 'over'; e.atkT = 0.17; AudioSys.sfx('swing'); rest(); }
+    if (/^(fan|hurl|lob)$/.test(S.k)) { e.used = (e.used || 0) + 1; e.atk = 'over'; e.atkT = 0.17; AudioSys.sfx('swing'); rest(); }
     else if (S.k === 'hook') { q.hx = x; q.hy = y; q.len = 0; e.atk = 'stab'; e.atkT = 0.17; AudioSys.sfx('clank'); }
     else if (S.k === 'stutter') { q.n = 0; q.still = true; }
     return;
@@ -682,11 +679,12 @@ function updateFlung(dt) {
     for (let k = 0; k < n && !o.done; k++) {
       const nx = o.x + o.vx * dt / n, ny = o.y + o.vy * dt / n, a = Math.atan2(o.vy, o.vx);
       if (opaqueAt(nx, ny)) { o.done = true; const pr = propAt(nx, ny); if (pr) propHit(pr, nx, ny, a, o.type === 'stool'); break; }
-      o.x = nx; o.y = ny; if (o.type === 'jar') continue;   // flies over everybody's head
+      o.x = nx; o.y = ny; if (o.type === 'jar' || o.type === 'vodka') continue;   // flies over everybody's head
       for (const v of [player, ...enemies, ...npcs]) if (v !== o.by && v.alive && !v.tied && !v.caged && !hidden(v) && dist(o.x, o.y, v.x, v.y) < v.r + R) { hitActor(v, a, 'melee', false); o.done = true; break; }
     }
     if (o.t > 0 && !o.done) continue; o.done = true;
-    if (o.type === 'jar') { const p0 = atkNow; atkNow = null; spillToxic(o.x, o.y, 15, 3.5); atkNow = p0; for (let k = 0; k < 10; k++) particles.push({ x: o.x, y: o.y, vx: rand(-60, 60), vy: rand(-60, 60), life: rand(0.1, 0.3), col: k % 2 ? '#b0ff90' : '#c8d8d0', size: 1, decal: k % 3 === 0 }); }
+    if (o.type === 'vodka') spillVodka(o.x, o.y, o.by);
+    else if (o.type === 'jar') { const p0 = atkNow; atkNow = null; spillToxic(o.x, o.y, 15, 3.5); atkNow = p0; for (let k = 0; k < 10; k++) particles.push({ x: o.x, y: o.y, vx: rand(-60, 60), vy: rand(-60, 60), life: rand(0.1, 0.3), col: k % 2 ? '#b0ff90' : '#c8d8d0', size: 1, decal: k % 3 === 0 }); }
     else if (o.type === 'stool') { AudioSys.sfx('crack'); for (let k = 0; k < 18; k++) particles.push({ x: o.x, y: o.y, vx: rand(-90, 90), vy: rand(-90, 90), life: rand(0.15, 0.45), col: ['#7a5230', '#5a3a20', '#a07040'][k % 3], decal: true, size: 1 + (k % 3 ? 1 : 0) }); }
     else { AudioSys.sfx('click'); particles.push({ x: o.x, y: o.y, vx: rand(-20, 20), vy: rand(-20, 20), life: 0.2, col: '#a8b0b4', decal: true, size: 2 }); }
   }
@@ -695,11 +693,12 @@ function updateFlung(dt) {
 function flungShape(type) {
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
   if (type === 'tin') { R(-4, -1, 8, 2, '#15121a'); R(-3, -0.5, 6, 1, '#b8c0c4'); R(2, -0.5, 2, 1, '#f0f6f8'); R(-3, 0, 3, 0.5, '#6e767a'); }
+  else if (type === 'vodka') bottleArt(0, 1);
   else if (type === 'jar') { R(-3, -3.5, 6, 7, '#15121a'); R(-2.5, -2, 5, 5, '#5aa030'); R(-2.5, -3, 5, 1, '#8a8478'); R(-1.5, -1.5, 1, 3, '#c8ff90'); }
   else { for (const [x, y] of [[-5, -5], [3, -5], [-5, 3], [3, 3]]) R(x, y, 2, 2, '#2a1a10'); R(-4.5, -4.5, 9, 9, '#15100c'); R(-4, -4, 8, 8, '#7a5230'); R(-4, -4, 8, 1, '#a07040'); R(-4, 0, 8, 0.5, '#4a2e18'); }
 }
 function drawFlung() {
-  for (const o of flung) { const up = o.type === 'jar' ? Math.sin(clamp(1 - o.t / o.T, 0, 1) * Math.PI) * 9 : 0; if (up) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(sn(o.x) - 2, sn(o.y) - 1, 4, 3); } ctx.save(); ctx.translate(sn(o.x), sn(o.y - up)); ctx.rotate(o.rot); flungShape(o.type); ctx.restore(); }
+  for (const o of flung) { const up = o.type === 'jar' || o.type === 'vodka' ? Math.sin(clamp(1 - o.t / o.T, 0, 1) * Math.PI) * 9 : 0; if (up) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(sn(o.x) - 2, sn(o.y) - 1, 4, 3); } ctx.save(); ctx.translate(sn(o.x), sn(o.y - up)); ctx.rotate(o.rot); flungShape(o.type); ctx.restore(); }
   for (const e of enemies) if (e.alive && e.trick && e.trick.hx !== undefined && e.trick.ph === 'go') {   // links of the chain, then the hook
     const q = e.trick, x0 = e.x + Math.cos(e.ang) * 7, y0 = e.y + Math.sin(e.ang) * 7, d = dist(x0, y0, q.hx, q.hy), n = Math.ceil(d / 2);
     for (let k = 0; k < n; k++) { const x = sn(x0 + (q.hx - x0) * k / n), y = sn(y0 + (q.hy - y0) * k / n); ctx.fillStyle = '#15121a'; ctx.fillRect(x - 0.5, y - 0.5, 2, 2); ctx.fillStyle = k & 1 ? '#8a9296' : '#5a6266'; ctx.fillRect(x, y, 1, 1); }
@@ -709,7 +708,7 @@ function drawFlung() {
 // how he looks while he gets ready (drawn in his own frame)
 function trickPose(a) {
   const q = a.trick, k = TRICKS[a.kind].k, u = q.ph === 'wind' ? Math.min(1, q.t / trickWind(TRICKS[a.kind])) : 0;
-  if (q.ph === 'wind') { if (k === 'slam' || k === 'hurl') { ctx.translate(-2 * u, 0); ctx.scale(1 + 0.22 * u, 1 + 0.22 * u); } else if (k === 'fan' || k === 'lob' || k === 'hook' || k === 'vodka' && q.t > 0.4) { ctx.rotate(0.7 * u); ctx.translate(-2 * u, 0); } else if (k === 'flail') ctx.rotate(Math.sin(q.t * 40) * 0.25 * u); else ctx.scale(1 - 0.12 * u, 1 + 0.06 * u); }
+  if (q.ph === 'wind') { if (k === 'slam' || k === 'hurl') { ctx.translate(-2 * u, 0); ctx.scale(1 + 0.22 * u, 1 + 0.22 * u); } else if (k === 'fan' || k === 'lob' || k === 'hook') { ctx.rotate(0.7 * u); ctx.translate(-2 * u, 0); } else if (k === 'flail') ctx.rotate(Math.sin(q.t * 40) * 0.25 * u); else ctx.scale(1 - 0.12 * u, 1 + 0.06 * u); }
   else if (q.ph === 'go' && k === 'stutter' && q.still) ctx.translate(Math.sin(time * 90) * 0.6, 0);
   else if (q.ph === 'go' && k === 'hook' && q.got) ctx.translate(-2, 0);
   else if (q.ph === 'rest') { if (k === 'slam') { ctx.translate(3, 0); ctx.scale(0.94, 1.08); } else ctx.scale(0.95, 1.03); }
@@ -764,6 +763,198 @@ function freeNear(e, N = 2) {   // closest floor to step down to from a sofa / c
   return best;
 }
 
+// ---------------------------------------------------------------- soldiers: a plate on the chest and a head on the shoulders
+// Nobody runs at the hero. After the first shot everyone looks for a place he cannot be seen from (behind a door post, in a
+// compartment, ducked behind something low), waits there with the gun on the way in, leans out for a burst and is gone again.
+const ARMY = new Set(['vojnik', 'padobranac', 'oficir', 'transpol']);
+const PLATE = { vojnik: [2, 1], padobranac: [2, 1] };   // bullets the vest stops [hard, easy]; a blade finds the gap beside it
+let tacOn = false, thinks = 0, nadeT = 0, bottleT = 0, vodka = [], spills = [];
+const camp = { x: 0, y: 0, t: 0 };   // how long the hero has been shooting from one spot
+function loadArmy(b) {
+  tacOn = !enemies.some(e => e.boss); nadeT = 3; bottleT = 1.5; camp.t = 0; spills = []; vodka = (b.vodka || []).map(v => ({ x: v.x, y: v.y, table: true }));
+  for (const e of enemies) if (e.kind === 'oficir' && e.job && e.job.act === 'drink') e.job.act = e.job.type === 'sit' ? 'eat' : 'smoke';   // the bottles stand on the tables
+}
+function armyClock(dt) {
+  thinks = 0; nadeT -= dt; bottleT -= dt;
+  if (dist(player.x, player.y, camp.x, camp.y) > 34) { camp.x = player.x; camp.y = player.y; camp.t = 0; } else camp.t += dt;
+}
+function plateHit(e, ang) {   // clank, sparks, a step back; he knows now where it came from
+  e.plate--; e.stun = Math.max(e.stun, 0.03); AudioSys.sfx('clank'); AudioSys.sfx('thud'); moveActor(e, Math.cos(ang) * 3, Math.sin(ang) * 3);
+  for (let k = 0; k < 12; k++) { const a = ang + Math.PI + rand(-1.1, 1.1), v = rand(40, 170); particles.push({ x: e.x - Math.cos(ang) * 4, y: e.y - Math.sin(ang) * 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.06, 0.24), col: ['#ffe080', '#ffffff', '#8a8c78'][k % 3], decal: k % 6 === 5, size: 1 }); }
+  if (e.state === 'idle') e.state = 'hunt'; if (e.tac && !/^(fight|think)$/.test(e.tac.m)) e.tac.m = 'think';
+}
+const tileX = i => (i % mw) * T + 8, tileY = i => ((i / mw) | 0) * T + 8, tileAt = o => Math.floor(o.x / T) + Math.floor(o.y / T) * mw;
+const narrow = (x, y) => isWall(x - 1, y) && isWall(x + 1, y) || isWall(x, y - 1) && isWall(x, y + 1);   // a doorway
+function lowCover(x, y, fx, fy) {   // something low stands right in front of him, on the side of (fx, fy)
+  const d = dist(x, y, fx, fy) || 1; for (const k of [10, 15]) { const tx = Math.floor((x + (fx - x) / d * k) / T), ty = Math.floor((y + (fy - y) / d * k) / T); if (solid(tx, ty) && !opaque(tx, ty) && propGrid[tx + ty * mw] >= 0) return true; } return false;
+}
+function watchFrom(x, y) {   // the farthest step of the hero's way to (x, y) that can be seen from there: that is where he will appear
+  let i = Math.floor(x / T) + Math.floor(y / T) * mw, last = null;
+  for (let n = 0; n < 20 && flow && flow[i] > 0; n++) {
+    let b = -1; for (const k of [1, -1, mw, -mw]) if (flow[i + k] >= 0 && flow[i + k] < flow[b < 0 ? i : b]) b = i + k;
+    if (b < 0 || !los(x, y, tileX(b), tileY(b))) break; i = b; last = { x: tileX(b), y: tileY(b) };
+  }
+  return last;
+}
+function walkOut(from, max, ok, visit) {   // tiles around him, nearest first; visit returns true to stop
+  const s = tileAt(from), prev = new Map([[s, -1]]), q = [[s, 0]];
+  const way = i => { const l = []; for (let c = i; c !== s; c = prev.get(c)) l.unshift({ x: tileX(c), y: tileY(c) }); return l; };
+  for (let h = 0; h < q.length && h < 170; h++) {
+    const [i, n] = q[h]; if (visit(i, n, way)) return; if (n >= max) continue;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i % mw + a, y = ((i / mw) | 0) + b, j = x + y * mw; if (!solid(x, y) && !prev.has(j) && ok(j, x, y)) { prev.set(j, i); q.push([j, n + 1]); } }
+  }
+}
+function findCover(e) {
+  const p = player; let best = null, bv = 1e9;
+  if (e.room !== undefined && !e.home) { e.home = new Set(); walkOut(e, 9, (j, x, y) => !narrow(x, y), i => { e.home.add(i); }); }   // these four walls are his post
+  const inside = e.home && e.home.has(tileAt(e));
+  walkOut(e, 11, (j, x, y) => (!inside || e.home.has(j)) && dist(tileX(j), tileY(j), p.x, p.y) > 40 && !(fires.length && fireDanger(tileX(j), tileY(j)) > 0), (i, n, way) => {
+    const x = tileX(i), y = tileY(i), dP = dist(x, y, p.x, p.y), seen = los(x, y, p.x, p.y), low = seen && dP > 75 && lowCover(x, y, p.x, p.y);
+    if (seen && !low || narrow(i % mw, (i / mw) | 0) || groundAt(x, y) === 'x' || fires.length && fireDanger(x, y) > 0) return false;
+    const w = low ? null : watchFrom(x, y), open = w ? dist(x, y, w.x, w.y) : 50;   // the shorter the view, the later the hero sees him
+    let v = n * 7 + Math.max(0, open - 34) * 0.55 + (low ? 26 : 0) + (dP < 75 ? 30 : 0) - (e.home && e.home.has(i) ? 30 : 0);
+    for (const o of enemies) if (o !== e && o.alive) { const c = o.tac && o.tac.spot || o, d = dist(c.x, c.y, x, y); v += d < 13 ? 300 : d < 44 ? 16 : 0; }
+    if (v < bv) { bv = v; best = { x, y, low, path: way(i) }; } return false;
+  });
+  return bv < 250 ? best : null;
+}
+function findPeek(e) {   // the nearest place to lean out from: only as far as needed to see him
+  let r = null; const p = player;
+  walkOut(e, 4, j => dist(tileX(j), tileY(j), p.x, p.y) > 48, (i, n, way) => {
+    const x = tileX(i), y = tileY(i); if (!n || dist(x, y, p.x, p.y) > 290 || !los(x, y, p.x, p.y)) return false;
+    const path = way(i), a = path[path.length - 2] || { x: e.x, y: e.y }; for (let k = 3; k < 16; k += 2) { const X = a.x + (x - a.x) * k / 16, Y = a.y + (y - a.y) * k / 16; if (los(X, Y, p.x, p.y)) { path[path.length - 1] = { x: X, y: Y }; break; } }
+    r = path; return true;
+  });
+  return r;
+}
+function walkWay(e, s, v, dt) {   // true when he is there, or cannot get any further
+  const t = s.path && s.path[0]; if (!t) return true; const d = dist(e.x, e.y, t.x, t.y), x = e.x, y = e.y;
+  if (d < 2.5) { s.path.shift(); s.st = 0; return !s.path.length; }
+  stepToward(e, t.x, t.y, Math.min(v * dt, d)); s.st = dist(x, y, e.x, e.y) < v * dt * 0.3 ? (s.st || 0) + dt : 0; s.dir = Math.atan2(t.y - y, t.x - x);
+  if (s.st > 0.45) { s.path = []; s.st = 0; return true; } return false;
+}
+function pullTrigger(e, w) {
+  enemyShot(e); if (w.burst) { if (e.burst <= 0) e.burst = randi(w.burst[0], w.burst[1]) * (e.dual ? 2 : 1); e.burst--; e.cd = (e.dual && e.burst > 0 ? 0.5 : 1) * e.burst > 0 ? rand(w.ecd[0], w.ecd[1]) : rand(w.pause[0], w.pause[1]); }
+  else e.cd = rand(w.ecd[0], w.ecd[1]);
+  if (!hard && !(e.burst > 0)) e.cd *= 1.4;
+  if (e.ammo <= 0) startReload(e);
+}
+function soldierFire(e, dt, d, toP) {   // true when a burst is over
+  const w = WEAP[e.weapon]; e.ang = turnTo(e.ang, toP, dt * 11); if (e.react > 0) { e.react -= dt; return false; }
+  if (e.cd > 0 || e.reload > 0 || Math.abs(angDiff(e.ang, toP)) > 0.2) return false;
+  if (e.ammo <= 0) { startReload(e); return true; }
+  if (allyInLine(e, player, d, 5) || L.weapon && rocketInLine(e.x, e.y, e.ang)) { if (!tryMove(e, toP + Math.PI / 2 * e.flank, 60 * dt)) e.flank = -e.flank; return false; }
+  pullTrigger(e, w); return !(e.burst > 0);
+}
+const crowdAt = (e, o, R) => enemies.some(q => q !== e && q.alive && dist(q.x, q.y, o.x, o.y) < R);
+function soldierAI(e, dt, sees, d, toP) {   // true: he has used his turn. false: the ordinary fight at arm's length
+  const p = player; if (!tacOn || !ARMY.has(e.kind) || !p.alive || !e.weapon) return false;
+  const s = e.tac ||= { m: 'think', t: 0, n: 0 }, gun = !!WEAP[e.weapon].gun; e.duck = false; s.t -= dt;
+  if (sees && d < (gun ? 58 : 85) && !/^(grab|toss)$/.test(s.m)) { if (/^(hold|peek|fight)$/.test(s.m)) e.react = Math.min(e.react, ez(0.08, 0.22)); s.m = 'near'; return false; }   // he was waiting for exactly this
+  if (!sees && d < (gun ? 34 : 50) && flow && flow[tileAt(e)] >= 0 && flow[tileAt(e)] < 100 && !(e.reload > 0)) { s.m = 'near'; return false; }   // one step round the corner: now or never
+  if (e.reload > 0) { e.reload -= dt; if (e.reload <= 0) { e.ammo = WEAP[e.weapon].mag * (e.dual ? 2 : 1); e.cd = 0.2; AudioSys.sfx('click'); } else if (/^(fight|peek|open)$/.test(s.m)) s.m = 'think'; }
+  if (fires.length && s.spot && fireDanger(s.spot.x, s.spot.y) > 0 && /^(hold|go)$/.test(s.m)) s.m = 'think';
+  const face = (a, v = 8) => { e.ang = turnTo(e.ang, a, dt * v); }, fight = n => { s.m = 'fight'; s.n = n; s.t = 2.6; };
+  if (sees && gun && /^(hold|fight|open)$/.test(s.m) && nadeOrBottle(e, s, d)) return true;
+  switch (s.m) {
+    case 'think': {
+      if (sees) face(toP); if (thinks >= 2) return true; thinks++;
+      const c = findCover(e); if (c) { s.spot = c; s.path = c.path; s.m = 'go'; } else { s.spot = null; s.m = 'open'; s.t = rand(0.9, 1.6); } return true;
+    }
+    case 'go': {
+      const there = walkWay(e, s, e.speed * 1.12, dt); if (sees && gun && !(e.reload > 0)) soldierFire(e, dt, d, toP); else if (s.dir !== undefined) face(s.dir, 9);
+      if (there) { const ok = s.spot && dist(e.x, e.y, s.spot.x, s.spot.y) < 9; s.m = ok ? 'hold' : 'think'; s.t = rand(0.5, 1.7) * ez(1, 1.35); s.w = null; s.wt = 0; } return true;
+    }
+    case 'hold': {
+      const low = s.spot && s.spot.low;
+      if (low && sees) { if (!lowCover(e.x, e.y, p.x, p.y)) { s.m = 'think'; return true; } e.duck = true; face(toP); if (s.t <= 0 && !(e.reload > 0) && gun) { e.react = ez(0.12, 0.24); fight(1); } return true; }
+      if (sees && gun && !(e.reload > 0)) { e.react = Math.min(e.react, ez(0.1, 0.26)); fight(2); return true; }
+      s.wt = (s.wt || 0) - dt; if (s.wt <= 0) { s.wt = 0.35; s.w = watchFrom(e.x, e.y); } if (s.w) face(Math.atan2(s.w.y - e.y, s.w.x - e.x), 7);
+      if (s.t > 0 || e.reload > 0 || !gun) return true; s.t = rand(0.5, 1.3) * ez(1, 1.3);
+      if (d > 290 || thinks >= 2 || enemies.filter(o => o.alive && o.tac && o.tac.m === 'peek').length >= ez(4, 3)) return true;
+      thinks++; const w = findPeek(e); if (w) { s.path = w; s.m = 'peek'; s.t = 1.8; } return true;
+    }
+    case 'peek': {
+      if (sees) { e.react = Math.min(e.react, ez(0.12, 0.28)); fight(1); return true; }
+      const there = walkWay(e, s, e.speed, dt); face(toP, 10); if (there || s.t <= 0) s.m = 'think'; return true;
+    }
+    case 'fight': {
+      if (!sees) { s.m = s.spot && s.spot.low ? 'hold' : 'think'; s.t = Math.max(s.t, 0.8); return true; }
+      if (soldierFire(e, dt, d, toP) && --s.n <= 0 || s.t <= 0) { if (s.spot && s.spot.low && dist(e.x, e.y, s.spot.x, s.spot.y) < 9) { s.m = 'hold'; s.t = rand(0.7, 1.8) * ez(1, 1.3); } else s.m = 'think'; } return true;
+    }
+    case 'open': {   // nothing to hide behind: never two moments in the same place
+      if (s.t <= 0) { s.m = 'think'; e.flank = Math.random() < 0.5 ? 1 : -1; }
+      if (!sees || !gun) { const w = watchFrom(e.x, e.y); if (w) face(Math.atan2(w.y - e.y, w.x - e.x), 6); return true; }
+      if (!tryMove(e, toP + (Math.PI / 2 + 0.25) * e.flank, 58 * dt)) e.flank = -e.flank; else e.walk += 58 * dt * 0.16; soldierFire(e, dt, d, toP); return true;
+    }
+    case 'nade': {
+      face(toP, 10); if (s.t > 0) return true; s.m = 'think'; e.nades--; e.atk = 'over'; e.atkT = 0.17; if (!crowdAt(e, p, 58)) throwObj(e, 'grenade', p.x, p.y, false); return true;
+    }
+    case 'bottle': {   // to the table
+      const there = walkWay(e, s, e.speed * 1.15, dt); if (s.dir !== undefined) face(s.dir, 9); if (s.v.gone) { s.m = 'think'; return true; }
+      if (there) { if (dist(e.x, e.y, s.v.x, s.v.y) < 25) { s.m = 'grab'; s.t = ez(0.35, 0.45); } else s.m = 'think'; } return true;
+    }
+    case 'grab': {   // takes it off the table
+      face(Math.atan2(s.v.y - e.y, s.v.x - e.x), 14); if (s.t > 0) return true; if (s.v.gone) { s.m = 'think'; return true; }
+      s.v.gone = true; e.bottle = true; s.m = 'toss'; s.t = ez(0.35, 0.5); return true;
+    }
+    case 'toss': {   // drops it at the hero's feet
+      face(toP, 12); if (s.t > 0) return true; e.bottle = false; e.atk = 'over'; e.atkT = 0.17; AudioSys.sfx('swing');
+      const x = e.x + Math.cos(e.ang) * 7, y = e.y + Math.sin(e.ang) * 7; let k = 1; while (k > 0.1 && !los(x, y, x + (p.x - x) * k, y + (p.y - y) * k)) k -= 0.1;
+      const D = Math.max(8, dist(x, y, p.x, p.y) * k), a = Math.atan2(p.y - y, p.x - x), v = 190; flung.push({ type: 'vodka', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: 0, t: D / v, T: D / v, by: e }); s.m = 'await'; s.t = D / v + 0.4; return true;
+    }
+    case 'await': face(toP, 10); if (s.t <= 0) s.m = 'think'; return true;
+    case 'light': {   // and one round into it
+      const v = s.v, a = Math.atan2(v.y - e.y, v.x - e.x); face(a, 13); if (v.gone || !los(e.x, e.y, v.x, v.y)) { s.m = 'think'; return true; }
+      if (s.t > 0 || Math.abs(angDiff(e.ang, a)) > 0.1) return true; if (e.ammo <= 0) { startReload(e); s.m = 'think'; return true; }
+      if (!allyInLine(e, v, dist(e.x, e.y, v.x, v.y), 4) && !crowdAt(e, v, 38) && dist(e.x, e.y, v.x, v.y) > 42) { enemyShot(e); const b = bullets[bullets.length - 1], q = Math.atan2(v.y - b.y, v.x - b.x), sp = Math.hypot(b.vx, b.vy); b.vod = v; b.vx = Math.cos(q) * sp; b.vy = Math.sin(q) * sp; if (s.n-- > 0) { s.t = 0.22; return true; } }
+      s.m = 'think'; return true;
+    }
+  }
+  s.m = 'think'; return true;
+}
+function nadeOrBottle(e, s, d) {   // the hero sits in one place: smoke him out
+  const p = player; if (L.weapon || e.reload > 0) return false;
+  if (e.kind === 'oficir') {
+    if (bottleT > 0) return false;
+    const v = [...vodka, ...spills].find(q => !q.gone && dist(q.x, q.y, p.x, p.y) < 28 && dist(q.x, q.y, e.x, e.y) > 46 && los(e.x, e.y, q.x, q.y) && !crowdAt(e, q, 42));
+    if (v) { bottleT = ez(2.2, 4); s.v = v; s.m = 'light'; s.n = 1; s.t = ez(0.4, 0.65); AudioSys.sfx('shout'); return true; }   // it already stands beside him
+    if (d < 62 || d > 175 || crowdAt(e, p, 44)) return false;
+    const w = vodka.filter(q => !q.gone && dist(q.x, q.y, e.x, e.y) < 74 && dist(q.x, q.y, p.x, p.y) > 50 && !enemies.some(o => o !== e && o.alive && o.tac && o.tac.v === q && /^(bottle|grab)$/.test(o.tac.m))).sort((a, b) => dist(a.x, a.y, e.x, e.y) - dist(b.x, b.y, e.x, e.y))[0], path = w && findPath(e, w.x, w.y);
+    if (!path || path.length > 6) return false; bottleT = ez(2.2, 4.2); s.v = w; s.path = path.map(i => ({ x: tileX(i), y: tileY(i) })); s.m = 'bottle'; AudioSys.sfx('shout'); return true;
+  }
+  if (!(e.nades > 0) || nadeT > 0 || camp.t < ez(1.6, 2.8) || d < 66 || d > 160 || crowdAt(e, p, 58)) return false;
+  nadeT = ez(4, 7); s.m = 'nade'; s.t = ez(0.4, 0.55); AudioSys.sfx('shout'); return true;
+}
+// ---- vodka: a bottle on a table, a wet patch on the floor, and what one bullet makes of it
+function spillVodka(x, y, by) {
+  const q = { x, y, r: 3, R: 19, t: 15, sp: splat(x, y, 19) }; spills.push(q); AudioSys.sfx('glass'); if (dctx) DECOR.glass(dctx, x, y, mkRng(Math.random() * 1e9 | 0), (a, b) => !isWall(Math.floor(a / T), Math.floor(b / T)));
+  for (let k = 0; k < 16; k++) particles.push({ x, y, vx: rand(-80, 80), vy: rand(-80, 80), life: rand(0.1, 0.35), col: ['#d8ecf4', '#a8c8d8', '#ffffff'][k % 3], size: 1, decal: k % 4 === 0 });
+  if (by && by.alive && by.tac && by.tac.m === 'await') { by.tac.m = 'light'; by.tac.v = q; by.tac.n = 1; by.tac.t = ez(0.3, 0.55); }
+  return q;
+}
+function lightVodka(v, byPlayer) { if (v.gone) return; v.gone = true; if (v.table) AudioSys.sfx('glass'); ignite(v.x, v.y, byPlayer); }
+function bulletVodka(b) {   // true if the bullet ends here
+  if (b.vod && !b.vod.gone && dist(b.x, b.y, b.vod.x, b.vod.y) < 5) { lightVodka(b.vod, b.isPlayer); return true; }
+  for (const v of vodka) if (!v.gone && dist(b.x, b.y, v.x, v.y) < 3.5) { v.gone = true; spillVodka(v.x, v.y); return false; }
+  for (const q of spills) if (!q.gone && b.wet !== q && dist(b.x, b.y, q.x, q.y) < 5) { b.wet = q; if (Math.random() < 0.35) { lightVodka(q, b.isPlayer); return true; } }
+  return false;
+}
+function updateVodka(dt) {
+  if (!vodka.length && !spills.length) return;
+  for (const v of vodka) if (!v.gone && !propAt(v.x, v.y)) { v.gone = true; spillVodka(v.x, v.y); }   // the table is no more
+  for (const q of spills) { q.t -= dt; q.r = q.t < 2 ? q.R * Math.max(0.05, q.t / 2) : Math.min(q.R, q.r + dt * 60); if (q.t <= 0) q.gone = true; }
+  for (const f of fires.slice()) for (const q of [...vodka, ...spills]) if (!q.gone && dist(f.x, f.y, q.x, q.y) < f.r + 5) lightVodka(q, f.byPlayer);
+  vodka = vodka.filter(v => !v.gone); spills = spills.filter(q => !q.gone);
+}
+function bottleArt(x, y) {   // clear glass, white label, red cap; it stands
+  const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
+  R(-2, -5, 4, 9, '#0e1216'); R(-1, -6.5, 2, 2, '#0e1216'); R(-1.5, -3, 3, 6.5, '#8ab4c4'); R(-0.5, -5, 1, 2, '#8ab4c4'); R(-1.5, -1, 3, 2.5, '#f0ece0'); R(-1, 0, 2, 0.5, '#b01c20'); R(-0.5, -6, 1, 1.5, '#d02424'); R(-1.5, -3, 0.5, 6, '#e0f4fa');
+}
+function drawVodka() {
+  for (const q of spills) for (const [x, y, c, h] of q.sp.list) if (c < q.r) { const k = c / q.r; ctx.fillStyle = ((h * 997 | 0) + Math.floor(time * 2.5)) % 29 === 0 ? 'rgba(236,250,255,0.85)' : k > 0.82 ? 'rgba(120,150,170,0.3)' : 'rgba(176,206,222,0.34)'; ctx.fillRect(x, y, 2, 2); }
+  for (const v of vodka) { ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(sn(v.x) - 1, sn(v.y) + 2, 6, 2); bottleArt(sn(v.x), sn(v.y) - 1); }
+}
 // ---------------------------------------------------------------- hazards, gates, levers, VIP
 let hazards = [], gates = [], levers = [], traps = [], globs = [], vip = null, riotOn = false, alarmCd = 0;
 function loadGear(b) {
@@ -1845,7 +2036,10 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
       case 'beanie': { const cc = pal.capc || '#2a2a6a'; ears(); ball(5.8, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); for (let y = -5; y <= 5; y++) H(2, y, sh(cc, 30)); face(); break; }
       case 'kepka': { const cc = pal.capc || '#3a3a44'; ears(); face(); ball(5.4, cc, { tex: (x, y, k) => (x === hx || y === hy ? sh(k, -16) : null) }); blob(hx + 3, hy - 5, hx + 10, hy + 5, ell(hx + 5.5, hy, 4, 4.6), sh(cc, -18)); H(0, 0, sh(cc, 30)); break; }
       case 'ushanka': { face(); const fur = '#5e4c3a'; ball(6.4, fur, { tex: (x, y, k) => ((x * 7 + y * 3) % 5 === 0 ? sh(k, 22) : null) }); limb(hx - 1, hy - 6, hx + 2, hy - 7, 1.6, '#6a5844'); limb(hx - 1, hy + 6, hx + 2, hy + 7, 1.6, '#6a5844'); for (let y = -5; y <= 5; y++) H(3, y, '#7a6a56'); break; }
-      case 'beret': ears(); ball(5.6, pal.hair); face(); blob(hx - 7, hy - 7, hx + 3, hy + 4, ell(hx - 1.5, hy - 1.5, 4.8, 5.2), '#3a6ac0'); H(-1, -1, '#6a9ae8'); break;
+      case 'sajkaca': { const cc = pal.capc || '#6a6a50'; ears(); ball(5.6, pal.hair); face(); blob(hx - 8, hy - 5, hx + 5, hy + 5, (x, y) => ((x - hx + 1.6) / 6) ** 2 + ((y - hy) / 4.5) ** 2 <= 1, cc); for (let x = -6; x <= 3; x++) H(x, 0, sh(cc, -44)); for (let x = -5; x <= 2; x++) { H(x, -1, sh(cc, 24)); H(x, 2, sh(cc, -20)); } H(3, -1, '#b01c24'); H(3, 1, '#d8b040'); break; }   // the folded field cap of the Balkans
+      case 'slem': ears(); face(); ball(6.5, '#5c5e48', { tex: (x, y, k) => ((x + y) % 4 === 0 || (x - y + 40) % 4 === 0 ? sh(k, -12) : null) }); for (let y = -5; y <= 5; y++) H(4, y, '#3c3e2e'); H(5, 0, '#d8b040'); H(5, -1, '#b01c24'); break;
+      case 'oficap': { const cc = pal.capc || '#6a6a50'; ears(); face(); ball(6.5, cc, { tex: (x, y, k) => ((x + y) % 6 === 0 ? sh(k, -8) : null) }); for (let a = 0; a < TAU; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.2), Math.round(hy + Math.sin(a) * 5.2), '#7a1820'); blob(hx + 4, hy - 4, hx + 9, hy + 4, ell(hx + 5.5, hy, 3, 4), '#1c1410'); for (let y = -3; y <= 3; y++) H(4, y, '#e0b840'); H(0, 0, '#d8b040'); break; }
+      case 'beret': ears(); ball(5.6, pal.hair); face(); blob(hx - 7, hy - 7, hx + 3, hy + 4, ell(hx - 1.5, hy - 1.5, 4.8, 5.2), '#8a1a24'); H(-1, -1, '#c04a50'); H(1, -1, '#d8b040'); break;
       case 'cop': ears(); face(); ball(6.4, '#3a4a60'); for (let a = 0; a < TAU; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.2), Math.round(hy + Math.sin(a) * 5.2), '#b02828'); blob(hx + 4, hy - 4, hx + 9, hy + 4, ell(hx + 5.5, hy, 3, 4), '#141418'); H(0, -1, '#d8b040'); break;
       case 'helmet': ball(6.6, '#3c483a', { tex: (x, y, k) => ((x * 5 + y * 3) % 9 === 0 ? sh(k, -12) : null) }); for (let y = -4; y <= 4; y++) { H(5, y, '#0c0c10'); H(6, y, Math.abs(y) < 3 ? '#2a3440' : '#0c0c10'); } break;
       case 'hardhat': face(); ball(6.2, '#e8b818'); blob(hx - 7, hy - 7, hx + 8, hy + 7, (x, y) => ell(hx + 1, hy, 7, 6.8)(x, y) && !ell(hx, hy, 6.2, 6.2)(x, y), '#c89a10'); for (let x = -5; x <= 4; x++) H(x, 0, '#f8d850'); break;
@@ -1905,9 +2099,16 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
     if (pal.brows && hd === 'hair') for (const s of [-1, 1]) { for (const y of [1, 2, 3]) { H(3, y * s, pal.skin); H(4, y * s, '#0c0808'); } H(5, s, pal.skin); H(5, 2 * s, pal.skin); H(6, s, pal.stache || pal.beard ? '#1a100c' : pal.skin); }
   }
 
+  function camoOn(dead, torso) {   // leaf pattern, brown and dark green
+    for (let y = -12; y <= 12; y++) for (let x = -12; x <= 14; x++) { if (dead ? ((x - 2) / 10) ** 2 + (y / 7) ** 2 > 1 : !torso(x, y)) continue; const n = Math.sin((x >> 1) * 1.9 + (y >> 1) * 2.7) + Math.sin((x >> 1) * 0.8 - (y >> 1) * 1.7); if (n > 0.8) px(x, y, '#46402c'); else if (n < -0.9) px(x, y, '#444c36'); }
+  }
   function vestBody(dead) {   // body armour: police cloth, welded steel, the brass collar of a diving suit
     const v = pal.vest, x0 = dead ? -7 : -8, x1 = dead ? 9 : 3;
     if (v === 'brass') { const X = dead ? 13 : 2; for (let a = 0; a < TAU; a += 0.1) for (const q of [6.6, 7.6]) px(Math.round(X + Math.cos(a) * q), Math.round(Math.sin(a) * q), q < 7 ? '#c89a3c' : '#7a5820'); for (let k = 0; k < 6; k++) px(Math.round(X + Math.cos(k * 1.05) * 7), Math.round(Math.sin(k * 1.05) * 7), '#f0d080'); return; }
+    if (v === 'army') {   // carrier with a steel plate, pouches, the red and yellow patch
+      blob(x0 - 1, -9, x1 + 1, 9, (x, y) => x >= x0 && x <= x1 && Math.abs(y) <= 8, '#4a4a38', { tex: (x, y, k) => ((y + 20) % 4 === 0 ? sh(k, -14) : null) }); rect(x0 + 2, -5, x1 - x0 - 4, 11, '#23231c'); rect(x0 + 3, -4, x1 - x0 - 6, 9, '#7c7c68'); rect(x0 + 3, -4, x1 - x0 - 6, 1, '#a8a890'); px(x0 + 4, 3, '#4a4a3e');
+      if (dead) { for (const y of [-7, 6]) rect(-5, y, 5, 2, '#33332a'); px(8, -6, '#b01c24'); px(8, -5, '#d8b040'); } else for (const s of [-1, 1]) { rect(-4, 10 * s - 1, 3, 1, '#b01c24'); rect(-4, 10 * s, 3, 1, '#d8b040'); } return;
+    }
     const c = v === 'steel' ? '#6e7880' : '#39433a'; blob(x0 - 1, -9, x1 + 1, 9, (x, y) => x >= x0 && x <= x1 && Math.abs(y) <= 8, c, { tex: (x, y, k) => (v === 'steel' ? ((x * 7 + y * 13) % 41 === 0 ? '#7a4a2c' : null) : (x + 20) % 4 === 0 ? sh(k, -16) : null) });
     if (v === 'steel') { for (const y of [-6, 6]) for (const x of [x0 + 2, x1 - 2]) px(x, y, '#d0d8dc'); for (let y = -7; y <= 7; y++) px(x0 + 5, y, '#3a4248'); if (!dead) for (const s of [-1, 1]) { blob(-8, 11 * s - 4, 3, 11 * s + 4, sup(-2.5, 10.8 * s, 5, 3.4), '#7c868e'); px(-2, 11 * s, '#d0d8dc'); } }
     else { for (const y of [-6, 3]) rect(x1 - 3, y, 3, 4, '#2a322c'); if (!dead) for (const s of [-1, 1]) { rect(-5, 10 * s - 1, 5, 2, '#c89a28'); px(-3, 10 * s, '#7a1c1c'); } }
@@ -1944,7 +2145,10 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
       case 'beanie': { const cc = pal.capc || '#2a2a6a'; face(); crown(3, 6.4, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); for (let y = -5; y <= 5; y++) H(3, y, sh(cc, 30)); break; }
       case 'kepka': { const cc = pal.capc || '#3a3a44'; face(); crown(4, 6.8, cc); blob(hx + 1, hy - 6, hx + 6, hy + 6, ell(hx + 3.6, hy, 1.8, 5.2), sh(cc, -18)); break; }
       case 'ushanka': { ball(7, '#5e4c3a', { tex: (x, y, k) => ((x * 7 + y * 3) % 5 === 0 ? sh(k, 22) : null) }); disc(hx - 1, hy, 4.4, skin); eyes(); nose(); mouth(); if (pal.beard) for (const y of [-3, -2, 2, 3]) H(-4, y, '#6a645a'); H(5, 0, '#a82020'); break; }
-      case 'beret': face(); crown(3, 5.9, hair); blob(hx + 1, hy - 7, hx + 9, hy + 4, ell(hx + 5, hy - 1.5, 2.8, 5.2), '#3a6ac0'); H(4, -1, '#e0c040'); break;
+      case 'sajkaca': { const cc = pal.capc || '#6a6a50'; face(); crown(3, 6.2, cc); for (let y = -5; y <= 5; y++) H(3, y, sh(cc, -34)); for (const [x, y] of [[4, 0], [5, -1], [5, 1], [6, -2], [6, 2]]) H(x, y, sh(cc, -44)); H(4, -1, '#b01c24'); H(4, 1, '#d8b040'); if (pal.stache) for (const y of [-2, -1, 0, 1, 2]) H(-3, y, '#1a100c'); break; }
+      case 'slem': face(); crown(3, 7, '#5c5e48', { tex: (x, y, k) => ((x + y) % 4 === 0 ? sh(k, -14) : null) }); for (let y = -5; y <= 5; y++) H(3, y, '#3c3e2e'); H(5, 0, '#d8b040'); H(5, -1, '#b01c24'); for (const s of [-1, 1]) for (const x of [-4, -3, -2, -1]) H(x, 4 * s, '#2a2418'); break;
+      case 'oficap': { const cc = pal.capc || '#6a6a50'; face(); crown(4, 7.4, cc); for (let y = -5; y <= 5; y++) H(4, y, '#7a1820'); blob(hx + 1, hy - 5, hx + 5, hy + 5, ell(hx + 3, hy, 1.4, 4.4), '#1c1410'); H(5, 0, '#e0b840'); H(6, 0, '#d8b040'); if (pal.stache) for (const y of [-2, -1, 0, 1, 2]) H(-3, y, '#1a100c'); break; }
+      case 'beret': face(); crown(3, 5.9, hair); blob(hx + 1, hy - 7, hx + 9, hy + 4, ell(hx + 5, hy - 1.5, 2.8, 5.2), '#8a1a24'); H(4, -1, '#e0c040'); break;
       case 'cop': case 'major': { const cc = hd === 'major' ? '#42536e' : '#3a4a60'; face(); crown(4, 7.4, cc); for (let y = -5; y <= 5; y++) H(4, y, '#b02828'); blob(hx + 1, hy - 5, hx + 5, hy + 5, ell(hx + 3, hy, 1.4, 4.4), '#141418'); H(5, 0, '#e0b840'); H(6, 0, '#d8b040'); break; }
       case 'helmet': ball(7, '#3c483a', { tex: (x, y, k) => ((x * 5 + y * 3) % 9 === 0 ? sh(k, -12) : null) }); blob(hx - 6, hy - 5, hx + 4, hy + 5, ell(hx - 1, hy, 4.4, 4.4), skin); eyes(); nose(); mouth(); for (let y = -4; y <= 4; y++) H(3, y, y & 1 ? '#5a7080' : '#2a3440'); for (const s of [-1, 1]) H(-4, 3 * s, '#17181a'); break;   // visor pushed up
       case 'hardhat': face(); crown(4, 6.6, '#e8b818'); for (let y = -6; y <= 6; y++) H(3, y, '#c89a10'); H(5, 0, '#f8d850'); break;
@@ -2034,7 +2238,7 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
     blob(-12, -9, 15, 9, sup(2, 0, 11, 8), pal.j, { tex: pal.knit ? knitTex : zebraTex });
     if (pal.stripe) for (let x = -6; x <= 10; x++) { px(x, -2, pal.stripe); px(x, 2, pal.stripe); }
     if (pal.mech) deadHarness();
-    if (pal.vest) vestBody(true);
+    if (pal.camo) camoOn(true); if (pal.vest) vestBody(true); if (pal.scarf) for (let y = -4; y <= 4; y++) { px(11, y, pal.scarf); px(10, y, sh(pal.scarf, -24)); }
     if (pal.apron) for (let x = -6; x <= 10; x++) for (let y = -4; y <= 4; y++) px(x, y, (x * 3 + y * 7) % 11 === 0 ? '#9a1010' : '#ece8e0');
     const hy = v === 1 ? 2 : v === 2 ? -2 : 0;
     if (wk[5] === 'x') { disc(13, hy, 3.4, '#6e0a0a'); disc(14, hy, 1.6, '#c03030'); px(14, hy, '#e8d8c0'); px(15, hy, '#e8d8c0'); for (const [x, y] of [[17, -2], [18, 1], [16, 3], [20, 0], [17, 4]]) px(x, hy + y, '#8a1010'); }
@@ -2059,7 +2263,7 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
     if (pal.apron) for (let y = -8; y <= 8; y++) for (let x = 1; x <= 3; x++) if (torso(x, y)) px(x, y, (x * 5 + y * 3) % 7 === 0 ? '#9a1010' : x === 3 ? '#e0dcd4' : '#f0ece4');
     if (pal.chain) for (let a = -1.1; a <= 1.1; a += 0.22) px(Math.round(2 + Math.cos(a) * 6.6), Math.round(Math.sin(a) * 6.6), '#f0c830');
     if (pal.glow) for (const [x, y] of [[-6, -6], [-2, 5], [0, -9], [-5, 9], [1, -3], [-8, 1]]) { px(x, y, '#ff9a30'); px(x + 1, y, '#ffd060'); }
-    if (pal.vest) vestBody(false); if (pal.mech) mechBody();
+    if (pal.camo) camoOn(false, torso); if (pal.vest) vestBody(false); if (pal.scarf) for (let y = -4; y <= 4; y++) if (torso(6, y)) { px(5, y, sh(pal.scarf, -24)); px(6, y, pal.scarf); } if (pal.mech) mechBody();
     // arms + weapon
     switch (wk) {
       case 'rest': arm(-1, -10, 1, -9); arm(-1, 10, 8, 8); break;   // one hand down, the other with a cigarette or a bottle
@@ -2502,7 +2706,7 @@ function throwObj(a, type, tx, ty, isPlayer) {
 // Enemies count their rounds: a shot is a round less, an empty magazine means standing there changing it, the new one is full.
 // The hero only ever gets the weapon with what is left in it, never the spare magazines.
 // People on state supply (police, OMON, forest police, guards, the navy crew) mostly start with a full magazine, bandits with what they found.
-const STATE = new Set(['cop', 'omon', 'sumar', 'cuvar', 'stitar', 'mornar', 'ronilac', 'vohra', 'obezb', 'transpol', 'desantnik', 'vojnik', 'oficir']);
+const STATE = new Set(['cop', 'omon', 'sumar', 'cuvar', 'stitar', 'mornar', 'ronilac', 'vohra', 'obezb', 'transpol', 'padobranac', 'vojnik', 'oficir']);
 const loaded = (kind, w) => !STATE.has(kind) ? randi(w.drop[0], w.drop[1]) : Math.random() < 0.65 ? w.mag : randi(Math.ceil(w.mag * 0.6), w.mag);
 const RELOAD = { pm: 1.5, tt: 1.5, aps: 1.7, zipgun: 1.4, shotgun: 1.9, aksu: 2, ak47: 2.3, ak74: 2.2, rifle: 2.5, ray: 1.8, harpoon: 2.2, crossbow: 2, flare: 1.6, pkm: 3.8, nailgun: 2.1, dart: 1.8 };
 function startReload(e) { e.reload = e.reloadT = (RELOAD[e.weapon] || 2) * (e.dual ? 1.5 : 1); e.burst = 0; AudioSys.sfx('click'); if (/^(pm|tt|aps|aksu|ak47|ak74|pkm)$/.test(e.weapon)) particles.push({ x: e.x, y: e.y, vx: rand(-25, 25), vy: rand(-25, 25), life: 0.25, col: '#1c1c20', decal: true, size: 2 }); }
@@ -2679,7 +2883,7 @@ function kill(e, ang, how, byPlayer) {
   if (hidden(e)) e.job = null;
   e.alive = false; e.down = 0;
   if (how === 'drown') { splash(e.x, e.y, '#2c2f1c'); AudioSys.sfx('splash'); if (byPlayer) { combo = comboTimer > 0 ? combo + 1 : 1; comboTimer = 2.5; score += 100 * combo; } return; }
-  if (!/^(fire|zap|snap|toxic|steam)$/.test(how)) smearWeapon(e, how === 'boom' ? 2.5 : 1.2); dropWeapon(e, ang);
+  if (!/^(fire|zap|snap|toxic|steam)$/.test(how)) smearWeapon(e, how === 'boom' ? 2.5 : 1.2); dropWeapon(e, ang); if (e.bottle) { e.bottle = false; spillVodka(e.x, e.y); }
   corpses.push({ v: randi(0, 2), x: e.x + Math.cos(ang) * 3, y: e.y + Math.sin(ang) * 3, ang: ang + rand(-0.4, 0.4), pal: e.pal, animal: e.dog ? 'rott' : null, scale: e.scale, burnt: how === 'fire' || how === 'zap', hydra: e.kind === 'hidra', oil: !!e.robo });
   const cp = corpses[corpses.length - 1], slide = how === 'boom' ? rand(120, 200) : how === 'gun' ? rand(50, 110) : how === 'kick' ? rand(35, 55) : how === 'stomp' ? 8 : rand(25, 60);
   cp.vx = Math.cos(ang) * slide; cp.vy = Math.sin(ang) * slide; cp.smear = how !== 'fire'; cp.blood = how === 'boom' ? 4 : randi(1, 3);
@@ -2703,11 +2907,12 @@ function hurt(e, ang, how, byPlayer, shot) {
   if (!e.alive) return false;
   if (e.boss) { if (shot) { bossHit(e, 1, ang, byPlayer, shot); return !e.alive; } bossHit(e, how === 'melee' || how === 'fire' ? byPlayer && BOSS_BLOW[blowW] || 2 : how === 'harpoon' ? 4 : 1, ang, byPlayer); return !e.alive; }
   if (how === 'melee' && blocked(e, ang)) { e.stun = 0.3; return false; }
+  if (e.plate > 0 && how === 'gun' && shot) { plateHit(e, ang); return false; }
   if (how === 'harpoon') { kill(e, ang, 'gun', byPlayer); return true; }
   if (how !== 'boom' && how !== 'fire' && e.hp > 1) {
     if (e.kind === 'hidra') { e.hp--; e.stun = 0.25; oilSpray(e, ang); oilSpray(e, ang + 0.6); AudioSys.sfx('clank'); AudioSys.sfx('steam'); return false; }
     e.hp--; e.stun = e.robo ? 0.05 : 0.25; e.blood = (e.blood || 0) + 1.3; bloodSplat(e.x, e.y, ang, 0.7); gibs(e.x, e.y, ang, 3); emitters.push({ type: 'spurt', x: e.x, y: e.y, ang: ang, t: 0, ttl: 0.4, age: 0 }); moveActor(e, Math.cos(ang) * 4, Math.sin(ang) * 4);
-    AudioSys.sfx('punch'); if (e.robo) { oilSpray(e, ang); AudioSys.sfx('clank'); } if (e.state === 'idle') e.state = 'hunt';
+    if (e.tac) e.tac.m = 'think'; AudioSys.sfx('punch'); if (e.robo) { oilSpray(e, ang); AudioSys.sfx('clank'); } if (e.state === 'idle') e.state = 'hunt';
     return false;
   }
   kill(e, ang, how, byPlayer); return true;
@@ -3227,7 +3432,7 @@ function updatePlayer(dt) {
 
 function seesPlayer(e, d, toP) {
   if (!player.alive || phaseTimer < startGrace() || player.tied) return false;
-  if (d > ((e.dog || e.sense) && e.state !== 'idle' ? 230 : ez(180, 165))) return false;
+  if (d > ((e.dog || e.sense) && e.state !== 'idle' ? 230 : tacOn && e.state !== 'idle' && ARMY.has(e.kind) ? ez(300, 265) : ez(180, 165))) return false;
   // close range: footsteps / breathing — noticed from any side. Dogs sense you much further; once they are after you they see all around.
   const near = e.dog ? (player.moving ? 120 : 70) : e.sense ? (player.moving ? 90 : 50) : (player.moving ? 42 : 24);
   if (d > near && !(e.dog && e.state !== 'idle')) {
@@ -3425,6 +3630,7 @@ function updateEnemies(dt) {
       continue;
     }
     if (e.state === 'idle') { if (!listening) idleAI(e, dt); continue; }
+    if ((!tgt || tgt === p) && soldierAI(e, dt, tgt === p, dP, toP)) continue;
     if (reloading(e, dt, tg, d)) { if (e.state === 'hunt' && p.alive && d > 150) followFlow(e, 45 * dt); continue; }
     if (e.state === 'alert') {
       e.ang = turnTo(e.ang, toT, dt * 10);
@@ -3455,10 +3661,7 @@ function updateEnemies(dt) {
         if (!buddy && e.cd <= 0 && Math.abs(angDiff(e.ang, toT)) < 0.25 && d < w.range + 20) {
           if (e.ammo <= 0) { startReload(e); continue; }
           if (L.weapon && rocketInLine(e.x, e.y, e.ang)) { if (!tryMove(e, toT + Math.PI / 2 * e.flank, 70 * dt)) e.flank = -e.flank; else e.walk += 70 * dt * 0.16; continue; }   // he knows what lies there
-          enemyShot(e); if (w.burst) { if (e.burst <= 0) e.burst = randi(w.burst[0], w.burst[1]) * (e.dual ? 2 : 1); e.burst--; e.cd = (e.dual && e.burst > 0 ? 0.5 : 1) * e.burst > 0 ? rand(w.ecd[0], w.ecd[1]) : rand(w.pause[0], w.pause[1]); }
-          else e.cd = rand(w.ecd[0], w.ecd[1]);
-          if (!hard && !(e.burst > 0)) e.cd *= 1.4;
-          if (e.ammo <= 0) startReload(e);
+          pullTrigger(e, w);
         }
       }
     } else if (e.state === 'hunt' && p.alive) followFlow(e, (HEAR[e.kind] ? e.speed * 0.88 : 70) * dt);
@@ -3569,6 +3772,7 @@ function updateBullets(dt) {
     for (let s = 0; s < steps && b.life > 0; s++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
       const tix = Math.floor(b.x / T) + Math.floor(b.y / T) * mw;
+      if ((vodka.length || spills.length) && bulletVodka(b)) { b.life = 0; break; }
       if (opaqueAt(b.x, b.y)) {
         if (isWall(Math.floor(b.x / T), Math.floor(b.y / T))) { if (hitWeak(Math.floor(b.x / T), Math.floor(b.y / T), 1, b.vx, b.vy, b.isPlayer)) { b.life = 0; break; } if (punchWall(b)) continue; }
         atkNow = b.atk || null; const pr = propAt(b.x, b.y); if (pr && pr.type === 'majka') motherHit(b.x, b.y, Math.atan2(b.vy, b.vx), shotDmg(b.w) * (b.isPlayer ? 1 : 0.25), true); else if (pr) propHit(pr, b.x, b.y, Math.atan2(b.vy, b.vx), false);
@@ -3581,7 +3785,7 @@ function updateBullets(dt) {
         b.lt = tix; const pr = propAt(b.x, b.y);
         if (pr && PROPS[pr.type].block === 1 && (/^(alienjar|pump|panel|feeder|gasbarrel|acidvat|embrion)$/.test(pr.type) || Math.random() < 0.5)) propHit(pr, b.x, b.y, ang, false);
       }
-      for (const e of enemies) if (e.alive && e !== b.shooter && !hidden(e) && !(b.pierce && b.pierce.has(e)) && (dist(b.x, b.y, e.x, e.y) < e.r + 1 || e.kind === 'kentaur' && e.hx !== undefined && dist(b.x, b.y, e.hx, e.hy) < 9)) { if (blocked(e, ang)) { b.life = 0; break; } if (b.shooter && b.shooter.faction && b.shooter.faction !== e.faction) startWar(e.x, e.y, 260); hurt(e, ang, b.pierce ? 'harpoon' : 'gun', b.isPlayer, b.w); if (b.pierce) b.pierce.add(e); else b.life = 0; break; }
+      for (const e of enemies) if (e.alive && e !== b.shooter && !hidden(e) && !(b.pierce && b.pierce.has(e)) && (dist(b.x, b.y, e.x, e.y) < e.r + 1 || e.kind === 'kentaur' && e.hx !== undefined && dist(b.x, b.y, e.hx, e.hy) < 9)) { if (blocked(e, ang)) { b.life = 0; break; } if (e.duck && b.shooter && dist(b.shooter.x, b.shooter.y, e.x, e.y) > 58 && lowCover(e.x, e.y, b.shooter.x, b.shooter.y)) { const d = dist(b.shooter.x, b.shooter.y, e.x, e.y), X = e.x + (b.shooter.x - e.x) / d * 12, Y = e.y + (b.shooter.y - e.y) / d * 12, pr = propAt(X, Y); if (pr) propHit(pr, X, Y, ang, false); b.life = 0; break; } if (b.shooter && b.shooter.faction && b.shooter.faction !== e.faction) startWar(e.x, e.y, 260); hurt(e, ang, b.pierce ? 'harpoon' : 'gun', b.isPlayer, b.w); if (b.pierce) b.pierce.add(e); else b.life = 0; break; }
       if (b.life > 0 && !b.isPlayer && !b.shooter.vip && player.alive && dist(b.x, b.y, player.x, player.y) < player.r) { if (shotPlayer(b, ang)) b.life = 0; }
       if (b.life > 0) for (const n of npcs) if (n.alive && !(n.vip && b.shooter && b.shooter.boss) && dist(b.x, b.y, n.x, n.y) < n.r + 0.5) { killNpc(n, ang, b.isPlayer); b.life = 0; break; }
     }
@@ -3755,8 +3959,8 @@ function update(dt) {
   comboTimer -= dt; noteTimer -= dt;
   updatePlayer(dt);
   flowTimer -= dt; if (flowTimer <= 0) { computeFlow(); flowTimer = 0.2; }
-  updateEnemies(dt); updateNpcs(dt); crowd(); crowd();
-  if (player.alive) trackFeet(player); for (const e of enemies) if (e.alive && !e.dog) trackFeet(e); for (const n of npcs) if (n.alive && n.human) trackFeet(n); updateBullets(dt); updateThrows(dt); updateFlung(dt); updateRocket(dt); updateHazards(dt); updateGear(dt); updateBlasts(dt); updateFuel(dt); runBelts(dt); updatePools(dt); updateItems(dt); bossHelp(dt); updateTrain(dt); updateParticles(dt); updateDebris(dt); updateCorpses(dt); updateWorldFx(dt); if (redFlash > 0) redFlash -= dt;
+  armyClock(dt); updateEnemies(dt); updateNpcs(dt); crowd(); crowd();
+  if (player.alive) trackFeet(player); for (const e of enemies) if (e.alive && !e.dog) trackFeet(e); for (const n of npcs) if (n.alive && n.human) trackFeet(n); updateBullets(dt); updateThrows(dt); updateFlung(dt); updateVodka(dt); updateRocket(dt); updateHazards(dt); updateGear(dt); updateBlasts(dt); updateFuel(dt); runBelts(dt); updatePools(dt); updateItems(dt); bossHelp(dt); updateTrain(dt); updateParticles(dt); updateDebris(dt); updateCorpses(dt); updateWorldFx(dt); if (redFlash > 0) redFlash -= dt;
   if (player.alive) {
     const [lx, ly] = lookLead(), tx = player.x + lx, ty = player.y + ly;
     const k = Math.min(1, dt * 8); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
@@ -3892,6 +4096,7 @@ function drawActor(a, pal, wk, dead, scale) {
   ctx.rotate(ang);
   if (scale && scale !== 1) ctx.scale(scale, scale);
   if (!dead && a.sink > 0) { const k = 1 - 0.3 * a.sink; ctx.scale(k, k); }
+  if (!dead && a.duck) ctx.scale(0.84, 0.88);
   if (!dead && a.hop) ctx.scale(1 + a.hop, 1 + a.hop);
   if (!dead && a.leap) {
     const l = a.leap, S = LEAPS[a.kind];
@@ -3926,7 +4131,8 @@ function drawActor(a, pal, wk, dead, scale) {
   }
   const bl = Math.min(4, Math.floor(a.blood || 0));
   ctx.drawImage(getSprite(a.burnt ? burntPal(pal) : pal, wk, a.burnt ? 0 : bl, !dead && (WEAP[wk] && wk === a.weapon || wk === 'aps2') ? wbOf(a) : 0), -16, -16, 32, 32);
-  if (!dead && a.trick && a.trick.ph === 'wind') { const k = TRICKS[a.kind].k, t = { fan: 'tin', lob: 'jar', hurl: 'stool' }[k]; if (k === 'vodka') { ctx.save(); if (a.trick.t < 0.35) ctx.translate(6.5, 0); else ctx.translate(8, 5); drawWeaponShape('molotov'); ctx.restore(); } if (t) { ctx.save(); ctx.translate(k === 'hurl' ? 6 : 6, k === 'hurl' ? 0 : 5); flungShape(t); if (k === 'fan') { ctx.translate(0, 2); ctx.rotate(0.3); flungShape(t); } ctx.restore(); } }   // what he is about to throw
+  if (!dead && a.trick && a.trick.ph === 'wind') { const k = TRICKS[a.kind].k, t = { fan: 'tin', lob: 'jar', hurl: 'stool' }[k]; if (t) { ctx.save(); ctx.translate(k === 'hurl' ? 6 : 6, k === 'hurl' ? 0 : 5); flungShape(t); if (k === 'fan') { ctx.translate(0, 2); ctx.rotate(0.3); flungShape(t); } ctx.restore(); } }   // what he is about to throw
+  if (!dead && a.bottle) { for (const [x, y, w, h, c] of [[-2, -7.5, 5, 3, '#15121a'], [-1.5, -7, 4, 2, sh(pal.j, -12)], [2.5, -8, 2.5, 3, '#15121a'], [3, -7.5, 1.5, 2, pal.skin]]) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); } ctx.save(); ctx.translate(5, -8); ctx.rotate(Math.PI / 2); bottleArt(0, 0); ctx.restore(); }   // in the free hand, held out to the side
   if (!dead && a.stomp && STOMPS[a.stomp.kind].pose === 'plunge') drawPlunge(a.stomp);
   if (wk === 'tied') { ctx.fillStyle = '#b8945a'; ctx.fillRect(-2, -7, 1, 15); ctx.fillRect(1, -7, 1, 15); ctx.fillRect(-4, -1, 2, 3); }
   if (a.flash > 0) { const fx = (WEAP[wk] && WEAP[wk].len) || 10; const fy = wk === 'aps2' ? (a.hand ? 3 : -3) : /^(pm|pistol|tt|aps|ray|zipgun|nailgun)$/.test(wk) ? 1 : 3; ctx.fillStyle = '#ff9a30'; ctx.fillRect(fx, fy - 2, 4, 4); ctx.fillStyle = '#ffe680'; ctx.fillRect(fx, fy - 1, 3, 2); ctx.fillStyle = '#fff'; ctx.fillRect(fx, fy - 0.5, 2, 1); }
@@ -4153,7 +4359,7 @@ function render() {
   if (track) drawTrack();
   const vis = o => { const m = o.boss ? 80 : 24; return o.x > view.x - m && o.x < view.x + W + m && o.y > view.y - m && o.y < view.y + H + m; };
   for (const c of corpses) if (vis(c)) { if (c.part !== undefined) drawPart(c); else if (c.hydra) drawHydra(c, true); else if (c.big) drawBig(c, true); else if (c.animal) drawAnimal({ kind: c.animal, x: c.x, y: c.y, ang: c.ang }, true); else drawActor(c, c.pal, c.head ? 'headonly' : 'dead' + (c.v || 0) + (c.nohead ? 'x' : c.crush ? 'c' : c.eyes ? 'e' : c.loll ? 't' : ''), true, c.scale); if (c.cut || c.pin || c.hole) drawWound(c);  if (c.sink > 0) drawSunk(c); }
-  drawGear(vis);
+  drawGear(vis); drawVodka();
   for (const q of pools) drawPool(q);
   for (const b of blasts) if (vis(b.c)) {   // about to blow
     const u = b.t / b.fuse, grow = MAGMA_R * Math.min(1, u * 1.35 + 0.12), core = 3 + 6 * u;   // burning gas runs out over everything the blast will reach
@@ -4182,7 +4388,7 @@ function render() {
     else if (e.dog) drawAnimal({ kind: 'rott', x: e.x, y: e.y, ang: e.ang, walk: e.walk, state: e.state, atk: e.atk, atkT: e.atkT, leap: e.leap, dog: true }, false), e.sink > 0.04 && drawSink(e);
     else if (e.job && e.job.act) drawResting(e);
     else if (e.reload > 0) drawReload(e);
-    else drawActor(e, e.pal, e.kind === 'kapetan' ? (e.groggy > 0 || e.bs && e.bs.k !== 'volley' ? 'claw' : 'harpoon') : e.dual && e.weapon === 'aps' ? 'aps2' : e.weapon || 'none', false, e.scale);
+    else drawActor(e, e.pal, e.kind === 'kapetan' ? (e.groggy > 0 || e.bs && e.bs.k !== 'volley' ? 'claw' : 'harpoon') : e.tac && e.tac.m === 'nade' ? 'grenade' : e.tac && e.tac.m === 'grab' ? 'grab' : e.bottle ? 'aps' : e.dual && e.weapon === 'aps' ? 'aps2' : e.weapon || 'none', false, e.scale);
     if (e.scared > 0 && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ffd040'; const X = sn(e.x), Y = sn(e.y) - 12; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
   }
   drawHazards();
@@ -4228,7 +4434,7 @@ function drawTitle() {
   ctx.fillStyle = 'rgba(5,4,8,0.8)'; ctx.fillRect(0, 0, W, H);
   const cur = menuItems[menuSel];
   if (menuPage === 'main') {
-    PX.logo(ctx, W / 2, 14); PX.text(ctx, 'grad N. · jesen 1997', W / 2, 61, { a: 0, c: '#a8a098' });
+    PX.logo(ctx, W / 2, 14); PX.text(ctx, 'Novi Grad · jesen 1997', W / 2, 61, { a: 0, c: '#a8a098' });
     [['WASD', 'MOVE', 'MOUSE', 'AIM'], ['LMB', 'ATTACK / SHOOT', 'RMB', 'THROW / PICK UP'], ['F', 'BASH', 'E', 'SWAP WEAPON'], ['R', 'RESTART', 'M', 'MUSIC'], ['ESC', 'MENU', 'SHIFT', 'LOOK AROUND']].forEach((r, i) => { const y = 73 + i * 9; r.forEach((s, k) => PX.text(ctx, s, [92, 98, 200, 206][k], y, { a: k % 2 ? -1 : 1, flat: true, c: k % 2 ? '#a09890' : '#e8c060' })); });
     menuItems.forEach((b, i) => { const on = i === menuSel; if (on) { ctx.fillStyle = 'rgba(150,20,28,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h - 1); PX.text(ctx, '▶', b.x + 2, b.y + 4, { c: '#ff4050' }); } PX.text(ctx, b.t, W / 2, b.y + 4, { a: 0, c: on ? '#ffffff' : b.c || '#ffd860' }); });
     return;
@@ -4278,8 +4484,8 @@ function frame(now) {
 loadSection(0, 0, { weapon: 'knife', ammo: 0 }); toTitle();
 requestAnimationFrame(frame);
 
-window.__game = { get hard() { return hard; }, set hard(v) { hard = v; }, killPlayer, solid, hold(v) { mouse.down = v; }, get riot() { return { riotOn, phaseTimer, vip, traps }; }, mkEnemy, killNpc, gear: () => ({ weak, hazards, gates, levers, traps, vip, globs, fuel, bombs }), pull: l => pullLever(l), groundAt, getSprite, lookFor, PAL,
-  get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires, liveProps, emitters, blasts, pools, bullets, corpses, flung }; }, get view() { return view; }, explode, propHit, isWall, bodyIn, layDown,
+window.__game = { get hard() { return hard; }, set hard(v) { hard = v; }, killPlayer, solid, opaque, hold(v) { mouse.down = v; }, get riot() { return { riotOn, phaseTimer, vip, traps }; }, mkEnemy, killNpc, gear: () => ({ weak, hazards, gates, levers, traps, vip, globs, fuel, bombs }), pull: l => pullLever(l), groundAt, getSprite, lookFor, PAL,
+  get state() { return { phase, levelIdx, sectionIdx, score, player, enemies, npcs, items, L, cleared, throws, fires, liveProps, emitters, blasts, pools, bullets, corpses, flung, vodka, spills }; }, get view() { return view; }, explode, propHit, isWall, bodyIn, layDown,
   goto(li, si) { tiedDone = true; loadSection(li, si, { weapon: 'knife', ammo: 0 }); },
   step(n, input) { for (let i = 0; i < n; i++) { if (input) input(i); if (hitstop > 0) hitstop -= 1 / 60; else update(1 / 60); } render(); drawUI(n / 60); }, get ui() { return { menuItems, menuSel, menuPage, paused, pauseSel, bannerT, msg }; },
   give(w, ammo) { player.weapon = w; player.ammo = ammo; },
