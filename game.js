@@ -779,9 +779,36 @@ function armyClock(dt) {
   if (dist(player.x, player.y, camp.x, camp.y) > 34) { camp.x = player.x; camp.y = player.y; camp.t = 0; } else camp.t += dt;
 }
 function plateHit(e, ang) {   // clank, sparks, a step back; he knows now where it came from
-  e.plate--; e.stun = Math.max(e.stun, 0.03); AudioSys.sfx('clank'); AudioSys.sfx('thud'); moveActor(e, Math.cos(ang) * 3, Math.sin(ang) * 3);
+  e.plate -= wallShot ? 0.5 : 1; e.stun = Math.max(e.stun, 0.03); AudioSys.sfx('clank'); AudioSys.sfx('thud'); moveActor(e, Math.cos(ang) * 3, Math.sin(ang) * 3);
   for (let k = 0; k < 12; k++) { const a = ang + Math.PI + rand(-1.1, 1.1), v = rand(40, 170); particles.push({ x: e.x - Math.cos(ang) * 4, y: e.y - Math.sin(ang) * 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.06, 0.24), col: ['#ffe080', '#ffffff', '#8a8c78'][k % 3], decal: k % 6 === 5, size: 1 }); }
-  if (e.state === 'idle') e.state = 'hunt'; if (e.tac && !/^(fight|think)$/.test(e.tac.m)) e.tac.m = 'think';
+  if (e.state === 'idle') e.state = 'hunt'; if (e.tac && !BUSY.test(e.tac.m)) e.tac.m = 'think';
+}
+// Fire through a wall. Whoever stands in that line does not wait for the next round: he throws himself aside, then answers
+// through the same wall, comes round through the corridor, or leaves for a place with more than one wall in between.
+let wallShot = false;
+const BUSY = /^(fight|think|dive|blind|storm)$/;
+function thinWay(x, y, tx, ty) {   // exactly one wall on the way, thin enough for a rifle
+  const d = dist(x, y, tx, ty), n = Math.ceil(d / 3); let walls = 0, len = 0, on = false;
+  for (let i = 1; i < n; i++) { const X = x + (tx - x) * i / n, Y = y + (ty - y) * i / n; if (isWall(Math.floor(X / T), Math.floor(Y / T))) { if (!on) walls++; on = true; len += d / n; } else { on = false; if (opaqueAt(X, Y)) return false; } }
+  return walls === 1 && len < 34;
+}
+function wallAlarm(b) {
+  if (!tacOn || !b.isPlayer) return; const v = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / v, uy = b.vy / v, p = player;
+  for (const e of enemies) {
+    if (!e.alive || !ARMY.has(e.kind) || !e.weapon || e.down > 0) continue; const rx = e.x - b.x, ry = e.y - b.y, along = rx * ux + ry * uy, side = rx * uy - ry * ux;
+    const inLine = along > -4 && along < 95 && Math.abs(side) < 22; if (!inLine && Math.hypot(rx, ry) > 74 || los(e.x, e.y, p.x, p.y)) continue;
+    const s = e.tac ||= { m: 'think', t: 0, n: 0 }; if (e.state === 'idle') { e.state = 'hunt'; e.look = e.ang; }
+    s.src = { x: p.x, y: p.y }; s.hot = time; if (/^(dive|blind|storm|grab|toss)$/.test(s.m) || time < (s.calm || 0)) continue;
+    s.m = 'dive'; s.t = inLine ? 0.3 : 0.02; s.wait = inLine ? ez(0.04, 0.1) : ez(0.15, 0.3); s.calm = time + 1.2; e.room = undefined; e.home = null;   // this post is lost
+    const n = Math.atan2(uy, ux) + Math.PI / 2, room = a => { let k = 0; while (k < 40 && !solidAt(e.x + Math.cos(a) * (k + 6), e.y + Math.sin(a) * (k + 6))) k += 4; return k; }, q = -Math.sign(side) || 1, A = n + (q > 0 ? 0 : Math.PI), B = A + Math.PI;   // the side he already stands on, unless there is no room
+    s.away = room(A) >= 12 || room(A) >= room(B) ? A : B; AudioSys.sfx('shout');
+  }
+}
+function afterDive(e, s) {
+  const mates = m => enemies.some(o => o !== e && o.alive && o.tac && o.tac.m === m && dist(o.x, o.y, e.x, e.y) < 90), w = WEAP[e.weapon], can = w.gun && (w.pen || 0) >= 0.3 && !(e.reload > 0) && e.ammo > 0 && thinWay(e.x, e.y, s.src.x, s.src.y);
+  const storming = enemies.filter(o => o.alive && o.tac && o.tac.m === 'storm').length;
+  if (can && (!mates('blind') || Math.random() < 0.55)) { s.m = 'blind'; s.t = 1.6; s.n = 2; e.burst = 0; e.cd = 0; }
+  else if (storming < ez(3, 2) && Math.random() < 0.75) { s.m = 'storm'; s.t = 5; } else s.m = 'think';
 }
 const tileX = i => (i % mw) * T + 8, tileY = i => ((i / mw) | 0) * T + 8, tileAt = o => Math.floor(o.x / T) + Math.floor(o.y / T) * mw;
 const narrow = (x, y) => isWall(x - 1, y) && isWall(x + 1, y) || isWall(x, y - 1) && isWall(x, y + 1);   // a doorway
@@ -811,8 +838,8 @@ function findCover(e) {
   walkOut(e, 11, (j, x, y) => (!inside || e.home.has(j)) && dist(tileX(j), tileY(j), p.x, p.y) > 40 && !(fires.length && fireDanger(tileX(j), tileY(j)) > 0), (i, n, way) => {
     const x = tileX(i), y = tileY(i), dP = dist(x, y, p.x, p.y), seen = los(x, y, p.x, p.y), low = seen && dP > 75 && lowCover(x, y, p.x, p.y);
     if (seen && !low || narrow(i % mw, (i / mw) | 0) || groundAt(x, y) === 'x' || fires.length && fireDanger(x, y) > 0) return false;
-    const w = low ? null : watchFrom(x, y), open = w ? dist(x, y, w.x, w.y) : 50;   // the shorter the view, the later the hero sees him
-    let v = n * 7 + Math.max(0, open - 34) * 0.55 + (low ? 26 : 0) + (dP < 75 ? 30 : 0) - (e.home && e.home.has(i) ? 30 : 0);
+    const hot = e.tac && e.tac.hot !== undefined && time - e.tac.hot < 8 && thinWay(x, y, p.x, p.y), w = low ? null : watchFrom(x, y), open = w ? dist(x, y, w.x, w.y) : 50;   // the shorter the view, the later the hero sees him
+    let v = n * 7 + Math.max(0, open - 34) * 0.55 + (low ? 26 : 0) + (dP < 75 ? 30 : 0) + (hot ? 90 : 0) - (e.home && e.home.has(i) ? 30 : 0);
     for (const o of enemies) if (o !== e && o.alive) { const c = o.tac && o.tac.spot || o, d = dist(c.x, c.y, x, y); v += d < 13 ? 300 : d < 44 ? 16 : 0; }
     if (v < bv) { bv = v; best = { x, y, low, path: way(i) }; } return false;
   });
@@ -852,11 +879,25 @@ function soldierAI(e, dt, sees, d, toP) {   // true: he has used his turn. false
   const s = e.tac ||= { m: 'think', t: 0, n: 0 }, gun = !!WEAP[e.weapon].gun; e.duck = false; s.t -= dt;
   if (sees && d < (gun ? 58 : 85) && !/^(grab|toss)$/.test(s.m)) { if (/^(hold|peek|fight)$/.test(s.m)) e.react = Math.min(e.react, ez(0.08, 0.22)); s.m = 'near'; return false; }   // he was waiting for exactly this
   if (!sees && d < (gun ? 34 : 50) && flow && flow[tileAt(e)] >= 0 && flow[tileAt(e)] < 100 && !(e.reload > 0)) { s.m = 'near'; return false; }   // one step round the corner: now or never
-  if (e.reload > 0) { e.reload -= dt; if (e.reload <= 0) { e.ammo = WEAP[e.weapon].mag * (e.dual ? 2 : 1); e.cd = 0.2; AudioSys.sfx('click'); } else if (/^(fight|peek|open)$/.test(s.m)) s.m = 'think'; }
+  if (e.reload > 0) { e.reload -= dt; if (e.reload <= 0) { e.ammo = WEAP[e.weapon].mag * (e.dual ? 2 : 1); e.cd = 0.2; AudioSys.sfx('click'); } else if (/^(fight|peek|open|blind)$/.test(s.m)) s.m = 'think'; }
   if (fires.length && s.spot && fireDanger(s.spot.x, s.spot.y) > 0 && /^(hold|go)$/.test(s.m)) s.m = 'think';
   const face = (a, v = 8) => { e.ang = turnTo(e.ang, a, dt * v); }, fight = n => { s.m = 'fight'; s.n = n; s.t = 2.6; };
   if (sees && gun && /^(hold|fight|open)$/.test(s.m) && nadeOrBottle(e, s, d)) return true;
+  if (sees && gun && !(e.reload > 0) && /^(dive|blind|storm)$/.test(s.m)) { e.react = Math.min(e.react, ez(0.1, 0.28)); fight(2); return true; }
   switch (s.m) {
+    case 'dive': {
+      if ((s.wait -= dt) > 0) return true; if (!tryMove(e, s.away, 150 * dt)) s.t = Math.min(s.t, 0.08); else e.walk += 150 * dt * 0.16; face(Math.atan2(s.src.y - e.y, s.src.x - e.x), 12);
+      if (s.t <= 0) afterDive(e, s); return true;
+    }
+    case 'blind': {   // back through the same wall, at the place the shots came from
+      const q = s.src, a = Math.atan2(q.y - e.y, q.x - e.x); face(a, 14); if (s.t <= 0 || !thinWay(e.x, e.y, q.x, q.y)) { s.m = Math.random() < 0.6 ? 'storm' : 'think'; s.t = 5; return true; }
+      if (e.cd > 0 || Math.abs(angDiff(e.ang, a)) > 0.12) return true; if (e.ammo <= 0) { startReload(e); s.m = 'think'; return true; }
+      if (allyInLine(e, q, dist(e.x, e.y, q.x, q.y), 6) || L.weapon && rocketInLine(e.x, e.y, e.ang)) { s.m = 'storm'; s.t = 5; return true; }
+      pullTrigger(e, WEAP[e.weapon]); bullets[bullets.length - 1].pen = 0.75; if (!(e.burst > 0) && --s.n <= 0) { s.m = Math.random() < 0.6 ? 'storm' : 'think'; s.t = 5; } return true;
+    }
+    case 'storm': {   // round through the corridor, gun first
+      if (e.reload > 0) return true; if (s.t <= 0) { s.m = 'think'; return true; } followFlow(e, e.speed * 1.1 * dt); return true;
+    }
     case 'think': {
       if (sees) face(toP); if (thinks >= 2) return true; thinks++;
       const c = findCover(e); if (c) { s.spot = c; s.path = c.path; s.m = 'go'; } else { s.spot = null; s.m = 'open'; s.t = rand(0.9, 1.6); } return true;
@@ -2912,7 +2953,7 @@ function hurt(e, ang, how, byPlayer, shot) {
   if (how !== 'boom' && how !== 'fire' && e.hp > 1) {
     if (e.kind === 'hidra') { e.hp--; e.stun = 0.25; oilSpray(e, ang); oilSpray(e, ang + 0.6); AudioSys.sfx('clank'); AudioSys.sfx('steam'); return false; }
     e.hp--; e.stun = e.robo ? 0.05 : 0.25; e.blood = (e.blood || 0) + 1.3; bloodSplat(e.x, e.y, ang, 0.7); gibs(e.x, e.y, ang, 3); emitters.push({ type: 'spurt', x: e.x, y: e.y, ang: ang, t: 0, ttl: 0.4, age: 0 }); moveActor(e, Math.cos(ang) * 4, Math.sin(ang) * 4);
-    if (e.tac) e.tac.m = 'think'; AudioSys.sfx('punch'); if (e.robo) { oilSpray(e, ang); AudioSys.sfx('clank'); } if (e.state === 'idle') e.state = 'hunt';
+    if (e.tac && !BUSY.test(e.tac.m)) e.tac.m = 'think'; AudioSys.sfx('punch'); if (e.robo) { oilSpray(e, ang); AudioSys.sfx('clank'); } if (e.state === 'idle') e.state = 'hunt';
     return false;
   }
   kill(e, ang, how, byPlayer); return true;
@@ -3745,7 +3786,7 @@ function actFx(n) {
 // a bullet meets a wall: with some luck (by calibre and thickness) it comes out the other side
 function punchWall(b) {
   const v = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / v, uy = b.vy / v;
-  wallHole(b.x, b.y, false);
+  wallHole(b.x, b.y, false); wallAlarm(b);
   for (let k = 0; k < 6; k++) particles.push({ x: b.x - ux * 3, y: b.y - uy * 3, vx: -ux * rand(20, 70) + rand(-35, 35), vy: -uy * rand(20, 70) + rand(-35, 35), life: rand(0.15, 0.4), col: ['#b8b0a4', '#8a8278', '#d8d0c4'][k % 3], decal: k < 2, size: 1 });
   if (b.through || !b.pen) return false;
   b.through = true;
@@ -3785,7 +3826,7 @@ function updateBullets(dt) {
         b.lt = tix; const pr = propAt(b.x, b.y);
         if (pr && PROPS[pr.type].block === 1 && (/^(alienjar|pump|panel|feeder|gasbarrel|acidvat|embrion)$/.test(pr.type) || Math.random() < 0.5)) propHit(pr, b.x, b.y, ang, false);
       }
-      for (const e of enemies) if (e.alive && e !== b.shooter && !hidden(e) && !(b.pierce && b.pierce.has(e)) && (dist(b.x, b.y, e.x, e.y) < e.r + 1 || e.kind === 'kentaur' && e.hx !== undefined && dist(b.x, b.y, e.hx, e.hy) < 9)) { if (blocked(e, ang)) { b.life = 0; break; } if (e.duck && b.shooter && dist(b.shooter.x, b.shooter.y, e.x, e.y) > 58 && lowCover(e.x, e.y, b.shooter.x, b.shooter.y)) { const d = dist(b.shooter.x, b.shooter.y, e.x, e.y), X = e.x + (b.shooter.x - e.x) / d * 12, Y = e.y + (b.shooter.y - e.y) / d * 12, pr = propAt(X, Y); if (pr) propHit(pr, X, Y, ang, false); b.life = 0; break; } if (b.shooter && b.shooter.faction && b.shooter.faction !== e.faction) startWar(e.x, e.y, 260); hurt(e, ang, b.pierce ? 'harpoon' : 'gun', b.isPlayer, b.w); if (b.pierce) b.pierce.add(e); else b.life = 0; break; }
+      for (const e of enemies) if (e.alive && e !== b.shooter && !hidden(e) && !(b.pierce && b.pierce.has(e)) && (dist(b.x, b.y, e.x, e.y) < e.r + 1 || e.kind === 'kentaur' && e.hx !== undefined && dist(b.x, b.y, e.hx, e.hy) < 9)) { if (blocked(e, ang)) { b.life = 0; break; } if (e.duck && b.shooter && dist(b.shooter.x, b.shooter.y, e.x, e.y) > 58 && lowCover(e.x, e.y, b.shooter.x, b.shooter.y)) { const d = dist(b.shooter.x, b.shooter.y, e.x, e.y), X = e.x + (b.shooter.x - e.x) / d * 12, Y = e.y + (b.shooter.y - e.y) / d * 12, pr = propAt(X, Y); if (pr) propHit(pr, X, Y, ang, false); b.life = 0; break; } if (b.shooter && b.shooter.faction && b.shooter.faction !== e.faction) startWar(e.x, e.y, 260); wallShot = !!b.through; hurt(e, ang, b.pierce ? 'harpoon' : 'gun', b.isPlayer, b.w); wallShot = false; if (b.pierce) b.pierce.add(e); else b.life = 0; break; }
       if (b.life > 0 && !b.isPlayer && !b.shooter.vip && player.alive && dist(b.x, b.y, player.x, player.y) < player.r) { if (shotPlayer(b, ang)) b.life = 0; }
       if (b.life > 0) for (const n of npcs) if (n.alive && !(n.vip && b.shooter && b.shooter.boss) && dist(b.x, b.y, n.x, n.y) < n.r + 0.5) { killNpc(n, ang, b.isPlayer); b.life = 0; break; }
     }
