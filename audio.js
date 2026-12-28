@@ -7,9 +7,10 @@ function melGrid(src) { const g = new Array(128).fill(null); let s = 0; for (con
 // Original dark techno / darkwave themes. 28 bars — 4 bars kick+bass, then hats/clap/pad,
 // then the cold arpeggio, then the lead (16 bars); loops bars 4..27.
 // prog: [root midi, minor?] per bar (4-bar cycle). mel: [midi, length in eighths], 128 eighths, midi 0 = rest.
+// mix (optional, made with editor.html): { part: { vol, cut, q, rel = multipliers; echo, verb = added; wave } }, part = the names set in this.part
 const SONGS = [
   { // "Devetina" — A phrygian/harmonic minor, 126 bpm, 16th grid, own arrangement (see playDevetina)
-    name: 'Devetina', bpm: 126, div: 4, custom: true,
+    name: 'Devetina', bpm: 126, div: 4, custom: true, arp: [0, 2, 1, 0, 2, 3, 1, 2],
     // 8-bar cycle: Am Am Bb Am Dm Dm Bb E — flat-two (Bb) and the harmonic-minor E keep it sinister
     prog: [[33, 1], [33, 1], [34, 0], [33, 1], [26, 1], [26, 1], [34, 0], [28, 0]],
     // rolling offbeat bass, 16ths: null = kick hole
@@ -28,7 +29,7 @@ const SONGS = [
       [69, 2], [70, 2], [72, 4], [74, 4], [72, 2], [70, 2], [69, 8], [67, 4], [65, 4], [64, 4], [61, 4], [0, 24]]),
   },
   { // "Podrum" — E phrygian, 132 bpm, hard stabbing riff: Em Em F Em Em Em C B
-    name: 'Podrum', bpm: 132, div: 4, custom: true,
+    name: 'Podrum', bpm: 132, div: 4, custom: true, arp: [0, 2, 1, 0, 2, 3, 1, 2],
     prog: [[28, 1], [28, 1], [29, 0], [28, 1], [28, 1], [28, 1], [24, 0], [35, 0]],
     bass: [null, 0, 12, 0, null, 12, 0, 12, null, 0, 12, 0, null, 1, 12, 0],
     hook: seq16([[52, 2], [0, 2], [52, 2], [55, 2], [0, 2], [53, 2], [52, 4],
@@ -42,7 +43,7 @@ const SONGS = [
     slow: seq16([[59, 32], [57, 16], [55, 16], [55, 32], [55, 16], [54, 16]]),
   },
   { // "Hladno" — D minor, 116 bpm, slow and cold: Dm Dm Eb Dm Gm Gm A A
-    name: 'Hladno', bpm: 116, div: 4, custom: true,
+    name: 'Hladno', bpm: 116, div: 4, custom: true, arp: [0, 2, 1, 0, 2, 3, 1, 2],
     prog: [[26, 1], [26, 1], [27, 0], [26, 1], [31, 1], [31, 1], [33, 0], [33, 0]],
     bass: [null, 0, 0, 0, null, 0, 12, 0, null, 0, 0, 0, null, 12, 0, 1],
     hook: seq16([[62, 8], [65, 4], [63, 4], [62, 12], [57, 4], [63, 6], [67, 2], [70, 4], [69, 4], [65, 8], [62, 8],
@@ -149,6 +150,9 @@ function pulseWave(c, duty) {
 
 const AudioSys = {
   ctx: null, playing: false, musicOn: true, song: SONGS[0],
+  part: null, mute: null,   // instrument being scheduled now (null = sound effect), Set of silent ones (editor only)
+  mixOf() { return this.part && this.song.mix && this.song.mix[this.part] || null; },
+  lvl() { if (this.part && this.mute && this.mute.has(this.part)) return 0; const k = this.mixOf(); return k && k.vol !== undefined ? k.vol : 1; },
   setSong(i) {
     const sg = SONGS[i] || SONGS[0]; if (sg === this.song) return;
     this.song = sg; this.step = 0;
@@ -203,6 +207,8 @@ const AudioSys = {
     this.p12 = pulseWave(c, 0.125); this.p25 = pulseWave(c, 0.25);
   },
   tone(wave, f, t, dur, vol, dest, slide, sustain) {
+    vol *= this.lvl(); if (!vol) return;
+    const k = this.mixOf(); if (k && k.wave) wave = k.wave;
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
     if (typeof wave === 'string') o.type = wave; else o.setPeriodicWave(wave);
     o.frequency.setValueAtTime(f, t);
@@ -214,6 +220,7 @@ const AudioSys = {
     o.connect(g); g.connect(dest || this.sfxG); o.start(t); o.stop(t + dur + 0.05);
   },
   noise(t, dur, vol, ftype, freq, dest, q) {
+    vol *= this.lvl(); if (!vol) return;
     const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noiseBuf; f.type = ftype; f.frequency.value = freq; if (q) f.Q.value = q;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -227,13 +234,14 @@ const AudioSys = {
     this.timer = setInterval(() => this.sched(), 25);
   },
   sched() {
-    while (this.next < this.ctx.currentTime + 0.15) { const S = this.song, e8 = 60 / S.bpm / (S.div || 2); if (S.wave) this.playWave(this.step, this.next, e8); else if (S.custom) this.playDevetina(this.step, this.next, e8); else this.playStep(this.step, this.next, e8); this.next += e8; this.step++; }
+    while (this.next < this.ctx.currentTime + 0.15) { const S = this.song, e8 = 60 / S.bpm / (S.div || 2); if (S.wave) this.playWave(this.step, this.next, e8); else if (S.custom) this.playDevetina(this.step, this.next, e8); else this.playStep(this.step, this.next, e8); this.part = null; this.next += e8; this.step++; }
   },
   playStep(s, t, e8) {
     const raw = Math.floor(s / 8);
     const bar = raw < 28 ? raw : 4 + ((raw - 4) % 24);
     const S = this.song, i = s % 8, [root, minor] = S.prog[bar % 4], M = this.musicG, third = minor ? 3 : 4;
     // four-on-the-floor kick, deep and long
+    this.part = 'drums';
     if (i % 2 === 0) { this.tone('sine', 130, t, 0.24, 0.95, M, 36); this.noise(t, 0.012, 0.25, 'lowpass', 1200, M); }
     if (bar >= 4) {
       // offbeat open hat, closed ticks, clap on 2 and 4
@@ -243,20 +251,23 @@ const AudioSys = {
     }
     // rolling resonant saw bass — the filter breathes over each bar
     const cut = S.cut * (S.acid ? 1 + 1.6 * Math.abs(Math.sin((s % 32) / 32 * Math.PI)) : 1 + 0.5 * (i / 8));
-    this.sub.frequency.setValueAtTime(cut, t);
-    this.tone('sawtooth', mtof(root + S.bass[i]), t, e8 * 0.8, i % 2 ? 0.2 : 0.13, this.sub);
+    this.sub.frequency.setValueAtTime(cut, t); this.part = 'bass';
+    if (S.bass[i] !== null) this.tone('sawtooth', mtof(root + S.bass[i]), t, e8 * 0.8, i % 2 ? 0.2 : 0.13, this.sub);
     if (i % 2 === 0) this.tone('square', mtof(root - 12), t, e8 * 0.9, 0.1, this.bassBus);
     // detuned saw pad, one chord per bar
+    this.part = 'pad';
     if (bar >= 4 && i === 0) for (const n of [root + 24, root + 24 + third, root + 31]) {
       this.tone('sawtooth', mtof(n) * 0.997, t, e8 * 7.8, 0.022, this.padBus, null, true);
       this.tone('sawtooth', mtof(n) * 1.004, t, e8 * 7.8, 0.022, this.padBus, null, true);
     }
     // cold arpeggio
-    if (bar >= 8) {
+    this.part = 'arp';
+    if (bar >= 8 && S.arp[i] !== null) {
       const tones = [root + 24, root + 24 + third, root + 31, root + 36];
       this.tone(this.p25, mtof(tones[S.arp[i]] + 12), t, e8 * 0.7, 0.03, this.echoIn);
     }
     // lead
+    this.part = 'mel';
     if (bar >= 12) {
       const n = S.mel[(bar - 12) * 8 + i];
       if (n && n[0]) { this.tone(this.p12, mtof(n[0]), t, e8 * n[1] * 0.95, 0.055, this.echoIn, null, true); this.tone('sawtooth', mtof(n[0] - 12) * 1.003, t, e8 * n[1] * 0.95, 0.025, this.padBus, null, true); }
@@ -264,6 +275,12 @@ const AudioSys = {
   },
   // multi-oscillator voice: o = {waves, det (cents), atk, rel, cut, cutEnd, q, verb, echo, dry}
   voice(t, f, dur, vol, o) {
+    vol *= this.lvl(); if (!vol) return;
+    const k = this.mixOf();
+    if (k) {
+      const m = (v, x) => x === undefined ? v : v * x; o = { ...o, rel: m(o.rel || 0.06, k.rel), echo: Math.max(0, (o.echo || 0) + (k.echo || 0)), verb: Math.max(0, (o.verb || 0) + (k.verb || 0)) };
+      if (o.cut) { o.cut = Math.min(16000, m(o.cut, k.cut)); if (o.cutEnd) o.cutEnd = Math.min(16000, m(o.cutEnd, k.cut)); o.q = m(o.q || 1, k.q); if (k.wave) o.waves = [k.wave]; }
+    }
     const c = this.ctx, g = c.createGain(), atk = o.atk || 0.004, rel = o.rel || 0.06, waves = o.waves || ['sawtooth'], det = o.det || [0];
     let out = g;
     if (o.cut) {
@@ -289,19 +306,20 @@ const AudioSys = {
     const [root, minor] = S.prog[bar % 8], third = minor ? 3 : 4, M = this.dv, beat = i % 4 === 0;
     const full = sec === 'gr' || sec === 'hk' || sec === 'dr', b4 = bar % 4;
     // ---- kick (+ sidechain duck + reverb rumble)
+    this.part = 'drums';
     const fillGap = sec === 'hk' && bar === 31 && i >= 12;
-    if (beat && (full && !fillGap || sec === 'in')) {
+    if (beat && (full && !fillGap || sec === 'in') && this.lvl()) {
       if (sec === 'in') this.tone('sine', 95, t, 0.3, bar < 4 ? 0.45 : 0.6, M, 38);
       else {
         this.tone('sine', 160, t, 0.32, 1.0, M, 40); this.tone('triangle', 900, t, 0.012, 0.25, M, 200);
-        const kg = this.rumbleIn, rs = this.ctx.createGain(); rs.gain.value = 0.5; // feed the rumble
+        const kg = this.rumbleIn, rs = this.ctx.createGain(); rs.gain.value = 0.5; const lv = this.lvl(); // feed the rumble
         const o = this.ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.2);
-        rs.gain.setValueAtTime(0.5, t); rs.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); o.connect(rs); rs.connect(kg); o.start(t); o.stop(t + 0.3);
+        rs.gain.setValueAtTime(0.5 * lv, t); rs.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); o.connect(rs); rs.connect(kg); o.start(t); o.stop(t + 0.3);
         const dg = this.duck.gain; dg.cancelScheduledValues(t); dg.setValueAtTime(0.3, t); dg.setTargetAtTime(1, t + 0.03, 0.07);
       }
     }
     // ---- rolling reese bass + sub
-    const bo = S.bass[i];
+    const bo = S.bass[i]; this.part = 'bass';
     if ((full || sec === 'in' && bar >= 4) && bo !== null) {
       const sweep = sec === 'dr' ? 520 + 900 * (b4 * 16 + i) / 64 : sec === 'in' ? 160 + 40 * (bar - 4) : sec === 'gr' ? 260 + 30 * (bar - 8) : 480;
       this.voice(t, mtof(root + bo), st * 0.8, 0.09, { waves: ['sawtooth'], det: [-16, 16], cut: sweep * 1.8, cutEnd: sweep, q: 7, rel: 0.03 });
@@ -309,6 +327,7 @@ const AudioSys = {
     }
     if (sec === 'br' && i === 0) this.voice(t, mtof(root), st * 15, 0.14, { waves: ['sawtooth'], det: [-18, 18], cut: 220, cutEnd: 520, q: 4, atk: 0.2, rel: 0.4 });
     // ---- hats, ride, clap, snare roll
+    this.part = 'drums';
     if (full || sec === 'in' && bar >= 4) {
       const acc = i % 4 === 2 ? 1 : i % 2 ? 0.45 : 0.6;
       this.noise(t, 0.025, (sec === 'in' ? 0.025 : 0.045) * acc, 'highpass', 9000, M);
@@ -325,32 +344,35 @@ const AudioSys = {
     }
     // ---- crash at section starts, risers before them
     if (i === 0 && (bar === 8 || bar === 16 || bar === 40 || raw >= 56 && bar === 8)) { this.noise(t, 2.2, 0.12, 'highpass', 5000, M); this.noise(t, 1.5, 0.1, 'highpass', 4000, this.verbIn); this.tone('sine', 55, t, 1.4, 0.35, M, 30); }
-    if (i === 0 && (bar === 7 || bar === 15 || bar === 38)) {
+    if (i === 0 && (bar === 7 || bar === 15 || bar === 38) && this.lvl()) {
       const len = st * 16 * (bar === 38 ? 2 : 1), c = this.ctx, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
       n.buffer = this.noiseBuf; n.loop = true; f.type = 'bandpass'; f.Q.value = 4; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(7000, t + len);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + len); g.gain.linearRampToValueAtTime(0, t + len + 0.02);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16 * this.lvl(), t + len); g.gain.linearRampToValueAtTime(0, t + len + 0.02);
       n.connect(f); f.connect(g); g.connect(M); g.connect(this.verbIn); n.start(t); n.stop(t + len + 0.05);
     }
     // ---- pads (slow attack, detuned, through reverb) — low and filtered
+    this.part = 'pad';
     if (i === 0 && sec !== 'gr') {
       const lvl = sec === 'in' ? 0.014 : sec === 'br' ? 0.032 : 0.018, cut = sec === 'in' ? 380 + 80 * bar : sec === 'br' ? 600 + 160 * (bar - 32) : 900;
       for (const n of [root + 12, root + 12 + third, root + 19, root + 24]) this.voice(t, mtof(n + 12), st * 15, lvl, { det: [-12, 0, 13], cut, atk: sec === 'in' ? 1.2 : 0.4, rel: 0.7, verb: 0.7 });
     }
     // ---- chord stabs in the drop (offbeat, echoed, dull)
+    this.part = 'stab';
     if (sec === 'dr' && (i === 6 || i === 14 && b4 % 2 === 1)) for (const n of [root + 24, root + 24 + third, root + 31])
       this.voice(t, mtof(n), st * 0.6, 0.03, { det: [-10, 10], cut: 1600, cutEnd: 350, q: 6, rel: 0.05, echo: 0.8, verb: 0.35 });
     // ---- low resonant pluck arpeggio; eerie metal ping in the intro
-    const tones = [root + 24, root + 24 + third, root + 31, root + 25];
-    const arpOn = sec === 'hk' || sec === 'dr' || sec === 'br' && i % 4 === 0, introPing = sec === 'in' && i === 10 && bar % 2 === 1;
+    const tones = [root + 24, root + 24 + third, root + 31, root + 25], an = S.arp[(i + bar) % 8]; this.part = 'arp';
+    const arpOn = an !== null && (sec === 'hk' || sec === 'dr' || sec === 'br' && i % 4 === 0), introPing = sec === 'in' && i === 10 && bar % 2 === 1;
     if (introPing) {
       const f = mtof(root + 37);
       this.voice(t, f, st * 0.5, 0.03, { waves: ['triangle'], rel: 0.4, echo: 0.6, verb: 0.6 });
       this.voice(t, f * 2.76, st * 0.2, 0.01, { waves: ['sine'], rel: 0.3, echo: 0.4, verb: 0.5 });
     } else if (arpOn) {
-      const n = tones[[0, 2, 1, 0, 2, 3, 1, 2][(i + bar) % 8]];
+      const n = tones[an];
       this.voice(t, mtof(n), st * 0.45, sec === 'br' ? 0.05 : 0.035, { waves: ['sawtooth'], cut: 1100 + (sec === 'dr' ? 500 * b4 / 3 : 0), cutEnd: 220, q: 9, rel: 0.1, echo: 0.6, verb: 0.3 });
     }
     // ---- lead: low detuned saw stack, dark filter, square sub-octave
+    this.part = 'hook';
     if (sec === 'hk' || sec === 'dr') {
       const n = S.hook[((bar - (sec === 'hk' ? 16 : 40)) % 8) * 16 + i];
       if (n && n[0]) {
@@ -360,6 +382,7 @@ const AudioSys = {
         if (sec === 'dr' || bar >= 24) this.voice(t, f * 1.5, d, 0.012, { waves: ['sawtooth'], det: [-6, 6], cut: 900, rel: 0.1, echo: 0.7, verb: 0.6 });
       }
     }
+    this.part = 'slow';
     if (sec === 'br') {
       const n = S.slow[(bar - 32) * 16 + i];
       if (n && n[0]) {
@@ -374,14 +397,15 @@ const AudioSys = {
     const sec = bar < 8 ? 'in' : bar < 24 ? 'vs' : bar < 40 ? 'hk' : bar < 48 ? 'br' : 'fl', drums = sec !== 'in' && sec !== 'br', b8 = bar % 8;
     const [root, minor] = S.prog[b8], third = minor ? 3 : 4, last = b8 === 7, on = (p, k) => p && p[k] !== '.';
     // ---- drum machine: short, dry, a little boxy
-    if ((drums || sec === 'in' && bar >= 4) && on(S.kick, i) && !(bar === 39 && i > 7)) {
+    this.part = 'drums'; const lv = this.lvl();
+    if ((drums || sec === 'in' && bar >= 4) && on(S.kick, i) && !(bar === 39 && i > 7) && lv) {
       this.tone('sine', 170, t, 0.2, drums ? 0.95 : 0.6, M, 46); this.tone('triangle', 1100, t, 0.01, 0.2, M, 300);
       const dg = this.duck.gain; dg.cancelScheduledValues(t); dg.setValueAtTime(drums ? 0.45 : 0.7, t); dg.setTargetAtTime(1, t + 0.02, 0.06);
     }
     if (drums && on(S.snare, i)) {   // gated: a burst of room that is cut off
       this.tone('triangle', 230, t, 0.09, 0.3, M, 130); this.noise(t, 0.07, 0.3, 'highpass', 1500, M);
       const c = this.ctx, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.noiseBuf; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.6;
-      g.gain.setValueAtTime(0.16, t); g.gain.setValueAtTime(0.13, t + S.gate); g.gain.linearRampToValueAtTime(0, t + S.gate + 0.02); n.connect(f); f.connect(g); g.connect(M); n.start(t); n.stop(t + S.gate + 0.05);
+      g.gain.setValueAtTime(0.16 * lv, t); g.gain.setValueAtTime(0.13 * lv, t + S.gate); g.gain.linearRampToValueAtTime(0, t + S.gate + 0.02); n.connect(f); f.connect(g); g.connect(M); n.start(t); n.stop(t + S.gate + 0.05);
       if (S.clap && sec !== 'vs') for (let k = 0; k < 3; k++) this.noise(t + k * 0.012, 0.09, 0.12, 'bandpass', 1300 + k * 150, M, 1.4);
     }
     if ((drums || sec === 'in' && bar >= 6) && on(S.hat, i)) this.noise(t, S.hat[i] === 'o' ? 0.12 : 0.022, (S.hat[i] === 'o' ? 0.05 : 0.04) * (i % 4 === 0 ? 0.7 : 1), 'highpass', S.hat[i] === 'o' ? 7000 : 9000, M);
@@ -390,36 +414,43 @@ const AudioSys = {
     if (S.tom && last && i >= 10 && (drums || sec === 'br') && i % 2 === 0) { const f = [190, 150, 110][(i - 10) / 2]; this.tone('sine', f, t, 0.24, 0.42, M, f * 0.55); this.noise(t, 0.05, 0.1, 'lowpass', 900, M); }
     if (sec === 'br' && bar >= 46 && (i % 4 === 0 || bar === 47 && i % 2 === 0)) this.noise(t, 0.08, 0.05 + 0.1 * ((bar - 46) * 16 + i) / 32, 'bandpass', 1700, this.verbIn, 1);
     if (i === 0 && (bar === 8 || bar === 24 || bar === 48)) { this.noise(t, 1.8, 0.09, 'highpass', 5200, M); this.noise(t, 1.2, 0.08, 'highpass', 4200, this.verbIn); }
+    this.part = 'breath';
     if (S.breath && sec !== 'in' && (i === 6 || i === 14 && bar % 2)) this.voiceNoise(t, st * 1.7, 0.045);
     // ---- machine bass: the filter opens over eight bars
     if (S.dirty && i === 0) this.dirtIn.gain.setValueAtTime(S.dirty, t);
-    const bo = S.bass[i];
+    const bo = S.bass[i]; this.part = 'bass';
     if (bo !== null && (sec !== 'br' || bar < 44) && !(sec === 'in' && bar < 2)) {
       const cut = S.bcut * (sec === 'in' ? 0.5 + bar * 0.06 : sec === 'br' ? 0.6 : 0.85 + 0.6 * Math.abs(Math.sin((b8 * 16 + i) / 128 * Math.PI)) + (sec === 'fl' ? 0.35 : 0)), f = mtof(root + bo), acc = i % 4 === 2 ? 1 : 0.8;
       this.voice(t, f, st * 0.62, 0.085 * acc, { waves: S.bwave, det: [-5, 5], cut: cut * 2.6, cutEnd: cut * 0.7, q: S.bq, rel: 0.03, dest: S.dirty ? this.dirtIn : null });
       this.voice(t, mtof(root + (root < 27 ? 12 : 0)), st * 0.7, 0.13, { waves: ['sine'], rel: 0.02 });
     }
     // ---- wet guitar: plucked, chorused, always the same figure
-    if (S.gtr && i % 2 === 0 && !(sec === 'in' && bar < 2)) {
-      const f = mtof(root + 24 + S.gtr[minor ? 'm' : 'M'][i / 2]);
+    this.part = 'gtr'; const gn = S.gtr && i % 2 === 0 ? S.gtr[minor ? 'm' : 'M'][i / 2] : null;
+    if (gn !== null && !(sec === 'in' && bar < 2)) {
+      const f = mtof(root + 24 + gn);
       this.voice(t, f, st * 1.2, S.gtr.vol * (i % 8 === 0 ? 1.15 : 0.9), { waves: ['sawtooth', 'triangle'], det: [-4, 5], cut: 2600, cutEnd: 480, q: 1.5, rel: 0.45, dest: this.chIn, echo: 0.25 });
     }
     // ---- ticking sequencer
-    if (S.seq && (sec !== 'in' || bar >= 4)) this.voice(t, mtof(root + 24 + S.seq[minor ? 'm' : 'M'][(i + bar * 2) % 8]), st * 0.35, S.seq.vol * (sec === 'br' ? 1.3 : 1), { waves: [this.p25], cut: 1500 + 500 * Math.sin(bar * 0.8), cutEnd: 500, q: 4, rel: 0.06, echo: 0.35, verb: 0.15 });
+    this.part = 'seq'; const qn = S.seq ? S.seq[minor ? 'm' : 'M'][(i + bar * 2) % 8] : null;
+    if (qn !== null && (sec !== 'in' || bar >= 4)) this.voice(t, mtof(root + 24 + qn), st * 0.35, S.seq.vol * (sec === 'br' ? 1.3 : 1), { waves: [this.p25], cut: 1500 + 500 * Math.sin(bar * 0.8), cutEnd: 500, q: 4, rel: 0.06, echo: 0.35, verb: 0.15 });
     // ---- string machine
+    this.part = 'pad';
     if (i === 0 && (sec !== 'vs' || bar >= 16)) for (const n of [root + 24, root + 24 + third, root + 31]) this.voice(t, mtof(n + (n < 52 ? 12 : 0)), st * 14.5, S.str * (sec === 'br' ? 1.7 : 1), { det: [-9, 8], cut: sec === 'br' ? 1500 : 1000, atk: 0.35, rel: 0.6, dest: this.chIn });
     // ---- the high bass that sings
+    this.part = 'hb';
     if (S.hb && (sec === 'hk' || sec === 'fl')) {
       const n = S.hb[b8 * 16 + i];
       if (n && n[0]) { const f = mtof(n[0]), d = st * n[1] * 0.93; this.voice(t, f, d, 0.085, { waves: ['sawtooth', 'square'], det: [-3, 3], cut: 2100, cutEnd: 620, q: 2, rel: 0.09, dest: this.chIn, echo: 0.2 }); this.voice(t, f, d, 0.05, { waves: ['triangle'], rel: 0.06 }); }
     }
     // ---- cold synth line: alone in the bridge, on top at the end (without a high bass it carries the hook)
+    this.part = 'syn';
     if (sec === 'br' || sec === 'fl' || !S.hb && sec === 'hk') {
       const n = S.syn[b8 * 16 + i];
       if (n && n[0]) { const f = mtof(n[0]), d = st * n[1] * 0.9; this.voice(t, f, d, S.hb ? 0.026 : 0.05, { waves: ['sawtooth', this.p25], det: [-8, 7], cut: S.hb ? 1700 : 2000, cutEnd: 700, q: 3, atk: S.hb ? 0.05 : 0.004, rel: 0.16, echo: 0.5, verb: 0.5 }); if (!S.hb) this.voice(t, f / 2, d, 0.035, { waves: ['square'], cut: 800, rel: 0.08, verb: 0.2 }); }
     }
   },
   voiceNoise(t, dur, vol) {   // an exhale
+    vol *= this.lvl(); if (!vol) return;
     const c = this.ctx, n = c.createBufferSource(), f = c.createBiquadFilter(), f2 = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.noiseBuf;
     f.type = 'bandpass'; f.Q.value = 2.5; f.frequency.setValueAtTime(1900, t); f.frequency.exponentialRampToValueAtTime(900, t + dur); f2.type = 'highpass'; f2.frequency.value = 500;
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.35); g.gain.linearRampToValueAtTime(0.0001, t + dur);

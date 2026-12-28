@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ПОДЪЕЗД — music editor</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  body { background: #0b0b0d; color: #ddd; font: 14px/1.4 monospace; margin: 0; padding: 16px 20px 40px; }
+  h1 { color: #c33; letter-spacing: 3px; margin: 0; font-size: 20px; display: inline-block; }
+  a { color: #999; } .sub { color: #8a8a8a; margin: 2px 0 12px; }
+  button, select { background: #222; color: #ddd; border: 1px solid #444; font: inherit; padding: 5px 10px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: #c33; color: #fff; } button:disabled { opacity: .35; cursor: default; }
+  button.on { background: #c33; border-color: #c33; color: #000; }
+  :focus-visible { outline: 2px solid #e8b04a; outline-offset: 1px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+  .gap { width: 14px; }
+  #play { background: #3a0d0d; border-color: #c33; min-width: 92px; } #play.on { background: #c33; }
+  #main { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 760px) { #main { grid-template-columns: minmax(0, 1fr); } }
+  .part { display: grid; grid-template-columns: 1fr 30px 30px; gap: 4px; margin-bottom: 4px; }
+  .part button { padding: 5px 0; } .part .nm { text-align: left; padding-left: 9px; border-left: 4px solid var(--c); overflow: hidden; white-space: nowrap; }
+  .part .nm.on { background: #34343c; border-color: var(--c); color: #fff; } .part .m.on { background: #777; border-color: #777; } .part .s.on { background: #e8b04a; border-color: #e8b04a; }
+  .panel { border: 1px solid #333; background: #141417; padding: 12px; margin-bottom: 12px; }
+  .panel h2 { font-size: 15px; margin: 0 0 8px; color: #fff; font-weight: normal; }
+  .scroll { overflow-x: auto; } canvas { display: block; touch-action: none; }
+  .help { color: #8a8a8a; margin-top: 8px; font-size: 13px; }
+  .sl { display: grid; grid-template-columns: 110px minmax(80px, 260px) 60px; gap: 10px; align-items: center; margin-bottom: 4px; }
+  .sl input { width: 100%; accent-color: #c33; }
+  textarea { width: 100%; height: 130px; background: #0b0b0d; color: #bbb; border: 1px solid #333; font: 12px/1.4 monospace; padding: 8px; }
+</style>
+</head>
+<body>
+<h1>MUSIC EDITOR</h1>
+<div class="sub">Every change is kept in this browser. The game changes only when audio.js does. <a href="music.html">Listening page</a> · <a href="index.html">Game</a></div>
+<div class="row" id="songs"></div>
+<div class="row"><button id="play">▶ PLAY</button><span class="gap"></span><span id="secs" class="row" style="margin:0"></span><span class="gap"></span>
+  <button id="orig" title="Hear the song as it was before your changes">HEAR ORIGINAL</button><button id="undo">UNDO</button><button id="redo">REDO</button></div>
+<div id="main">
+  <div><div id="parts"></div></div>
+  <div>
+    <div class="panel"><div class="row" style="justify-content:space-between"><h2 id="title" style="margin:0"></h2><span><button id="zo" aria-label="Zoom out">−</button> <button id="zi" aria-label="Zoom in">+</button> <button id="reset">RESET THIS PART</button></span></div>
+      <div class="scroll" id="roll"></div><div class="help" id="help"></div></div>
+    <div class="panel"><h2>Sound</h2><div id="sound"></div></div>
+    <div class="panel"><h2>Your changes</h2><textarea id="code" readonly spellcheck="false" aria-label="Your changes as code"></textarea>
+      <div class="row" style="margin:8px 0 0"><button id="copy">COPY CHANGES</button><button id="dl">DOWNLOAD audio.js</button><span id="msg" class="help" style="margin:0"></span></div></div>
+  </div>
+</div>
+<script src="audio.js?v=50"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+const NN = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], nname = m => NN[m % 12] + (Math.floor(m / 12) - 1);
+const LEADS = ['syn', 'hb', 'hook', 'slow', 'mel'], DRUMS = ['kick', 'snare', 'hat', 'rim', 'anvil'];
+const NAMES = { syn: 'Solo synth', hb: 'Solo bass', hook: 'Solo', slow: 'Slow solo', mel: 'Solo', bass: 'Bass', gtr: 'Guitar', seq: 'Sequencer', arp: 'Arpeggio', stab: 'Chord stabs', pad: 'Strings', breath: 'Breath', drums: 'Drums' };
+const COL = { syn: '#e0503c', hb: '#e8b04a', hook: '#e0503c', slow: '#e8b04a', mel: '#e0503c', bass: '#5b8fd0', gtr: '#55a88a', seq: '#a07cc8', arp: '#a07cc8', stab: '#c87ca0', pad: '#7a94a0', breath: '#8a8a8a', drums: '#b0b0b0' };
+// sections: [name, first bar, end bar, parts that are silent there]
+const kindOf = S => S.wave ? 'wave' : S.custom ? 'custom' : 'old';
+const SECS = {
+  wave: [['Intro', 0, 8], ['Verse', 8, 24], ['Hook', 24, 40], ['Bridge', 40, 48], ['Full', 48, 64]],
+  custom: [['Intro', 0, 8], ['Groove', 8, 16], ['Hook', 16, 32], ['Breakdown', 32, 40], ['Drop', 40, 56]],
+  old: [['Intro', 0, 4], ['Beat', 4, 8], ['Arp', 8, 12], ['Lead', 12, 28]],
+};
+const END = { wave: [64, 8], custom: [56, 8], old: [28, 4] };   // whole song: end bar, where it loops back
+function secsOf(S, part) {   // sections in which this part can be heard, the best one first
+  if (S.wave) return { syn: S.hb ? [4, 3] : [2, 3, 4], hb: [2, 4], breath: [4, 1, 2, 3], drums: [4, 1, 2] }[part] || [4, 0, 1, 2, 3];
+  if (S.custom) return { hook: [2, 4], slow: [3], arp: [2, 3, 4], stab: [4], pad: [2, 0, 3, 4] }[part] || [2, 0, 1, 3, 4];
+  return { mel: [3], arp: [3, 2], pad: [3, 1, 2] }[part] || [3, 0, 1, 2];
+}
+const partsOf = S => S.wave ? ['syn', S.hb && 'hb', 'bass', S.gtr && 'gtr', S.seq && 'seq', 'pad', S.breath && 'breath', 'drums'].filter(Boolean) : S.custom ? ['hook', 'slow', 'arp', 'stab', 'bass', 'pad', 'drums'] : ['mel', 'arp', 'bass', 'pad', 'drums'];
+const fieldsOf = S => partsOf(S).flatMap(p => p === 'drums' ? (S.wave ? DRUMS : []) : ['pad', 'stab', 'breath'].includes(p) ? [] : [p]).concat('mix');
+
+// ---- data: BASE = as in audio.js, LIVE = with the changes. Solos are lists of {s: start, l: length, m: midi}
+const toNotes = g => g.map((n, s) => n && n[0] ? { s, l: n[1], m: n[0] } : null).filter(n => n && n.s < 128);
+const toList = ns => { const out = []; let s = 0; for (const n of ns) { if (n.s > s) out.push([0, n.s - s]); out.push([n.m, n.l]); s = n.s + n.l; } if (s < 128) out.push([0, 128 - s]); return out; };
+const read = S => { const o = {}; for (const f of fieldsOf(S)) { const v = LEADS.includes(f) ? toNotes(S[f]) : clone(S[f]); if (v !== undefined) o[f] = v; } return o; };
+const BASE = SONGS.map(read), LIVE = clone(BASE), KEY = 'podezd.editor.v1';
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const diff = si => [...new Set([...Object.keys(LIVE[si]), ...Object.keys(BASE[si])])].filter(f => !same(LIVE[si][f], BASE[si][f]));
+try { const sv = JSON.parse(localStorage.getItem(KEY)) || {}; SONGS.forEach((S, si) => { const o = sv[S.name]; if (o) for (const f of fieldsOf(S)) if (o[f] !== undefined) LIVE[si][f] = o[f]; }); } catch (e) { /* nothing saved */ }
+let si = Math.max(0, SONGS.findIndex(s => s.name === 'Devetina')), part = 'hook', sec = 2, bars = null, sel = null, lastLen = 4, zoom = 0, orig = false, undo = [], redo = [];
+const muted = new Set(), solo = new Set();
+const S = () => SONGS[si], L = () => LIVE[si];
+function apply() {
+  SONGS.forEach((sg, i) => { const src = orig ? BASE[i] : LIVE[i]; for (const f of fieldsOf(sg)) sg[f] = LEADS.includes(f) ? seq16(toList(src[f])) : clone(src[f]); });
+  AudioSys.mute = new Set(partsOf(S()).filter(p => muted.has(p) || solo.size && !solo.has(p)));
+}
+function save() { const o = {}; SONGS.forEach((sg, i) => { for (const f of diff(i)) (o[sg.name] ??= {})[f] = LIVE[i][f]; }); try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { $('msg').textContent = 'This browser cannot keep the changes: copy them.'; } }
+function remember() { undo.push([si, JSON.stringify(L())]); if (undo.length > 200) undo.shift(); redo = []; if (orig) { orig = false; } }
+function changed() { apply(); save(); render(); }
+function back(from, to) { const u = from.pop(); if (!u) return; to.push([u[0], JSON.stringify(LIVE[u[0]])]); LIVE[u[0]] = JSON.parse(u[1]); sel = null; if (u[0] !== si) pickSong(u[0]); changed(); }
+
+// ---- playing: own clock, the notes come from the same functions as in the game
+const spb = () => S().div === 4 ? 16 : 8, stepLen = () => 60 / S().bpm / (S().div || 2);
+const engine = () => S().wave ? AudioSys.playWave : S().custom ? AudioSys.playDevetina : AudioSys.playStep;
+let timer = 0, shown = [], head = -1;
+function range() { if (sec < 0) return END[kindOf(S())].map((b, i) => (i ? b : b) * spb()).reverse(); const [, a, b] = SECS[kindOf(S())][sec]; return bars ? [(a + bars[0]) * spb(), Math.min(b, a + bars[1] + 1) * spb()] : [a * spb(), b * spb()]; }
+function tick() {
+  const c = AudioSys.ctx; if (AudioSys.next < c.currentTime - 0.3) AudioSys.next = c.currentTime + 0.05;   // the tab was asleep
+  while (AudioSys.next < c.currentTime + 0.15) {
+    const [a, b] = range(); if (AudioSys.step >= b || sec >= 0 && AudioSys.step < a) AudioSys.step = a;
+    engine().call(AudioSys, AudioSys.step, AudioSys.next, stepLen()); AudioSys.part = null;
+    shown.push([AudioSys.step, AudioSys.next]); AudioSys.next += stepLen(); AudioSys.step++;
+  }
+}
+function start() { AudioSys.init(); if (!AudioSys.ctx) { $('msg').textContent = 'No sound in this browser.'; return; } AudioSys.setSong(si); AudioSys.step = sec < 0 ? 0 : range()[0]; AudioSys.next = AudioSys.ctx.currentTime + 0.08; shown = []; clearInterval(timer); timer = setInterval(tick, 25); render(); }
+function stop() { clearInterval(timer); timer = 0; shown = []; head = -1; render(); }
+function hear(ok) {   // one step of the selected part alone, when nothing plays
+  if (timer) return; AudioSys.init(); if (!AudioSys.ctx) return; AudioSys.setSong(si);
+  const [, a, b] = SECS[kindOf(S())][secsOf(S(), part)[0]], was = AudioSys.mute;
+  for (let bar = a; bar < b; bar++) for (let i = 0; i < spb(); i++) if (ok(bar, i)) {
+    AudioSys.mute = new Set(partsOf(S()).filter(p => p !== part)); engine().call(AudioSys, bar * spb() + i, AudioSys.ctx.currentTime + 0.02, stepLen()); AudioSys.part = null; AudioSys.mute = was; return;
+  }
+}
+function hearNote(n) { const g = S()[part], keep = g[n.s]; g[n.s] = [n.m, Math.min(n.l, 4)]; const a = SECS[kindOf(S())][secsOf(S(), part)[0]][1]; hear((bar, i) => (bar - a) * spb() + i === n.s); g[n.s] = keep; }
+
+// ---- screen
+const btn = (txt, on, fn, cls) => { const b = document.createElement('button'); b.textContent = txt; b.className = (cls || '') + (on ? ' on' : ''); b.setAttribute('aria-pressed', !!on); b.onclick = fn; return b; };
+function pickSong(i) { const run = !!timer; if (run) stop(); si = i; sel = null; bars = null; muted.clear(); solo.clear(); part = partsOf(S())[0]; sec = secsOf(S(), part)[0]; apply(); if (run) start(); else render(); }
+function pickPart(p) { part = p; sel = null; if (sec >= 0 && !secsOf(S(), p).includes(sec)) { sec = secsOf(S(), p)[0]; bars = null; } render(); }
+const partDirty = p => diff(si).some(f => f === p || p === 'drums' && DRUMS.includes(f)) || !same(L().mix && L().mix[p], BASE[si].mix && BASE[si].mix[p]);
+function render() {
+  $('songs').replaceChildren(...SONGS.map((s, i) => btn(s.name + (diff(i).length ? ' *' : ''), i === si, () => pickSong(i))));
+  $('play').textContent = timer ? '■ STOP' : '▶ PLAY'; $('play').className = timer ? 'on' : '';
+  const ss = SECS[kindOf(S())], go = k => () => { sec = k; bars = null; if (timer) start(); else render(); };
+  $('secs').replaceChildren(btn('Whole song', sec < 0, go(-1)), ...ss.map(([n], k) => { const b = btn(n, sec === k, go(k)); if (!secsOf(S(), part).includes(k)) { b.style.opacity = .5; b.title = NAMES[part] + ' is silent here'; } return b; }));
+  $('orig').className = orig ? 'on' : ''; $('undo').disabled = !undo.length; $('redo').disabled = !redo.length;
+  $('parts').replaceChildren(...partsOf(S()).map(p => {
+    const d = document.createElement('div'); d.className = 'part'; d.style.setProperty('--c', COL[p]);
+    const tog = set => () => { if (set.has(p)) set.delete(p); else set.add(p); apply(); render(); };
+    const m = btn('M', muted.has(p), tog(muted), 'm'), s = btn('S', solo.has(p), tog(solo), 's'); m.title = 'Mute ' + NAMES[p]; s.title = 'Hear only ' + NAMES[p]; m.setAttribute('aria-label', m.title); s.setAttribute('aria-label', s.title);
+    d.append(btn(NAMES[p] + (partDirty(p) ? ' *' : ''), p === part, () => pickPart(p), 'nm'), m, s); return d;
+  }));
+  $('title').textContent = `${S().name} · ${NAMES[part]}`; $('reset').disabled = !partDirty(part);
+  drawEditor(); drawSound(); $('code').value = codeText();
+}
+let paint = () => {};
+function drawEditor() {
+  const box = $('roll'), left = box.scrollLeft; box.replaceChildren(); paint = () => {}; $('zo').hidden = $('zi').hidden = !LEADS.includes(part);
+  if (LEADS.includes(part)) { drawRoll(box); $('help').textContent = 'Click = new note · drag = move · drag the right end = length · right click or Delete = remove · arrows = move the chosen note · Space = play. Click a bar number to loop that bar, drag for more. Lit rows = notes of the chord. Thin outline = the original note.'; }
+  else if (part === 'bass') { grid(box, [...Array(13).keys()].reverse(), k => k === 0 ? 'root' : '+' + k, S().bass.length, (c, r) => L().bass[c] === r, (c, r) => { L().bass[c] = L().bass[c] === r ? null : r; }, c => (b, i) => i === c && b % 4 === 0); $('help').textContent = 'One bar, repeated. Rows are half tones above the root of the chord, +12 = one octave up. Click = note on / off.'; }
+  else if (part === 'gtr' || part === 'seq') {
+    for (const v of ['m', 'M']) { const t = document.createElement('div'); t.className = 'help'; t.style.margin = '6px 0'; t.textContent = v === 'm' ? 'In minor bars' : 'In major bars'; box.append(t);
+      const mul = part === 'gtr' ? 2 : 1, a = L()[part][v]; grid(box, [...Array(17).keys()].reverse(), k => k === 0 ? 'root' : '+' + k, 8, (c, r) => a[c] === r, (c, r) => { a[c] = a[c] === r ? null : r; }, c => (b, i) => (S().prog[b % 8][1] ? 'm' : 'M') === v && (mul === 2 ? i === c * 2 : (i + b * 2) % 8 === c)); }
+    $('help').textContent = 'Eight notes, repeated. Rows are half tones above the root of the chord. Click = note on / off.';
+  } else if (part === 'arp') {
+    grid(box, [3, 2, 1, 0], k => ['root', 'third', 'fifth', S().custom ? 'flat 2nd' : 'octave'][k], 8, (c, r) => L().arp[c] === r, (c, r) => { L().arp[c] = L().arp[c] === r ? null : r; }, c => (b, i) => S().custom ? (i + b) % 8 === c : i === c);
+    $('help').textContent = 'Eight notes, repeated. It follows the chord of each bar. Click = note on / off.';
+  } else if (part === 'drums' && S().wave) {
+    const at = (d, c) => (L()[d] || '................')[c];
+    grid(box, DRUMS, k => k, 16, (c, r) => at(r, c) === '.' ? 0 : at(r, c) === 'o' ? 2 : 1, (c, r) => { const s = [...(L()[r] || '................')], o = { '.': 'x', x: r === 'hat' ? 'o' : '.', o: '.' }; s[c] = o[s[c]]; L()[r] = s.join(''); }, c => (b, i) => i === c);
+    $('help').textContent = 'One bar, repeated. Click = hit on / off. Hat: second click = long open hat (hollow).';
+  } else { box.textContent = 'This part has no pattern to draw: it follows the chords by itself. You can change its sound below.'; box.style.color = '#8a8a8a'; $('help').textContent = ''; return; }
+  box.style.color = ''; box.scrollLeft = left; paint();
+}
+function mkCanvas(box, w, h) { const c = document.createElement('canvas'), r = devicePixelRatio || 1; c.width = w * r; c.height = h * r; c.style.width = w + 'px'; c.style.height = h + 'px'; box.append(c); const x = c.getContext('2d'); x.scale(r, r); x.font = '11px monospace'; x.textBaseline = 'middle'; return [c, x]; }
+function grid(box, rows, label, cols, get, click, ok) {
+  const X = 66, cw = Math.max(24, Math.min(44, Math.floor((box.clientWidth - X) / cols))), rh = 19, [c, x] = mkCanvas(box, X + cols * cw + 1, rows.length * rh + 1), old = paint;
+  paint = () => {
+    old(); x.clearRect(0, 0, c.width, c.height); const p = head < 0 ? -1 : part === 'gtr' ? Math.floor(head % 16 / 2) : part === 'seq' ? (head % 16 + Math.floor(head / 16) * 2) % 8 : part === 'arp' && S().custom ? (head % 16 + Math.floor(head / 16)) % 8 : head % cols;
+    rows.forEach((r, j) => { x.fillStyle = '#999'; x.fillText(label(r), 4, j * rh + rh / 2);
+      for (let i = 0; i < cols; i++) { const v = get(i, r); x.fillStyle = i === p ? '#3a3a44' : i % 4 === 0 ? '#25252b' : '#1c1c21'; x.fillRect(X + i * cw + 1, j * rh + 1, cw - 1, rh - 1);
+        if (v) { x.fillStyle = COL[part]; x.fillRect(X + i * cw + 3, j * rh + 3, cw - 5, rh - 5); if (v === 2) { x.fillStyle = '#1c1c21'; x.fillRect(X + i * cw + 7, j * rh + 7, cw - 13, rh - 13); } } } });
+  };
+  c.onpointerdown = e => { if (e.button) return; const i = Math.floor((e.offsetX - X) / cw), j = Math.floor(e.offsetY / rh); if (i < 0 || i >= cols || !rows[j] && rows[j] !== 0) return; remember(); click(i, rows[j]); apply(); if (get(i, rows[j])) hear(ok(i)); changed(); };
+}
+function fit(ns, n) {   // one voice only: the changed note wins, the others give way
+  return ns.filter(o => o !== n && !(o.s >= n.s && o.s < n.s + n.l)).map(o => o.s < n.s && o.s + o.l > n.s ? { ...o, l: n.s - o.s } : { ...o }).concat({ ...n }).sort((a, b) => a.s - b.s);
+}
+function drawRoll(box) {
+  const X = 44, Y = 22, rh = 15, bs = spb(), f = part, all = [...L()[f], ...BASE[si][f]].map(n => n.m), lo = Math.max(24, Math.min(57, ...all) - 5), hi = Math.min(96, Math.max(...all, 57) + 6);
+  const cw = Math.max(6, Math.floor((box.clientWidth - X - 1) / 128)) + zoom * 3, [c, x] = mkCanvas(box, X + 128 * cw + 1, Y + (hi - lo + 1) * rh + 1), y = m => Y + (hi - m) * rh;
+  let drag = null, view = L()[f];
+  const other = LEADS.filter(p => p !== f && p !== 'slow' && f !== 'slow' && L()[p]);
+  paint = () => {
+    x.clearRect(0, 0, c.width, c.height);
+    for (let b = 0; b < 128 / bs; b++) {
+      const [root, mi] = S().prog[b % S().prog.length], ch = [0, mi ? 3 : 4, 7].map(k => (root + k) % 12), looped = bars && b >= bars[0] && b <= bars[1];
+      for (let m = lo; m <= hi; m++) { x.fillStyle = ch[0] === m % 12 ? '#34343d' : ch.includes(m % 12) ? '#28282f' : '#18181c'; x.fillRect(X + b * bs * cw, y(m), bs * cw, rh - 1); }
+      x.fillStyle = looped ? '#c33' : '#222'; x.fillRect(X + b * bs * cw + 1, 0, bs * cw - 1, Y - 2); x.fillStyle = looped ? '#000' : '#bbb'; x.fillText(`${b + 1} ${NN[root % 12]}${mi ? 'm' : ''}`, X + b * bs * cw + 5, Y / 2);
+    }
+    for (let s = 0; s <= 128; s += bs / 4) { x.fillStyle = s % bs ? '#0008' : '#666'; x.fillRect(X + s * cw, Y, 1, c.height); }
+    for (let m = lo; m <= hi; m++) { x.fillStyle = m % 12 ? '#888' : '#fff'; x.fillText(nname(m), 6, y(m) + rh / 2); }
+    x.globalAlpha = 0.25; for (const p of other) { x.fillStyle = COL[p]; for (const n of L()[p]) if (n.m >= lo && n.m <= hi) x.fillRect(X + n.s * cw + 1, y(n.m) + 4, n.l * cw - 2, rh - 9); } x.globalAlpha = 1;
+    x.strokeStyle = '#aaa'; for (const n of BASE[si][f]) if (!view.some(o => same([o.s, o.l, o.m], [n.s, n.l, n.m]))) x.strokeRect(X + n.s * cw + 1.5, y(n.m) + 1.5, n.l * cw - 3, rh - 4);
+    for (const n of orig ? BASE[si][f] : view) { const on = head >= 0 && head % 128 >= n.s && head % 128 < n.s + n.l; x.fillStyle = on ? '#fff' : COL[f]; x.fillRect(X + n.s * cw + 1, y(n.m) + 1, n.l * cw - 2, rh - 3); if (sel === n.s && !orig) { x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(X + n.s * cw + 1, y(n.m) + 1, n.l * cw - 2, rh - 3); x.lineWidth = 1; } if (n.l * cw > 26) { x.fillStyle = '#000'; x.fillText(nname(n.m), X + n.s * cw + 4, y(n.m) + rh / 2); } }
+    if (head >= 0) { x.fillStyle = '#fff'; x.fillRect(X + head % 128 * cw, Y, 2, c.height); }
+  };
+  const at = e => { const px = (e.offsetX - X) / cw, s = Math.max(0, Math.min(127, Math.floor(px))), m = Math.max(lo, Math.min(hi, hi - Math.floor((e.offsetY - Y) / rh))); return { s, m, px, n: L()[f].find(n => n.m === m && s >= n.s && s < n.s + n.l) }; };
+  const put = n => { view = fit(drag.base, n); drag.now = n; sel = n.s; if (n.m !== drag.m) { drag.m = n.m; hearNote(n); } paint(); };
+  c.oncontextmenu = e => e.preventDefault();
+  c.onpointerdown = e => {
+    if (e.offsetX < X) return; const p = at(e);
+    if (e.offsetY < Y) { if (e.button) return; const b = Math.floor(p.s / bs); drag = { ruler: b, was: bars, moved: false }; bars = [b, b]; c.setPointerCapture(e.pointerId); paint(); return; }
+    if (orig) { orig = false; apply(); render(); return; }
+    if (e.button === 2) { if (p.n) { remember(); L()[f] = L()[f].filter(n => n !== p.n); sel = null; changed(); } return; }
+    if (e.button) return; c.setPointerCapture(e.pointerId);
+    if (p.n) { const n = p.n; lastLen = n.l; drag = { base: L()[f].filter(o => o !== n), n, off: p.s - n.s, size: (n.s + n.l - p.px) * cw < Math.min(7, n.l * cw / 3), m: null }; put({ ...n }); }
+    else { const next = L()[f].find(o => o.s > p.s), n = { s: p.s, m: p.m, l: Math.min(lastLen, (next ? next.s : 128) - p.s) }; drag = { base: L()[f], n, off: 0, fresh: true, m: null }; put(n); }
+  };
+  c.onpointermove = e => {
+    if (!drag) { if (e.offsetX > X && e.offsetY > Y) { const p = at(e); c.style.cursor = p.n ? (p.n.s + p.n.l - p.px) * cw < Math.min(7, p.n.l * cw / 3) ? 'ew-resize' : 'grab' : 'crosshair'; } else c.style.cursor = e.offsetX > X ? 'pointer' : 'default'; return; }
+    const p = at(e);
+    if (drag.ruler !== undefined) { const b = Math.floor(p.s / bs); if (b !== drag.ruler) drag.moved = true; bars = [Math.min(b, drag.ruler), Math.max(b, drag.ruler)]; paint(); return; }
+    const n = { ...drag.n }; if (drag.size) n.l = Math.max(1, Math.min(128 - n.s, p.s - n.s + 1)); else { n.m = p.m; n.s = Math.max(0, Math.min(128 - n.l, p.s - drag.off)); }
+    if (!same(n, drag.now)) put(n);
+  };
+  c.onpointerup = () => {
+    if (!drag) return; const d = drag; drag = null;
+    if (d.ruler !== undefined) { if (!d.moved && d.was && d.was[0] === d.ruler && d.was[1] === d.ruler) bars = null; if (sec < 0 || !secsOf(S(), part).includes(sec)) sec = secsOf(S(), part)[0]; if (timer) start(); else render(); return; }
+    lastLen = d.now.l; if (d.fresh || !same(d.n, d.now)) { remember(); L()[f] = view.map(({ s, l, m }) => ({ s, l, m })); changed(); } else render();
+  };
+  c.onpointercancel = () => { drag = null; render(); };
+}
+const SL = { vol: ['Volume', 0, 2.5, 1], cut: ['Brightness', 0.25, 4, 1], q: ['Bite', 0.1, 3, 1], rel: ['Tail', 0.2, 8, 1], echo: ['Echo', -1, 1, 0], verb: ['Room', -1, 1, 0] };
+function drawSound() {
+  const old = kindOf(S()) === 'old', full = !old && !['drums', 'breath'].includes(part), keys = !full ? ['vol'] : part === 'bass' ? ['vol', 'cut', 'q', 'rel'] : Object.keys(SL), box = $('sound'), k = (L().mix || {})[part] || {}; box.replaceChildren();
+  let open = false;
+  const set = (key, v, def) => { if (!open) { remember(); open = true; } const mix = L().mix || (L().mix = {}), o = mix[part] || (mix[part] = {}); if (v === def) delete o[key]; else o[key] = v; if (!Object.keys(o).length) delete mix[part]; if (!Object.keys(mix).length) delete L().mix; apply(); save(); };
+  const sample = () => { if (LEADS.includes(part)) { const n = L()[part].find(o => o.s === sel) || L()[part][0]; if (n) hearNote(n); } else hear((b, i) => part === 'stab' ? i === 6 : part === 'breath' ? i === 6 : i === 0 || S()[part] && i === 1); };
+  for (const key of keys) {
+    const [name, a, b, def] = SL[key], r = document.createElement('label'), i = document.createElement('input'), o = document.createElement('span'), t = document.createElement('span'); r.className = 'sl'; t.textContent = name; i.type = 'range'; i.min = a; i.max = b; i.step = 0.05; i.value = k[key] ?? def;
+    const tx = () => { o.textContent = def ? '×' + (+i.value).toFixed(2) : (i.value > 0 ? '+' : '') + (+i.value).toFixed(2); }; tx();
+    i.oninput = () => { set(key, +i.value, def); tx(); $('code').value = codeText(); }; i.onchange = () => { open = false; sample(); render(); }; r.append(t, i, o); box.append(r);
+  }
+  if (full && part !== 'bass' || old && ['mel', 'arp'].includes(part)) {
+    const r = document.createElement('label'), s = document.createElement('select'), t = document.createElement('span'); r.className = 'sl'; t.textContent = 'Tone';
+    for (const [v, n] of [['', 'As it is'], ['sawtooth', 'Saw: harsh'], ['square', 'Square: hollow'], ['triangle', 'Triangle: soft'], ['sine', 'Sine: pure']]) s.add(new Option(n, v)); s.value = k.wave || ''; s.onchange = () => { set('wave', s.value, ''); open = false; sample(); render(); }; r.append(t, s); box.append(r);
+  }
+}
+
+// ---- code
+const js = v => typeof v === 'string' ? `'${v}'` : Array.isArray(v) ? `[${v.map(js).join(', ')}]` : v && typeof v === 'object' ? `{ ${Object.entries(v).map(([k, x]) => `${k}: ${js(x)}`).join(', ')} }` : String(v);
+const lit = (f, v) => LEADS.includes(f) ? `seq16(${js(toList(v))})` : js(v);
+const codeText = () => SONGS.map((s, i) => { const d = diff(i); return d.length ? `// ${s.name}\n` + d.map(f => `${f}: ${LIVE[i][f] === undefined ? '(remove)' : lit(f, LIVE[i][f])},`).join('\n') : ''; }).filter(Boolean).join('\n\n') || 'No changes yet.';
+function patch(src) {   // audio.js with the changes written into it
+  SONGS.forEach((s, i) => { for (const f of diff(i)) {
+    const nameAt = src.indexOf(`name: '${s.name}',`); if (nameAt < 0) throw Error('Song not found: ' + s.name);
+    const end = src.indexOf('\n  },', nameAt), val = LIVE[i][f] === undefined ? '{}' : lit(f, LIVE[i][f]), m = new RegExp(`[\\s,]${f}: `).exec(src.slice(nameAt, end));
+    if (!m) { const p = nameAt + `name: '${s.name}',`.length; src = src.slice(0, p) + ` ${f}: ${val},` + src.slice(p); continue; }
+    const a = nameAt + m.index + m[0].length; let b = a, depth = 0, q = false;
+    for (;; b++) { const ch = src[b]; if (ch === "'") q = !q; else if (!q) { if ('[({'.includes(ch)) depth++; else if (depth && '])}'.includes(ch)) depth--; else if (!depth && ',}\n'.includes(ch)) break; } }
+    src = src.slice(0, a) + val + src.slice(b);
+  } });
+  return src;
+}
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); $('msg').textContent = 'Copied. Paste it to Claude.'; } catch (e) { $('code').select(); $('msg').textContent = 'Selected: press Cmd+C or Ctrl+C.'; } };
+$('dl').onclick = async () => { try { const r = await fetch('audio.js', { cache: 'no-store' }); if (!r.ok) throw Error('audio.js did not load'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([patch(await r.text())], { type: 'text/javascript' })); a.download = 'audio.js'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); $('msg').textContent = 'Put it in the game folder instead of the old one.'; } catch (e) { $('msg').textContent = e.message; } };
+$('play').onclick = () => timer ? stop() : start(); $('orig').onclick = () => { orig = !orig; apply(); render(); };
+$('undo').onclick = () => back(undo, redo); $('redo').onclick = () => back(redo, undo);
+$('zi').onclick = () => { zoom = Math.min(6, zoom + 1); render(); }; $('zo').onclick = () => { zoom = Math.max(0, zoom - 1); render(); };
+$('reset').onclick = () => { remember(); for (const f of part === 'drums' ? DRUMS : [part]) if (BASE[si][f] !== undefined) L()[f] = clone(BASE[si][f]); else delete L()[f]; const b = BASE[si].mix && BASE[si].mix[part]; if (b) (L().mix ??= {})[part] = clone(b); else if (L().mix) { delete L().mix[part]; if (!Object.keys(L().mix).length) delete L().mix; } sel = null; changed(); };
+document.addEventListener('keydown', e => {
+  if (e.target.matches('textarea,select')) return;
+  if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) back(redo, undo); else back(undo, redo); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Space' && !(e.target.matches('button') && e.target.matches(':focus-visible'))) { e.preventDefault(); if (timer) stop(); else start(); return; }
+  if (e.target.matches('input') || !LEADS.includes(part)) return;
+  const n = L()[part].find(o => o.s === sel); if (!n) return;
+  if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); remember(); L()[part] = L()[part].filter(o => o !== n); sel = null; changed(); return; }
+  const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code]; if (!d) return; e.preventDefault();
+  const k = { ...n, s: Math.max(0, Math.min(128 - n.l, n.s + d[0])), m: Math.max(24, Math.min(96, n.m + d[1] * (e.shiftKey ? 12 : 1))) }; if (same(k, n)) return;
+  remember(); L()[part] = fit(L()[part].filter(o => o !== n), k); sel = k.s; apply(); hearNote(k); changed();
+});
+document.addEventListener('keyup', e => { if (e.code === 'Space' && e.target.matches('button') && !e.target.matches(':focus-visible')) e.preventDefault(); });
+let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 120); });
+(function loop() {
+  requestAnimationFrame(loop); if (!timer) return; const t = AudioSys.ctx.currentTime; let h = null; while (shown.length && shown[0][1] <= t) h = shown.shift()[0]; if (h === null) return;
+  const bar = Math.floor(h / spb()), k = SECS[kindOf(S())].findIndex(([, a, b]) => bar >= a && bar < b), first = SECS[kindOf(S())][k][1];
+  head = secsOf(S(), part).includes(k) ? LEADS.includes(part) ? h - first * spb() : h : -1; paint();
+})();
+apply(); render();
+</script>
+</body>
+</html>
