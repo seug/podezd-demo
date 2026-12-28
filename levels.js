@@ -212,9 +212,9 @@ const MZ = [
     goods: ['radio', 'tvpile', 'scrap', 'tvpile'], dec: ['paper', 'trash', 'glass', 'ash', 'cable'] },
   { name: 'Meteoriti', dark: 0.72, open: false, fill: 'meteor', race: 'magma', en: [['magma', 3], ['rifleman', 1], ['grenadier', 1], ['vet', 1]],
     goods: ['meteor', 'meteor', 'crystal', 'scrap'], dec: ['ash', 'ash', 'dirt', 'glass'] },
-  { name: 'Nije odavde', dark: 0.8, open: false, fill: 'alien', race: 'vanzem', en: [['vanzem', 3], ['omon', 1], ['cop', 1], ['rifleman', 1], ['bratok', 1]],
+  { name: 'Nije odavde', dark: 0.8, open: false, fill: 'alien', race: 'folijas', en: [['folijas', 3], ['omon', 1], ['cop', 1], ['rifleman', 1], ['bratok', 1]],
     goods: ['alienjar', 'alienjar', 'alienbody', 'crystal'], dec: ['slime', 'slime', 'tentacle', 'ash'] },
-  { name: 'Kraj reda', dark: 0.86, open: false, fill: 'end', race: 'vanzem', en: [['vanzem', 2], ['magma', 1], ['brute', 1], ['vet', 1], ['grenadier', 1], ['bratok', 1]],
+  { name: 'Kraj reda', dark: 0.86, open: false, fill: 'end', race: 'folijas', en: [['folijas', 2], ['magma', 1], ['brute', 1], ['vet', 1], ['grenadier', 1], ['bratok', 1]],
     goods: ['bags', 'scrap', 'barrel', 'tyre', 'alienjar'], dec: ['tentacle', 'slime', 'trash', 'blood', 'ash'] },
 ];
 const GAPS = new Set([4, 5, 12, 13]);

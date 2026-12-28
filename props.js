@@ -227,10 +227,10 @@ add('alienjar', 1, 1, 1, (g, X, Y) => {   // from a school museum: a piglet in f
   R(g, X + 3, Y + 1, 10, 14, '#1c2622'); R(g, X + 4, Y + 3, 8, 10, '#4a9a68'); R(g, X + 4, Y + 11, 8, 2, '#8ae0a4'); R(g, X + 5, Y + 3, 1, 8, '#a8e0bc');
   disc(g, X + 8, Y + 7, 2, '#d8b8a4'); R(g, X + 7, Y + 9, 4, 2, '#c8a490'); P(g, X + 6, Y + 5, '#c8a490'); P(g, X + 10, Y + 5, '#c8a490'); P(g, X + 8, Y + 7, '#a87a6a'); R(g, X + 3, Y + 1, 10, 2, '#8a8e90'); R(g, X + 5, Y + 13, 6, 1, '#e8e0c8');
 }, { light: { r: 38, col: [90, 240, 140], i: 0.5 } });
-add('alienbody', 2, 1, 1, (g, X, Y) => {   // a shop dummy in a rubber mask on a hospital trolley: ten roubles to look at the alien
+add('alienbody', 2, 1, 1, (g, X, Y) => {   // a shop dummy wrapped in kitchen foil on a hospital trolley: ten dinars to look at the thing from the sky
   R(g, X + 1, Y + 1, 30, 14, '#3a3e44'); R(g, X + 2, Y + 2, 28, 12, '#a8a498'); R(g, X + 2, Y + 2, 28, 1, '#ccc8bc');
   R(g, X + 3, Y + 5, 8, 2, '#d0b494'); R(g, X + 3, Y + 9, 8, 2, '#d0b494'); R(g, X + 11, Y + 4, 10, 8, '#d8bc9c'); R(g, X + 11, Y + 7, 10, 1, '#8a7458'); R(g, X + 13, Y + 3, 6, 1, '#d0b494'); R(g, X + 13, Y + 12, 6, 1, '#d0b494'); for (const x of [7, 10, 20]) { P(g, X + x, Y + 5, '#6a5a44'); P(g, X + x, Y + 10, '#6a5a44'); }
-  disc(g, X + 25, Y + 8, 4, '#7c9a80'); R(g, X + 21, Y + 7, 1, 3, '#4a5a4c'); P(g, X + 26, Y + 6, '#0a0a0c'); P(g, X + 27, Y + 6, '#0a0a0c'); P(g, X + 26, Y + 10, '#0a0a0c'); P(g, X + 27, Y + 10, '#0a0a0c'); R(g, X + 14, Y + 5, 4, 2, '#f0ead8'); P(g, X + 15, Y + 6, '#a02018');
+  disc(g, X + 25, Y + 8, 4, '#98a2ac'); for (const [i, j, c] of [[23, 5, '#eef4f8'], [25, 7, '#c8d2da'], [27, 9, '#eef4f8'], [24, 10, '#78828c'], [26, 5, '#78828c'], [22, 8, '#c8d2da'], [25, 11, '#eef4f8']]) R(g, X + i, Y + j, 2, 1, c); R(g, X + 14, Y + 5, 4, 2, '#f0ead8'); P(g, X + 15, Y + 6, '#a02018');
 }, { light: { r: 36, col: [170, 230, 180], i: 0.4 } });
 add('ufopart', 2, 2, 1, (g, X, Y) => {   // what is left of a Soviet satellite: a dish, a scorched body, a solar panel
   R(g, X + 1, Y + 3, 11, 18, '#14161a'); R(g, X + 2, Y + 4, 9, 16, '#24406a'); for (let k = 0; k < 4; k++) R(g, X + 2, Y + 4 + k * 4, 9, 1, '#7a8a9a'); R(g, X + 6, Y + 4, 1, 16, '#7a8a9a'); ln(g, X + 3, Y + 6, X + 9, Y + 15, '#a8c0d8');

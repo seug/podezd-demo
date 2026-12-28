@@ -50,7 +50,7 @@ const PAL = {
   blatar:   { id: 'blatar', j: '#4a3a28', s: '#2a2014', hair: '#4a3a28', skin: '#5a4630', legs: '#3a2a18' },
   tvglav:   { id: 'tvglav', j: '#2a2a30', s: '#141418', hair: '#3a3a3a', skin: '#d8a47c', legs: '#111' },
   magma:    { id: 'magma', j: '#3a1a10', s: '#1a0804', hair: '#ff7a20', skin: '#ff7a20', legs: '#2a0a04' },
-  vanzem:   { id: 'vanzem', j: '#5a6a70', s: '#2a3a40', hair: '#9ab8a0', skin: '#9ab8a0', legs: '#2a3a40' },
+  folijas:  { id: 'folijas', j: '#7a2a34', s: '#3a1418', hair: '#8a8478', skin: '#d8a47c', legs: '#c8967a' },
   babka:    { id: 'babka', j: '#5a3a32', s: '#35211c', hair: '#a83a4a', skin: '#d8a47c', legs: '#2a2020' },
   trader:   { id: 'trader', j: '#6a5a4a', s: '#3e342a', hair: '#2a2a2a', skin: '#c89070', legs: '#222' },
   butcher:  { id: 'butcher', j: '#d8d0c8', s: '#9a8a80', hair: '#3a2a1a', skin: '#d8a47c', legs: '#333', stripe: '#a02020' },
@@ -91,7 +91,7 @@ const LOOKS = {
   blatar:   { j: ['#4a3a28', '#3e3020'], head: ['mud'], hair: ['#4a3a28'] },
   tvglav:   { j: ['#2a2a30', '#3a2a3a', '#2a3a3a'], head: ['tv'] },
   magma:    { j: ['#8e9498', '#7c8284', '#9a968c'], head: ['heat'], mech: 'tank', claw: '#5a3a26', legs: '#6a6e70', dirt: 1 },   // foundry heat suit, two gas bottles, a burner
-  vanzem:   { j: ['#6a7a52', '#8a8a4a', '#5a6a70'], head: ['alien'], mech: 'caps', glove: '#23282a' },   // chemical suit and a rubber alien mask
+  folijas:  { j: ['#7a2a34', '#2c5a5c', '#7a6430'], stripe: ['#d8c088', null], head: ['foil'], hair: ['#8a8478', '#5a3a22', '#c8c4b8'], beard: 1, legs: '#c8967a' },   // dressing gown, bare legs, a hat of kitchen foil against the rays
   // Klimovski karjeri
   lovac:    { j: ['#4a5230', '#5a5030', '#3e4a2c'], head: ['ushanka', 'beanie', 'kepka'], hair: ['#4a3a2a', '#6a6a6a'], cap: ['#4a4a2c'], beard: 0.7 },
   drvoseca: { j: ['#7a2a22', '#2a3a5a', '#5a4a2a'], head: ['beanie', 'bald', 'hair'], hair: ['#3a2a1a', '#8a5a30'], beard: 0.8, braces: '#2a2018' },
@@ -191,7 +191,7 @@ const ETYPES = {
   blatar:    { faction: 'band', weapons: ['claw'], hp: 2, speed: 58, mud: true },
   tvglav:    { faction: 'band', weapons: ['tt', 'pm', 'aps'] },
   magma:     { faction: 'band', weapons: ['claw'], speed: 80, magma: true, fireproof: true },
-  vanzem:    { faction: 'band', weapons: ['ray'] },
+  folijas:   { faction: 'band', weapons: ['aps', 'ray', 'aps'], speed: 96 },
   // Klimovski karjeri: forest people, things from the water, the crew that never left the submarine
   lovac:     { faction: 'band', weapons: ['rifle', 'shotgun', 'rifle', 'crossbow'] },
   drvoseca:  { faction: 'band', weapons: ['axe'], hp: 2, speed: 80 },
@@ -527,9 +527,9 @@ function startWar(x, y, r) { for (const e of enemies) if (e.alive && dist(x, y, 
 const WAR_VIEW = 235;   // they only fight each other around the hero, so nothing is over before he gets there
 
 // ---------------------------------------------------------------- animals: hearing and leaping
-const FREAK = new Set(['psoglav', 'ptica', 'bik', 'blatar', 'tvglav', 'magma', 'vanzem', 'zabac', 'utopljenik', 'mutant', 'motoras', 'klipan', 'gorionik', 'kalem', 'kiselinac', 'mazutnik', 'trzaj', 'slepi']);   // people in masks
+const FREAK = new Set(['psoglav', 'ptica', 'bik', 'blatar', 'tvglav', 'magma', 'folijas', 'zabac', 'utopljenik', 'mutant', 'motoras', 'klipan', 'gorionik', 'kalem', 'kiselinac', 'mazutnik', 'trzaj', 'slepi']);   // people in masks
 const HEAR = { zabac: 10, mutant: 9, dog: 13, psoglav: 13, ptica: 11, bik: 9, slepi: 15, trzaj: 10 };   // how many steps away (walking distance) they hear footsteps
-const VOICE = { ptica: 'screech', zabac: 'croak', klipan: 'rev', zaceper: 'shout', trzaj: 'screech' };
+const VOICE = { folijas: 'laugh', ptica: 'screech', zabac: 'croak', klipan: 'rev', zaceper: 'shout', trzaj: 'screech' };
 const LEAPS = {
   dog:     { min: 18, max: 46,  wind: 0.2,  spd: 250, over: 8,  rest: 0.35, cd: [1.0, 1.7] },
   zabac:   { min: 24, max: 78,  wind: 0.36, spd: 270, over: 8,  rest: 0.5,  cd: [1.6, 2.6], fly: true },
@@ -549,6 +549,7 @@ const TRICKS = {
   gorionik: { k: 'flame',  min: 0,  max: 60,  wind: 0.45, rest: 0.8,  cd: [2.2, 3.4] },   // a long tongue out of the burner
   kalem:   { k: 'zap',     min: 0,  max: 34,  wind: 0.5,  rest: 0.8,  cd: [2.0, 3.2] },   // lets the condensers go at whoever stands close
   kiselinac: { k: 'lob',   min: 48, max: 130, wind: 0.5,  rest: 0.5,  cd: [3.0, 4.6], n: 3 },
+  folijas: { k: 'frenzy',  min: 30, max: 150, wind: 0.5,  rest: 1.2,  cd: [2.6, 4.2] },   // laughs, shuts his eyes and hoses the room from one side to the other; then he has to look what he hit
   zaceper: { k: 'hook',    min: 38, max: 88,  wind: 0.45, rest: 0.4,  cd: [2.4, 3.6] },   // a coupling hook on a chain drags you to him
 };
 const SLAM_R = 32, ZAP_R = 30, FLAME_L = 66;
@@ -561,6 +562,7 @@ function startTrick(e, tg, d) {
   if (/^(fan|lob|hurl|hook)$/.test(S.k) && allyInLine(e, tg, d, S.k === 'fan' ? 14 : 8)) return false;
   if (S.k === 'lob' && enemies.some(o => o !== e && o.alive && o !== tg && dist(o.x, o.y, tg.x, tg.y) < 26)) return false;
   if (S.k === 'flame' && allyInLine(e, tg, d, 14) || S.k === 'zap' && near(ZAP_R)) return false;
+  if (S.k === 'frenzy' && (!WEAP[e.weapon] || !WEAP[e.weapon].gun || e.ammo < 5 || L.weapon || enemies.some(o => o !== e && o.alive && mates(o, e) && dist(o.x, o.y, e.x, e.y) < 170 && Math.abs(angDiff(Math.atan2(tg.y - e.y, tg.x - e.x), Math.atan2(o.y - e.y, o.x - e.x))) < 0.95))) return false;
   if (S.k === 'slam' && near(SLAM_R) || S.k === 'flail' && near(22)) return false;
   if (/^(flank|stutter|flail|rev)$/.test(S.k) && (!clearRun(e, tg.x, tg.y) || fires.length && fireDanger((e.x + tg.x) / 2, (e.y + tg.y) / 2) > 0)) return false;
   e.trick = { ph: 'wind', t: 0, tg, ang: Math.atan2(tg.y - e.y, tg.x - e.x), hit: new Set() }; e.atk = null;
@@ -569,7 +571,7 @@ function startTrick(e, tg, d) {
 function endTrick(e) { const S = TRICKS[e.kind]; e.trick = null; e.leapCd = rand(S.cd[0], S.cd[1]) * ez(1, 1.2); e.flank = Math.random() < 0.5 ? 1 : -1; }
 function trickHit(e, R, all) {   // whoever he runs into; true if somebody was there
   const q = e.trick; let any = false;
-  for (const o of all ? [player, ...enemies, ...npcs] : [q.tg]) { if (o === e || !o.alive || o.tied || o.caged || hidden(o) || q.hit.has(o) || dist(e.x, e.y, o.x, o.y) > R + (o.r || 4.5) || !los(e.x, e.y, o.x, o.y)) continue; q.hit.add(o); any = true; hitActor(o, Math.atan2(o.y - e.y, o.x - e.x), 'melee', false); smearWeapon(e, 1.5); }
+  for (const o of all ? [player, ...enemies, ...npcs] : [q.tg]) { if (o === e || !o.alive || o.tied || o.caged || hidden(o) || q.hit.has(o) || dist(e.x, e.y, o.x, o.y) > R + (o.r || 4.5) || !los(e.x, e.y, o.x, o.y)) continue; q.hit.add(o); any = true; if (o.boss) angered(o, e); hitActor(o, Math.atan2(o.y - e.y, o.x - e.x), 'melee', false); smearWeapon(e, 1.5); }
   return any;
 }
 function updateTrick(e, dt) {
@@ -593,6 +595,7 @@ function updateTrick(e, dt) {
     if (/^(fan|hurl|lob)$/.test(S.k)) { e.used = (e.used || 0) + 1; e.atk = 'over'; e.atkT = 0.17; AudioSys.sfx('swing'); rest(); }
     else if (S.k === 'hook') { q.hx = x; q.hy = y; q.len = 0; e.atk = 'stab'; e.atkT = 0.17; AudioSys.sfx('clank'); }
     else if (S.k === 'stutter') { q.n = 0; q.still = true; }
+    else if (S.k === 'frenzy') { q.mid = q.ang; q.n = 0; q.cnt = Math.min(e.ammo, ez(11, 8)); AudioSys.sfx('laugh'); }
     return;
   }
   if (S.k === 'rev') {   // turns wide: let him come and step inside the curve; a wall stalls the motor
@@ -620,6 +623,9 @@ function updateTrick(e, dt) {
     if (!e.atk || e.atkT > 0.36) { e.atk = q.n & 1 ? 'slash' : 'back'; e.atkT = 0.1; q.n = (q.n || 0) + 1; q.hit.clear(); AudioSys.sfx('swing'); }
     if (e.atkT > 0.17 && e.atkT < 0.32) { trickHit(e, 11, true); const x = e.x + Math.cos(e.ang) * 14, y = e.y + Math.sin(e.ang) * 14, pr = propAt(x, y); if (pr && q.pn !== q.n) { q.pn = q.n; propHit(pr, x, y, e.ang + Math.PI, false); } }
     if (q.t > 1.5) rest();
+  } else if (S.k === 'frenzy') {   // the line goes from one side to the other: run ahead of it, or get behind something
+    const D = q.cnt * 0.085, u = q.t / D; e.ang = q.mid + e.flank * (1.5 * u - 0.75) + Math.sin(time * 40) * 0.05; step(e.ang + Math.PI / 2 * e.flank, 34);
+    if (q.n < q.cnt && q.t > q.n * 0.085) { q.n++; enemyShot(e); e.flash = 0.05; } if (u >= 1) { AudioSys.sfx('click'); rest(); }
   } else if (S.k === 'hook') hookStep(e, q, dt, rest);
 }
 function discharge(e) {
@@ -708,7 +714,7 @@ function drawFlung() {
 // how he looks while he gets ready (drawn in his own frame)
 function trickPose(a) {
   const q = a.trick, k = TRICKS[a.kind].k, u = q.ph === 'wind' ? Math.min(1, q.t / trickWind(TRICKS[a.kind])) : 0;
-  if (q.ph === 'wind') { if (k === 'slam' || k === 'hurl') { ctx.translate(-2 * u, 0); ctx.scale(1 + 0.22 * u, 1 + 0.22 * u); } else if (k === 'fan' || k === 'lob' || k === 'hook') { ctx.rotate(0.7 * u); ctx.translate(-2 * u, 0); } else if (k === 'flail') ctx.rotate(Math.sin(q.t * 40) * 0.25 * u); else ctx.scale(1 - 0.12 * u, 1 + 0.06 * u); }
+  if (q.ph === 'wind') { if (k === 'slam' || k === 'hurl') { ctx.translate(-2 * u, 0); ctx.scale(1 + 0.22 * u, 1 + 0.22 * u); } else if (k === 'fan' || k === 'lob' || k === 'hook') { ctx.rotate(0.7 * u); ctx.translate(-2 * u, 0); } else if (k === 'flail' || k === 'frenzy') ctx.rotate(Math.sin(q.t * 40) * 0.25 * u); else ctx.scale(1 - 0.12 * u, 1 + 0.06 * u); }
   else if (q.ph === 'go' && k === 'stutter' && q.still) ctx.translate(Math.sin(time * 90) * 0.6, 0);
   else if (q.ph === 'go' && k === 'hook' && q.got) ctx.translate(-2, 0);
   else if (q.ph === 'rest') { if (k === 'slam') { ctx.translate(3, 0); ctx.scale(0.94, 1.08); } else ctx.scale(0.95, 1.03); }
@@ -1300,10 +1306,15 @@ const BOSS_CREW = {
   robokop: [['omon', 'ak74'], ['cuvar', 'aksu']], majka: [['vohra', 'ak74'], ['vohra', 'pkm']],
   glavvrac: [['obezb', 'ak74'], ['obezb', 'aksu']], profesor: [['obezb', 'ak74'], ['obezb', 'aksu']], masinist: [['transpol', 'ak74'], ['transpol', 'aksu']],
 };
+// Whoever serves the boss is on his side, whatever his own faction. Only these would really go for him:
+const REBELS = { nacelnik: /^(thug|kozhan|vet|bratok)$/, kentaur: /^omon$/, robokop: /^zatvorenik$/, profesor: /^(krojeni|trzaj)$/ };
+const mates = (a, b) => a.faction === b.faction || !!(a.bossMan && b.bossMan);
+const sideMan = m => { m.bossMan = true; return m; };
 const BOSS_SUPPLY = 4.5;
 const gunPower = e => { const w = WEAP[e.weapon]; return w && w.gun ? w.mag * w.pellets * shotDmg(e.weapon) : 0; };
 function armBoss(b, reach) {
   const M = enemies.find(e => e.boss), crew = M && BOSS_CREW[M.kind]; if (!crew) return;
+  for (const e of enemies) if (!REBELS[M.kind] || !REBELS[M.kind].test(e.kind)) sideMan(e);
   const near = o => dist(o.x, o.y, M.x, M.y) < 22 * T; let have = 0; for (const e of enemies) if (!e.boss && !e.aqua && near(e)) have += gunPower(e);
   const spots = []; for (let i = 0; i < reach.length; i++) {
     if (!reach[i]) continue; const x = i % mw * T + 8, y = (i / mw | 0) * T + 8, d = dist(x, y, M.x, M.y);
@@ -1311,7 +1322,7 @@ function armBoss(b, reach) {
   }
   for (let k = 0; (k < 3 || have < M.maxHp * (BOSS_SUPPLY + (M.kind === 'glavvrac' || M.kind === 'profesor' ? 2 : 0))) && k < 12 && spots.length; k++) {
     let best = null, bd = -1; for (let q = 0; q < 14; q++) { const s = spots[Math.random() * spots.length | 0]; let d = 1e9; for (const e of enemies) d = Math.min(d, dist(e.x, e.y, s.x, s.y)); if (d > bd) { bd = d; best = s; } }   // spread out
-    const [kind, weapon] = crew[k % crew.length], m = mkEnemy({ kind, weapon, x: best.x, y: best.y }); m.ammo = WEAP[weapon].mag; m.loyal = true; enemies.push(m); have += gunPower(m);
+    const [kind, weapon] = crew[k % crew.length], m = mkEnemy({ kind, weapon, x: best.x, y: best.y }); m.ammo = WEAP[weapon].mag; m.loyal = true; enemies.push(sideMan(m)); have += gunPower(m);
   }
 }
 function bossHelp(dt) {
@@ -1322,7 +1333,7 @@ function bossHelp(dt) {
   b.helpT = (b.helpT === undefined ? ez(5, 3) : b.helpT) - dt; if (b.helpT > 0 || enemies.filter(e => e.alive && e.help).length > 1) return;
   const far = (L.vents || []).filter(v => !solid(v.x, v.y) && dist(v.x * T + 8, v.y * T + 8, p.x, p.y) > 95).sort((a, c) => dist(a.x * T, a.y * T, p.x, p.y) - dist(c.x * T, c.y * T, p.x, p.y));
   const v = far.find(q => !los(q.x * T + 8, q.y * T + 8, p.x, p.y)) || far[far.length - 1]; if (!v) return;
-  b.helpT = ez(14, 8); const [kind, weapon] = BOSS_HELP[b.kind], m = mkEnemy({ kind, weapon, x: v.x * T + 8, y: v.y * T + 8 }); m.ammo = WEAP[weapon].mag; m.state = 'hunt'; m.help = m.loyal = true; enemies.push(m); AudioSys.sfx('shout');
+  b.helpT = ez(14, 8); const [kind, weapon] = BOSS_HELP[b.kind], m = mkEnemy({ kind, weapon, x: v.x * T + 8, y: v.y * T + 8 }); m.ammo = WEAP[weapon].mag; m.state = 'hunt'; m.help = m.loyal = true; enemies.push(sideMan(m)); AudioSys.sfx('shout');
 }
 // A boss who is being shot does not stand there: a few bullets bring him round, he throws himself out of the line and comes back at once.
 // Only guns shorten his open moment; with a blade or bare hands all of it can be used.
@@ -1340,7 +1351,7 @@ function rollStart(e) {   // to the side of the bullets, behind something if the
 }
 function rollStep(e, B, dt) { const v = 205 * dt; e.hop = 0.1 * Math.sin(Math.min(1, B.t / 0.26) * Math.PI); if (B.t > 0.26 || !tryMove(e, B.ang, v)) { e.bs = null; e.hop = 0; e.cd = 0; } else e.walk += v * 0.16; }
 function bossHit(e, dmg, ang, byPlayer, shot) {
-  if (shot) dmg = shotDmg(shot) * shotSoft(e, ang) * (byPlayer ? 1 : 0.25), byPlayer && shotSore(e, dmg, ang); else if (DUEL.has(e.kind)) dmg *= duelSoft(e, ang, dmg) * (byPlayer ? 1 : 0.25); else if (e.groggy > 0) dmg *= 1; else dmg *= pumpsLeft() ? 0.12 : 0.6;
+  if (shot) dmg = shotDmg(shot) * shotSoft(e, ang) * (byPlayer ? 1 : 0.25), (byPlayer || e.tgt && e.tgt !== player) && shotSore(e, dmg, ang); else if (DUEL.has(e.kind)) dmg *= duelSoft(e, ang, dmg) * (byPlayer ? 1 : 0.25); else if (e.groggy > 0) dmg *= 1; else dmg *= pumpsLeft() ? 0.12 : 0.6;
   e.hp -= dmg; e.blood = Math.min(4, 4 * (1 - e.hp / e.maxHp)); if (e.state === 'idle') e.state = 'hunt';
   if (dmg >= 0.5) { bloodSplat(e.x + rand(-6, 6), e.y + rand(-6, 6), ang, 0.4); if (Math.random() < 0.3) gibs(e.x, e.y, ang, 2); } else particles.push({ x: e.x - Math.cos(ang) * 9, y: e.y - Math.sin(ang) * 9, vx: -Math.cos(ang) * 60 + rand(-50, 50), vy: -Math.sin(ang) * 60 + rand(-50, 50), life: 0.15, col: '#ffe080', size: 1 });
   AudioSys.sfx(dmg >= 0.5 ? 'stab' : 'thud');
@@ -1360,8 +1371,8 @@ function bossAI(e, dt) {
   if (e.groggy > 0) { e.groggy -= dt; e.ang += Math.sin(time * 9) * 0.02; if (Math.random() < 0.4) particles.push({ x: e.x + rand(-9, 9), y: e.y + rand(-9, 9), vx: 0, vy: -20, life: 0.5, col: 'rgba(220,230,236,0.6)', size: 2 }); return; }
   const enraged = !pumpsLeft(), d = dist(e.x, e.y, p.x, p.y), toP = Math.atan2(p.y - e.y, p.x - e.x), B = e.bs, sees = los(e.x, e.y, p.x, p.y);
   const stage = e.hp < e.maxHp * 0.33 ? 2 : e.hp < e.maxHp * 0.66 ? 1 : 0;
-  if (stage > (e.stage || 0)) { e.stage = stage; AudioSys.sfx('shout'); for (const v of (L.vents || []).slice().sort((a, b) => dist(b.x * T, b.y * T, p.x, p.y) - dist(a.x * T, a.y * T, p.x, p.y)).slice(0, 1 + stage)) { const m = mkEnemy({ kind: stage === 2 ? 'mutant' : 'zabac', x: v.x * T + 8, y: v.y * T + 8 }); m.state = 'hunt'; enemies.push(m); splash(m.x, m.y, '#4a7078'); }
-    const v = (L.vents || [])[randi(0, 3)]; if (v) { const m = mkEnemy({ kind: 'mornar', x: v.x * T + 8, y: v.y * T + 8, weapon: stage === 2 ? 'ak74' : 'aksu' }); m.state = 'hunt'; enemies.push(m); splash(m.x, m.y, '#4a7078'); } }   // one of his crew brings a rifle
+  if (stage > (e.stage || 0)) { e.stage = stage; AudioSys.sfx('shout'); for (const v of (L.vents || []).slice().sort((a, b) => dist(b.x * T, b.y * T, p.x, p.y) - dist(a.x * T, a.y * T, p.x, p.y)).slice(0, 1 + stage)) { const m = mkEnemy({ kind: stage === 2 ? 'mutant' : 'zabac', x: v.x * T + 8, y: v.y * T + 8 }); m.state = 'hunt'; enemies.push(sideMan(m)); splash(m.x, m.y, '#4a7078'); }
+    const v = (L.vents || [])[randi(0, 3)]; if (v) { const m = mkEnemy({ kind: 'mornar', x: v.x * T + 8, y: v.y * T + 8, weapon: stage === 2 ? 'ak74' : 'aksu' }); m.state = 'hunt'; enemies.push(sideMan(m)); splash(m.x, m.y, '#4a7078'); } }   // one of his crew brings a rifle
   if (!B) {
     e.ang = turnTo(e.ang, toP, dt * 3.5);
     if (hot) e.cd -= dt * 1.5; const haste = underFire(e, 3) ? 1.7 : 1; if (!sees) followFlow(e, (enraged ? 60 : 44) * haste * dt); else if (d > 46) stepToward(e, p.x, p.y, (enraged ? 56 : 38) * haste * dt); else if (!tryMove(e, toP + 1.5 * (e.flank || 1), 34 * dt)) e.flank = -(e.flank || 1); else e.walk += dt * 5;
@@ -1404,14 +1415,29 @@ function duelSoft(e, ang, dmg) { return e.groggy > 0 ? (dmg === 1 ? 0.6 : 1) : e
 function duelOpen(e, t) { e.groggy = Math.max(e.groggy || 0, t * ez(1, 1.25)); e.openT = 0; e.bs = null; e.cd = 0.5; }
 function duelCall(e, kinds) {   // help comes through the farthest door
   const v = (L.vents || []).slice().sort((a, b) => dist(b.x * T, b.y * T, player.x, player.y) - dist(a.x * T, a.y * T, player.x, player.y));
-  kinds.forEach((kind, k) => { const q = v[k % Math.max(1, v.length)]; if (!q) return; const m = mkEnemy({ kind, x: q.x * T + 8, y: q.y * T + 8 }); m.state = 'hunt'; enemies.push(m); if (kind === 'vanzem') splash(m.x, m.y, '#5a5a50'); });
+  kinds.forEach((kind, k) => { const q = v[k % Math.max(1, v.length)]; if (!q) return; const m = mkEnemy({ kind, x: q.x * T + 8, y: q.y * T + 8 }); m.state = 'hunt'; enemies.push(sideMan(m)); });
+}
+// He fights whoever hurts him, not only the hero: a man of the other side who shot or cut him becomes his target,
+// above all when the hero is out of sight. While an attack runs he keeps to the one he began it with.
+function angered(b, o) { if (o.boss || o.vip || o.kind === undefined || mates(o, b)) return; b.foeBy = o; b.foeT = time; }
+function duelTarget(e) {
+  const p = player, o = e.foeBy; if (e.bs) return e.tgt || p;
+  if (!o || !o.alive || time - e.foeT > 6 || hidden(o)) return (e.tgt = p);
+  if (e.tgt === o && time < e.tgtT) return o; if (e.tgt === p && time < e.tgtT && los(e.x, e.y, p.x, p.y)) return p;
+  const dP = los(e.x, e.y, p.x, p.y) ? dist(e.x, e.y, p.x, p.y) : 1e9, dO = dist(e.x, e.y, o.x, o.y) * (los(e.x, e.y, o.x, o.y) ? 1 : 2);
+  e.tgtT = time + 1.6; return (e.tgt = dP === 1e9 || dO < dP * rand(0.6, 1.4) ? o : p);
+}
+function bossCut(e, o, ang) { if (o === player) killPlayer(ang); else if (mates(e, o)) knockDown(o, ang); else { atkNow = null; kill(o, ang, 'melee', false); } }   // his own men only fall over
+function foeWalk(e, o, v) {   // the way to a man he cannot see
+  if (!e.way || time > e.wayT || !e.way.length) { e.way = findPath(e, o.x, o.y) || []; e.wayT = time + 0.6; } if (!e.way.length) return followFlow(e, v);
+  const i = e.way[0], x = i % mw * T + 8, y = (i / mw | 0) * T + 8; if (dist(e.x, e.y, x, y) < 5) e.way.shift(); e.ang = turnTo(e.ang, Math.atan2(y - e.y, x - e.x), 0.2); stepToward(e, x, y, v);
 }
 function duelDash(e, B, dt, v, R) {   // straight ahead until something solid stops him
   const n = Math.ceil(v * dt / 2.5), st = v * dt / n, c = Math.cos(B.ang), s = Math.sin(B.ang);
   for (let k = 0; k < n; k++) {
     if (hitsWall(e.x + c * st, e.y + s * st, e.r)) { const hx = e.x + c * (e.r + 5), hy = e.y + s * (e.r + 5), pr = propAt(hx, hy); if (pr) propHit(pr, hx, hy, B.ang + Math.PI, true); shake = 9; AudioSys.sfx('thud'); AudioSys.sfx('boom'); for (let q = 0; q < 26; q++) particles.push({ x: hx, y: hy, vx: -c * rand(10, 120) + rand(-70, 70), vy: -s * rand(10, 120) + rand(-70, 70), life: rand(0.15, 0.5), col: ['#b8b0a4', '#8a8278', '#5a5450'][q % 3], size: 1 + (q & 1) }); return 'wall'; }
     e.x += c * st; e.y += s * st; e.walk += st * 0.12; B.go = (B.go || 0) + st; B.hit ||= new Set();
-    for (const o of [player, ...enemies, ...npcs]) { if (o === e || !o.alive || o.vip || o.caged || B.hit.has(o) || dist(e.x + c * 4, e.y + s * 4, o.x, o.y) > R + o.r) continue; B.hit.add(o); if (o === player) killPlayer(B.ang); else if (o.human !== undefined) killNpc(o, B.ang, false); else if (!o.boss && !hidden(o)) knockDown(o, B.ang); }
+    for (const o of [player, ...enemies, ...npcs]) { if (o === e || !o.alive || o.vip || o.caged || B.hit.has(o) || dist(e.x + c * 4, e.y + s * 4, o.x, o.y) > R + o.r) continue; B.hit.add(o); if (o.human !== undefined) killNpc(o, B.ang, false); else if (!o.boss && !hidden(o)) bossCut(e, o, B.ang); }
   }
   if (Math.random() < 0.8) particles.push({ x: e.x - c * 10 + rand(-6, 6), y: e.y - s * 10 + rand(-6, 6), vx: rand(-20, 20), vy: rand(-20, 20), life: rand(0.2, 0.5), col: 'rgba(150,140,125,0.45)', size: 2 });
   return B.go > B.len ? 'end' : '';
@@ -1420,13 +1446,13 @@ function duelStomp(e, x, y, R) {
   shake = 8; AudioSys.sfx('boom'); AudioSys.sfx('thud'); makeNoise(x, y, 160);
   for (let k = 0; k < 34; k++) { const a = Math.random() * TAU, v = rand(50, 170); particles.push({ x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: R / 200 + rand(0, 0.12), col: ['#8a8278', '#5a5450', '#c8c0b0'][k % 3], size: 1 + (k & 1) }); }
   const hit = o => o.alive && dist(x, y, o.x, o.y) < R && los(e.x, e.y, o.x, o.y); if (hit(player)) killPlayer(Math.atan2(player.y - y, player.x - x));
-  for (const o of enemies) if (o !== e && !o.boss && !hidden(o) && hit(o)) knockDown(o, Math.atan2(o.y - y, o.x - x));
+  for (const o of enemies) if (o !== e && !o.boss && !hidden(o) && hit(o)) bossCut(e, o, Math.atan2(o.y - y, o.x - x));
 }
 function duelAI(e, dt) {
-  const p = player, kind = e.kind, horse = kind === 'kentaur', voice = horse ? 'neigh' : 'shout'; if (kind === 'profesor') flyGlobs(dt); e.stun = e.down = 0; e.hop = 0; e.zapCd = (e.zapCd || 0) - dt; e.openT = (e.openT || 0) + dt;
+  const p = duelTarget(e), kind = e.kind, horse = kind === 'kentaur', voice = horse ? 'neigh' : 'shout'; if (kind === 'profesor') flyGlobs(dt); e.stun = e.down = 0; e.hop = 0; e.zapCd = (e.zapCd || 0) - dt; e.openT = (e.openT || 0) + dt;
   if (kind === 'kentaur') { e.hx = e.x - Math.cos(e.ang) * 28; e.hy = e.y - Math.sin(e.ang) * 28; }
-  if (e.state === 'idle') { e.ang = turnTo(e.ang, e.look, dt); if (p.alive && !p.tied && phaseTimer > 1.2 && dist(e.x, e.y, p.x, p.y) < 165 && los(e.x, e.y, p.x, p.y)) { e.state = 'hunt'; e.cd = ez(1, 1.4); AudioSys.sfx(voice); shake = 3; } return; }
-  if (!p.alive) return;
+  if (e.state === 'idle') { e.ang = turnTo(e.ang, e.look, dt); if (player.alive && !player.tied && phaseTimer > 1.2 && dist(e.x, e.y, player.x, player.y) < 165 && los(e.x, e.y, player.x, player.y)) { e.state = 'hunt'; e.cd = ez(1, 1.4); AudioSys.sfx(voice); shake = 3; } return; }
+  if (!player.alive) return;
   if (kind === 'robokop' && e.zapCd <= 0) for (const h of hazards) if (h.t === 'arc' && h.ph === 'on' && h.set.has(Math.floor(e.x / T) + Math.floor(e.y / T) * mw)) {   // steel plates and a live floor
     e.zapCd = 9; duelOpen(e, 3.2); AudioSys.sfx('zap'); AudioSys.sfx('buzz'); shake = 6; bossHit(e, 5, Math.random() * TAU, true); if (!e.alive) return; break; }
   const steel = kind === 'robokop', hot = underFire(e); e.rollCd = (e.rollCd || 0) - dt; if (shakeOff(e, ez(0.12, 0.17))) { if (!steel) rollStart(e); }
@@ -1437,11 +1463,11 @@ function duelAI(e, dt) {
   }
   const d = dist(e.x, e.y, p.x, p.y), toP = Math.atan2(p.y - e.y, p.x - e.x), sees = los(e.x, e.y, p.x, p.y), off = Math.abs(angDiff(e.ang, toP)), B = e.bs;
   const stage = e.hp < e.maxHp * 0.33 ? 2 : e.hp < e.maxHp * 0.66 ? 1 : 0, done = cd => { e.bs = null; e.cd = cd * ez(1, 1.25); };
-  if (stage > (e.stage || 0)) { e.stage = stage; AudioSys.sfx(voice); if (kind === 'nacelnik') duelCall(e, stage === 2 ? ['cop', 'cop'] : ['cop']); else if (kind === 'kentaur') duelCall(e, ['vanzem']); else if (kind === 'glavvrac') duelCall(e, stage === 2 ? ['sanitar', 'doktor'] : ['sanitar']); else if (kind === 'profesor') duelCall(e, stage === 2 ? ['trzaj'] : ['slepi']); else if (kind === 'masinist') duelCall(e, ['lozac']); }
+  if (stage > (e.stage || 0)) { e.stage = stage; AudioSys.sfx(voice); if (kind === 'nacelnik') duelCall(e, stage === 2 ? ['cop', 'cop'] : ['cop']); else if (kind === 'kentaur') duelCall(e, ['folijas']); else if (kind === 'glavvrac') duelCall(e, stage === 2 ? ['sanitar', 'doktor'] : ['sanitar']); else if (kind === 'profesor') duelCall(e, stage === 2 ? ['trzaj'] : ['slepi']); else if (kind === 'masinist') duelCall(e, ['lozac']); }
   if (!B) {
     if (hot) { e.cd -= dt * 1.5; if (!steel && e.rollCd <= 0 && e.cd > 0.15 && rollStart(e)) return; }
     e.ang = turnTo(e.ang, toP, dt * (kind === 'robokop' ? 2.6 : 4)); const haste = underFire(e, 3) && (!sees || d > 90) ? (steel ? 1.9 : 2.5) : 1, v = haste * { nacelnik: 36, kentaur: 74, robokop: 32, glavvrac: 42, profesor: 34, masinist: 38 }[kind] * (1 + stage * 0.12) * dt, ox = e.x, oy = e.y;
-    if (!sees) followFlow(e, v); else if (kind === 'kentaur' && d < 120) { const a = toP + (d < 74 ? 2 : 1.35) * (e.flank || 1); if (!tryMove(e, a, v)) e.flank = -(e.flank || 1); else e.walk += v * 0.12; } else if (d > 40) stepToward(e, p.x, p.y, v);
+    if (!sees) p === player ? followFlow(e, v) : foeWalk(e, p, v); else if (kind === 'kentaur' && d < 120) { const a = toP + (d < 74 ? 2 : 1.35) * (e.flank || 1); if (!tryMove(e, a, v)) e.flank = -(e.flank || 1); else e.walk += v * 0.12; } else if (d > 40) stepToward(e, p.x, p.y, v);
     e.ang = turnTo(e.ang, toP, dt * 2); if (kind === 'robokop' && dist(ox, oy, e.x, e.y) > 0.05 && (e.stepT = (e.stepT || 0) + dt) > 0.62) { e.stepT = 0; AudioSys.sfx('clank'); }
     let k = null;
     if (horse && d < 52 && off > 2 && e.cd < 0.8) k = 'kick'; else if (d < (horse ? 34 : 24) && e.cd < 0.8) k = horse ? 'rear' : 'smash';
@@ -1456,7 +1482,7 @@ function duelAI(e, dt) {
     if (B.w !== 1) { B.w = 1; if (horse) AudioSys.sfx('neigh'); } e.ang = B.ang; const r = duelDash(e, B, dt, (horse ? 285 : 225) + stage * 14, horse ? 12 : 8);
     if (r === 'wall') duelOpen(e, horse ? 2.3 : 2.7); else if (r === 'end') { if (horse && B.again === undefined && stage && sees) { e.bs = { k: 'charge', t: 0.15, n: 0, ang: B.ang, len: Math.max(110, d + 70), again: 1 }; } else duelOpen(e, horse ? 1.1 : 1.4); }
   } else if (B.k === 'smash') {   // the butt of the gun
-    if (B.t < 0.32) aim(5); B.w = Math.min(1, B.t / ez(0.4, 0.55)); if (B.w >= 1) { const c = Math.cos(e.ang), s = Math.sin(e.ang); AudioSys.sfx('swing'); e.atk = 'over'; e.atkT = 0.17; if (d < 26 && off < 1.15) killPlayer(e.ang); for (const o of enemies) if (o !== e && o.alive && !o.boss && !hidden(o) && dist(o.x, o.y, e.x + c * 14, e.y + s * 14) < 14) knockDown(o, e.ang); e.lunge = 0.2; if (kind === 'robokop') done(0.8); else duelOpen(e, 0.8); }
+    if (B.t < 0.32) aim(5); B.w = Math.min(1, B.t / ez(0.4, 0.55)); if (B.w >= 1) { const c = Math.cos(e.ang), s = Math.sin(e.ang); AudioSys.sfx('swing'); e.atk = 'over'; e.atkT = 0.17; const at = o => dist(e.x, e.y, o.x, o.y) < 26 && Math.abs(angDiff(e.ang, Math.atan2(o.y - e.y, o.x - e.x))) < 1.15; if (at(player)) killPlayer(e.ang); for (const o of enemies) if (o !== e && o.alive && !o.boss && !hidden(o) && (mates(e, o) ? dist(o.x, o.y, e.x + c * 14, e.y + s * 14) < 14 : at(o))) bossCut(e, o, e.ang); e.lunge = 0.2; if (kind === 'robokop') done(0.8); else duelOpen(e, 0.8); }
   } else if (B.k === 'shot') {   // both barrels, then he has to load
     if (B.t < 0.5) aim(6); if (B.t > ez(0.62, 0.8) + B.n * 0.42 && B.n < 2) { if (B.n) { B.ang = turnTo(B.ang, toP, 0.5); e.ang = B.ang; } B.n++; shoot(e, 'shotgun', B.ang, false); e.flash = 0.07; shake = Math.max(shake, 4); }
     if (B.n > 1 && B.t > ez(1.3, 1.5)) { AudioSys.sfx('click'); e.loading = true; duelOpen(e, 1.7); }
@@ -1465,7 +1491,7 @@ function duelAI(e, dt) {
   } else if (B.k === 'rear') {   // up on the hind legs, then down with everything he weighs
     B.w = Math.min(1, B.t / ez(0.5, 0.65)); e.hop = 0.16 * Math.sin(B.w * Math.PI * 0.75); if (B.t < 0.3) aim(6); if (B.w >= 1) { duelStomp(e, e.x + Math.cos(e.ang) * 10, e.y + Math.sin(e.ang) * 10, 34); duelOpen(e, 0.9); }
   } else if (B.k === 'kick') {
-    B.w = Math.min(1, B.t / ez(0.3, 0.42)); if (B.w >= 1) { const x = e.x - Math.cos(e.ang) * 44, y = e.y - Math.sin(e.ang) * 44; AudioSys.sfx('swing'); AudioSys.sfx('thud'); if (dist(x, y, p.x, p.y) < 17 && sees) killPlayer(e.ang + Math.PI); e.lunge = -0.2; done(0.7); }
+    B.w = Math.min(1, B.t / ez(0.3, 0.42)); if (B.w >= 1) { const x = e.x - Math.cos(e.ang) * 44, y = e.y - Math.sin(e.ang) * 44; AudioSys.sfx('swing'); AudioSys.sfx('thud'); for (const o of [player, ...enemies]) if (o.alive && !o.boss && !(o !== player && hidden(o)) && dist(x, y, o.x, o.y) < 17 && los(e.x, e.y, o.x, o.y)) bossCut(e, o, e.ang + Math.PI); e.lunge = -0.2; done(0.7); }
   } else if (B.k === 'knives') {   // a tray of scalpels, a fan at a time; then the tray is empty
     const N = 5, wd = ez(0.6, 0.8); if (B.t < wd - 0.15) aim(6); if (B.t > wd + B.n * 0.5 && B.n < 1 + (stage > 0)) { if (B.n) B.ang = toP + 0.1; e.ang = B.ang; B.n++; for (let q = 0; q < N; q++) fireBullet(e, B.ang + (q - (N - 1) / 2) * 0.21, false, THROWN, null, {}); AudioSys.sfx('swing'); AudioSys.sfx('stab'); } if (B.t > wd + 0.7 + (stage > 0 ? 0.5 : 0)) { AudioSys.sfx('clank'); duelOpen(e, 1.8); }
   } else if (B.k === 'flasks') {   // glass flasks from the rack on his chest
@@ -1473,11 +1499,11 @@ function duelAI(e, dt) {
   } else if (B.k === 'spray') {   // the sprayer from the disinfection room: a short cone, then the pump has to be worked up again
     const wd = ez(0.7, 0.9); if (B.t < wd) { aim(B.t < wd - 0.15 ? 6 : 1); return; } aim(ez(1.5, 1)); e.ang = B.ang; const c = Math.cos(B.ang), s = Math.sin(B.ang); if (!B.n) { B.n = 1; AudioSys.sfx('steam'); }
     for (let q = 0; q < 6; q++) { const a = B.ang + rand(-0.3, 0.3), v = rand(130, 270); particles.push({ x: e.x + c * 13, y: e.y + s * 13, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.12, 0.3), col: ['rgba(190,240,120,0.7)', 'rgba(140,200,80,0.6)', 'rgba(225,250,190,0.6)'][q % 3], size: 1 + (q & 1) }); }
-    const wet = o => o.alive && dist(e.x, e.y, o.x, o.y) < 74 && Math.abs(angDiff(B.ang, Math.atan2(o.y - e.y, o.x - e.x))) < 0.34 && los(e.x, e.y, o.x, o.y); if (wet(p)) killPlayer(B.ang); for (const o of enemies) if (o !== e && !o.boss && o.down <= 0 && !hidden(o) && wet(o)) knockDown(o, B.ang);
+    const wet = o => o.alive && dist(e.x, e.y, o.x, o.y) < 74 && Math.abs(angDiff(B.ang, Math.atan2(o.y - e.y, o.x - e.x))) < 0.34 && los(e.x, e.y, o.x, o.y); if (wet(player)) killPlayer(B.ang); for (const o of enemies) if (o !== e && !o.boss && (o.down <= 0 || !mates(e, o)) && !hidden(o) && wet(o)) bossCut(e, o, B.ang);
     if (B.t > wd + 1) duelOpen(e, 2.3);
   } else if (B.k === 'brake') {   // the emergency brake: he holds on to the rail, everybody else flies forward
     const wd = ez(0.95, 1.2); if (B.t < wd) return; if (!B.n) { B.n = 1; shake = 9; AudioSys.sfx('thud'); trainV *= 0.45; for (const o of enemies) if (o.alive && !o.boss && o.down <= 0 && !hidden(o) && o.kind !== 'krojeni') knockDown(o, 0); for (const i of items) { i.vx += 170; i.spin = 8; } }
-    if (B.t < wd + 0.45) { const v = 190 * (1 - (B.t - wd) / 0.6) * dt; moveActor(p, v, 0); for (const o of enemies) if (o.alive && !o.boss) moveActor(o, v, 0); shake = Math.max(shake, 3); } else duelOpen(e, 1.7);
+    if (B.t < wd + 0.45) { const v = 190 * (1 - (B.t - wd) / 0.6) * dt; moveActor(player, v, 0); for (const o of enemies) if (o.alive && !o.boss) moveActor(o, v, 0); shake = Math.max(shake, 3); } else duelOpen(e, 1.7);
   } else if (B.k === 'arc') {   // he puts the traction current on the floor plates near the hero. His own boots are rubber
     if (!B.n) { B.n = 1; const pl = hazards.filter(h => h.t === 'arc' && h.hold).sort((a, b) => dist(a.cx, a.cy, p.x, p.y) - dist(b.cx, b.cy, p.x, p.y)); for (const h of pl.slice(0, 2 + stage)) { h.ph = 'warn'; h.k = h.warn * ez(1, 1.25); } } aim(3); if (B.t > ez(2.2, 2.5)) duelOpen(e, 1.7);
   } else if (B.k === 'nades') {
@@ -1622,7 +1648,7 @@ function motherAI(e, dt) {
   if (stage > (e.stage || 0)) { e.stage = stage; e.birth = 0; AudioSys.sfx('roar'); shake = 6; }
   // the next one of the shift comes out through the wall
   e.birth = (e.birth === undefined ? 5 : e.birth) - dt; const kids = enemies.filter(o => o.alive && o !== e).length;
-  if (e.birth <= 0) { e.birth = ez(6.5, 9) - stage; if (kids < ez(5, 3)) { const v = L.vents.filter(q => dist(q.x * T, q.y * T, p.x, p.y) > 95).sort(() => Math.random() - 0.5)[0]; if (v) { const m = mkEnemy({ kind: stage === 2 && Math.random() < 0.35 ? 'klipan' : Math.random() < 0.3 ? 'kalem' : 'motoras', x: v.x * T + 8, y: v.y * T + 8, ang: Math.random() * TAU }); m.state = 'hunt'; m.hp = Math.min(m.hp, 2); enemies.push(m); splash(m.x, m.y, '#1a1a20'); AudioSys.sfx('steam'); AudioSys.sfx('rev'); } } }
+  if (e.birth <= 0) { e.birth = ez(6.5, 9) - stage; if (kids < ez(5, 3)) { const v = L.vents.filter(q => dist(q.x * T, q.y * T, p.x, p.y) > 95).sort(() => Math.random() - 0.5)[0]; if (v) { const m = mkEnemy({ kind: stage === 2 && Math.random() < 0.35 ? 'klipan' : Math.random() < 0.3 ? 'kalem' : 'motoras', x: v.x * T + 8, y: v.y * T + 8, ang: Math.random() * TAU }); m.state = 'hunt'; m.hp = Math.min(m.hp, 2); enemies.push(sideMan(m)); splash(m.x, m.y, '#1a1a20'); AudioSys.sfx('steam'); AudioSys.sfx('rev'); } } }
   shakeOff(e, ez(0.14, 0.19));   // the shutters fall: she has had enough
   if (e.groggy > 0) { e.groggy -= dt; if (Math.random() < 0.5) particles.push({ x: e.x + rand(-14, 14), y: e.y - 6 + rand(-10, 10), vx: rand(-8, 8), vy: -24, life: 0.6, col: 'rgba(150,150,150,0.5)', size: 2 }); if (e.groggy <= 0) { AudioSys.sfx('rev'); e.cd = 0.8; } return; }
   const B = e.bs, done = cd => { e.bs = null; e.cd = cd * (enraged ? 0.6 : 1) * ez(1, 1.25); if (enraged && B.k !== 'plates') { e.groggy = ez(2.8, 3.6); AudioSys.sfx('steam'); } };   // nothing feeds her any more: after every big effort she stalls with the shutters open
@@ -1634,7 +1660,7 @@ function motherAI(e, dt) {
   B.t += dt;
   if (B.k === 'bolts') {   // hot bolts out of the side that faces him
     if (B.t < 0.6) B.ang = turnTo(B.ang, toP, dt * 5);
-    const N = enraged ? 9 : 5 + stage * 2; if (B.t > 0.8 + B.n * 0.45 && B.n < 2 + (stage === 2)) { B.n++; const o = { x: e.x + Math.cos(B.ang) * momEdge(B.ang), y: e.y + Math.sin(B.ang) * momEdge(B.ang), faction: 'robo' }; for (let q = 0; q < N; q++) fireBullet(o, B.ang + (q - (N - 1) / 2) * 0.17 + (B.n % 2 ? 0 : 0.085), false, WEAP.nailgun, null, {}); for (const b of bullets) if (b.shooter === o) { b.col = '#ffa040'; b.life = 1.4; } AudioSys.sfx('shotgun', true); AudioSys.sfx('clank'); if (B.t < 9) B.ang = toP; }
+    const N = enraged ? 9 : 5 + stage * 2; if (B.t > 0.8 + B.n * 0.45 && B.n < 2 + (stage === 2)) { B.n++; const o = { x: e.x + Math.cos(B.ang) * momEdge(B.ang), y: e.y + Math.sin(B.ang) * momEdge(B.ang), faction: 'robo', bossMan: true }; for (let q = 0; q < N; q++) fireBullet(o, B.ang + (q - (N - 1) / 2) * 0.17 + (B.n % 2 ? 0 : 0.085), false, WEAP.nailgun, null, {}); for (const b of bullets) if (b.shooter === o) { b.col = '#ffa040'; b.life = 1.4; } AudioSys.sfx('shotgun', true); AudioSys.sfx('clank'); if (B.t < 9) B.ang = toP; }
     if (B.t > 2.1 + (stage === 2 ? 0.45 : 0)) done(1.1);
   } else if (B.k === 'spit') {
     const N = 3 + stage + (enraged ? 1 : 0); if (B.t > 0.5 + B.n * 0.22 && B.n < N) { B.n++; const r = B.n === 1 ? 0 : 38, a = Math.random() * TAU, x1 = p.x + Math.cos(a) * r, y1 = p.y + Math.sin(a) * r; if (!solidAt(x1, y1)) globs.push({ x0: e.x, y0: e.y + 34, x1, y1, t: 0, T: ez(0.85, 1), fire: true }); AudioSys.sfx('swing'); }
@@ -2099,7 +2125,7 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
       case 'major': ears(); face(); ball(6.4, '#42536e', { tex: (x, y, k) => ((x + y) % 6 === 0 ? sh(k, -8) : null) }); for (let a = 0; a < TAU; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.2), Math.round(hy + Math.sin(a) * 5.2), '#b02828'); blob(hx + 4, hy - 4, hx + 9, hy + 4, ell(hx + 5.5, hy, 3, 4), '#141418'); for (let y = -3; y <= 3; y++) H(4, y, '#e0b840'); H(0, 0, '#d8b040'); H(0, -1, '#d8b040'); H(1, 0, '#a81c1c'); break;
       case 'altyn': neck(); ball(7, '#76806e', { tex: (x, y, k) => ((x * 5 + y * 3) % 17 === 0 ? sh(k, -20) : null) }); for (const s of [-1, 1]) disc(hx - 1, hy + 6 * s, 1.8, '#3a4038'); blob(hx + 3, hy - 6, hx + 9, hy + 6, (x, y) => x >= hx + 4 && ell(hx + 1, hy, 7.6, 6.4)(x, y), '#3e463c'); for (let y = -4; y <= 4; y++) { H(7, y, '#0c1012'); H(6, y, '#0c1012'); if (Math.abs(y) < 4) H(7, y, y < 0 ? '#b0ccd4' : '#5a7a84'); } H(-3, -3, '#c0c8b8'); break;   // titanium assault helmet, visor down
       case 'horsemask': neck(); ball(5.5, '#7a5030', { tex: (x, y, k) => ((x * 3 + y * 7) % 11 === 0 ? sh(k, -14) : null) }); blob(hx + 2, hy - 4, hx + 14, hy + 4, ell(hx + 7.5, hy, 6, 3), '#84583a'); for (let x = 3; x < 12; x++) H(x, 0, '#e4dccc'); for (const s of [-1, 1]) { limb(hx - 1, hy + 4 * s, hx - 4, hy + 6 * s, 1.1, '#5a3820'); disc(hx + 4, hy + 3 * s, 1.4, '#f0ece0'); H(4, 3 * s, '#0a0a0a'); H(12, 2 * s, '#1a0e08'); } for (let x = -7; x <= 1; x++) { H(x, 0, '#1a120c'); H(x, x & 1, '#2e2016'); } break;   // a rubber horse head from a shop window
-      case 'alien': neck(); blob(hx - 6, hy - 8, hx + 7, hy + 8, ell(hx, hy, 6, 6.8), '#8aa88c', { tex: (x, y, k) => ((x * 7 + y * 5) % 19 === 0 ? sh(k, -22) : null) });   // cheap rubber: a seam, a zip, plastic eyes
+      case 'foil': ears(); disc(hx - 4, hy, 3.4, pal.hair); face(); ball(6, '#aab4bc', { tex: (x, y) => ['#eef4f8', '#aab4bc', '#78828c', '#c8d2da', '#98a2ac'][((x * 7 + y * 13 + (x >> 1) * (y >> 1) * 3) % 5 + 5) % 5] }); blob(hx - 5, hy - 4, hx + 3, hy + 4, ell(hx - 1, hy, 3, 3), '#dce4ea', { tex: (x, y) => ['#eef4f8', '#aab4bc', '#78828c', '#c8d2da', '#98a2ac'][((x * 7 + y * 13 + (x >> 1) * (y >> 1) * 3) % 5 + 5) % 5] }); H(-1, 0, '#ffffff'); for (const s of [-1, 1]) { limb(hx - 1, hy + 2 * s, hx - 5, hy + 7 * s, 0.5, '#b8682c'); H(-5, 7 * s, '#e03020'); } break;   // kitchen foil and two bits of coat hanger
         for (const s of [-1, 1]) { for (const [x, y] of [[3, 2], [4, 2], [4, 3], [5, 3], [3, 3], [4, 4], [3, 4]]) H(x, y * s, '#08080a'); H(4, 3 * s, '#7a9a98'); } for (let x = -5; x <= 2; x++) H(x, 0, x & 1 ? '#c8ccc8' : '#4a5a4c'); H(6, 0, '#3a4a40'); break;
       case 'frog': ball(6, '#1e2c26', { tex: (x, y, k) => ((x + y * 3) % 7 === 0 ? sh(k, 14) : null) }); limb(hx + 4, hy + 6, hx - 5, hy + 9, 1, '#1a1e1c'); disc(hx - 6, hy + 9, 1.4, '#d86a20');   // hood, two big goggles, snorkel
         for (const s of [-1, 1]) { disc(hx + 3, hy + 4 * s, 3, '#0c100e'); disc(hx + 3, hy + 4 * s, 2, '#c8b838'); H(3, 3 * s, '#fff0a0'); } blob(hx + 4, hy - 2, hx + 9, hy + 2, ell(hx + 6, hy, 2.6, 2.2), '#121614'); H(8, 0, '#5a6460'); strap(-2, '#0a0e0c'); break;
@@ -2202,7 +2228,7 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
       case 'heat': ball(6.8, '#a6acb0', { tex: (x, y, k) => ((x * 3 + y * 5 + 90) % 8 === 0 ? sh(k, -34) : (x * 5 + y) % 13 === 0 ? '#7a5236' : null) }); rect(hx - 3, hy - 4, 6, 9, '#2a2624'); rect(hx - 2, hy - 3, 4, 7, '#5a2c10'); for (const y of [-2, 2]) { px(hx + 1, hy + y, '#f0dcc0'); px(hx, hy + y, '#1a0c06'); } for (let k = 0; k < 4; k++) px(hx + 1 - k, hy - 3 + k, '#ffa030'); break;
       case 'altyn': ball(7.2, '#76806e', { tex: (x, y, k) => ((x * 5 + y * 3) % 17 === 0 ? sh(k, -20) : null) }); blob(hx - 7, hy - 6, hx + 4, hy + 6, ell(hx - 1.5, hy, 4.8, 5.2), '#4c564a'); rect(hx, hy - 4, 3, 9, '#0c1012'); for (let y = -3; y <= 3; y++) px(hx + 1, hy + y, y < 0 ? '#b0ccd4' : '#5a7a84'); for (const y of [-2, 0, 2]) px(hx - 4, hy + y, '#1a201a'); break;
       case 'horsemask': for (const s of [-1, 1]) limb(hx + 4, hy + 4 * s, hx + 8, hy + 5 * s, 1.1, '#5a3820'); ball(6, '#7a5030'); blob(hx - 9, hy - 4, hx + 2, hy + 4, ell(hx - 3.5, hy, 5, 3.4), '#84583a'); for (let x = -5; x <= 4; x++) H(x, 0, '#e4dccc'); for (const s of [-1, 1]) { disc(hx + 1, hy + 4 * s, 1.4, '#f0ece0'); px(hx + 1, hy + 4 * s, '#0a0a0a'); px(hx - 6, hy + 2 * s, '#1a0e08'); } for (let y = -2; y <= 2; y++) H(5, y, '#1a120c'); eyeY = 4; break;
-      case 'alien': blob(hx - 7, hy - 7, hx + 9, hy + 7, (x, y) => ell(hx + 1.5, hy, 6.4, 6.4)(x, y) || ell(hx - 3, hy, 4, 3.4)(x, y), '#8aa88c', { tex: (x, y, k) => ((x * 7 + y * 5) % 19 === 0 ? sh(k, -22) : null) }); for (const s of [-1, 1]) { for (const [x, y] of [[0, 1], [0, 2], [1, 2], [1, 3], [2, 3], [2, 4], [1, 4], [0, 3], [3, 4]]) H(x, y * s, '#08080a'); H(2, 3 * s, '#9ababa'); } for (let x = 3; x <= 6; x++) H(x, 0, x & 1 ? '#c8ccc8' : '#4a5a4c'); H(-4, -1, '#2a3a2e'); H(-4, 0, '#2a3a2e'); H(-4, 1, '#2a3a2e'); break;
+      case 'foil': face(); crown(3, 6.6, '#aab4bc', { tex: (x, y) => ['#eef4f8', '#aab4bc', '#78828c', '#c8d2da', '#98a2ac'][((x * 7 + y * 13 + (x >> 1) * (y >> 1) * 3) % 5 + 5) % 5] }); H(4, 0, '#ffffff'); H(6, 1, '#ffffff'); for (const s of [-1, 1]) { limb(hx + 6, hy + 2 * s, hx + 10, hy + 6 * s, 0.5, '#b8682c'); px(hx + 10, hy + 6 * s, '#e03020'); } break;
       case 'frog': ball(6.2, '#1e2c26', { tex: (x, y, k) => ((x + y * 3) % 7 === 0 ? sh(k, 14) : null) }); for (const s of [-1, 1]) { disc(hx + 1, hy + 3 * s, 3, '#0c100e'); disc(hx + 1, hy + 3 * s, 2, '#c8b838'); H(2, 3 * s, '#fff0a0'); } filter(-4); limb(hx - 4, hy + 2, hx + 3, hy + 8, 1, '#1a1e1c'); disc(hx + 5, hy + 9, 1.4, '#d86a20'); eyeY = 3; break;
       case 'drowned': ball(6.4, '#4a5644', { tex: (x, y, k) => ((x * 7 + y * 5) % 9 < 2 ? '#36482e' : null) }); for (const s of [-1, 1]) { limb(hx + 3, hy + 3 * s, hx - 3, hy + 7 * s, 0.9, '#3a5230'); lens(1, 3 * s, '#a8c0b0'); } filter(); limb(hx - 5, hy + 1, hx - 9, hy + 6, 1.1, '#2c312c', { tex: (x, y) => ((x + y) & 1 ? '#4a524a' : null) }); eyeY = 3; break;
       case 'bandage': ball(6, '#c4b898', { tex: (x, y) => ((x + y * 2 + 80) % 5 === 0 ? '#8e8266' : (x * 3 - y + 80) % 11 === 0 ? '#a89a78' : null) }); lens(1, -3, '#b8d860'); hole(1, 2); for (const [x, y] of [[-4, -1], [-4, 0], [-4, 1], [-3, 0]]) H(x, y, '#140c0a'); H(-3, -1, '#e8e0d0'); H(-3, 1, '#e8e0d0'); for (const [x, y] of [[4, 2], [4, 3], [3, 3], [-1, 4], [-2, 4]]) H(x, y, '#7a1c16'); break;
@@ -2621,7 +2647,7 @@ function allyInLine(e, tg, d, width) {
   if (d < 1) return null;
   const ux = (tg.x - e.x) / d, uy = (tg.y - e.y) / d;
   for (const o of enemies) {
-    if (!o.alive || o === e || o === tg || o.faction !== e.faction) continue;
+    if (!o.alive || o === e || o === tg || !mates(o, e)) continue;
     const rx = o.x - e.x, ry = o.y - e.y, along = rx * ux + ry * uy;
     if (along <= 0 || along >= d + 4) continue;
     if (Math.abs(rx * uy - ry * ux) < width + o.r) return o;
@@ -3487,7 +3513,7 @@ function findHostile(e) {
   let best = null, bd = 170;
   const cone = e.state === 'idle' ? 1.15 : 2.4;
   for (const o of enemies) {
-    if (!o.alive || o === e || o.faction === e.faction || dist(o.x, o.y, player.x, player.y) > WAR_VIEW) continue;
+    if (!o.alive || o === e || mates(o, e) || dist(o.x, o.y, player.x, player.y) > WAR_VIEW) continue;
     const d = dist(e.x, e.y, o.x, o.y); if (d >= bd) continue;
     if (d > 18 && Math.abs(angDiff(e.ang, Math.atan2(o.y - e.y, o.x - e.x))) > cone) continue;
     if (los(e.x, e.y, o.x, o.y)) { bd = d; best = o; }
@@ -3666,7 +3692,7 @@ function updateEnemies(dt) {
       if (e.windup <= 0) {
         e.swing = 0.14; AudioSys.sfx('swing'); if (e.weapon === 'torch') torchFlame(e, false);
         const reach = (e.dog ? 12 : WEAP[e.weapon || 'none'].reach) + (wt.r || 4.5);
-        if (wt.alive && dist(e.x, e.y, wt.x, wt.y) < reach + 2 && Math.abs(angDiff(e.ang, toW)) < 1.2 && los(e.x, e.y, wt.x, wt.y)) { const hot = e.magma || e.weapon === 'torch'; if (hot && wt === player) killPlayer(e.ang, 'fire'); else hitActor(wt, e.ang, hot ? 'fire' : 'melee', false); if (!hot && wt.kind !== 'hidra' && WEAP[e.weapon]) smearWeapon(e, 1.5); }
+        if (wt.alive && dist(e.x, e.y, wt.x, wt.y) < reach + 2 && Math.abs(angDiff(e.ang, toW)) < 1.2 && los(e.x, e.y, wt.x, wt.y)) { const hot = e.magma || e.weapon === 'torch'; if (hot && wt === player) killPlayer(e.ang, 'fire'); else { if (wt.boss) angered(wt, e); hitActor(wt, e.ang, hot ? 'fire' : 'melee', false); } if (!hot && wt.kind !== 'hidra' && WEAP[e.weapon]) smearWeapon(e, 1.5); }
       }
       continue;
     }
@@ -3816,7 +3842,7 @@ function updateBullets(dt) {
       if ((vodka.length || spills.length) && bulletVodka(b)) { b.life = 0; break; }
       if (opaqueAt(b.x, b.y)) {
         if (isWall(Math.floor(b.x / T), Math.floor(b.y / T))) { if (hitWeak(Math.floor(b.x / T), Math.floor(b.y / T), 1, b.vx, b.vy, b.isPlayer)) { b.life = 0; break; } if (punchWall(b)) continue; }
-        atkNow = b.atk || null; const pr = propAt(b.x, b.y); if (pr && pr.type === 'majka') motherHit(b.x, b.y, Math.atan2(b.vy, b.vx), shotDmg(b.w) * (b.isPlayer ? 1 : 0.25), true); else if (pr) propHit(pr, b.x, b.y, Math.atan2(b.vy, b.vx), false);
+        atkNow = b.atk || null; const pr = propAt(b.x, b.y); if (pr && pr.type === 'majka') motherHit(b.x, b.y, Math.atan2(b.vy, b.vx), shotDmg(b.w) * (b.isPlayer ? 1 : 0.05), true); else if (pr) propHit(pr, b.x, b.y, Math.atan2(b.vy, b.vx), false);
         if (b.flare) { b.x -= b.vx * 0.02; b.y -= b.vy * 0.02; }
         for (let k = 0; k < 5; k++) particles.push({ x: b.x - b.vx * 0.005, y: b.y - b.vy * 0.005, vx: rand(-60, 60), vy: rand(-60, 60), life: rand(0.05, 0.15), col: '#ffd080', size: 1 });
         b.life = 0; break;
@@ -3826,7 +3852,7 @@ function updateBullets(dt) {
         b.lt = tix; const pr = propAt(b.x, b.y);
         if (pr && PROPS[pr.type].block === 1 && (/^(alienjar|pump|panel|feeder|gasbarrel|acidvat|embrion)$/.test(pr.type) || Math.random() < 0.5)) propHit(pr, b.x, b.y, ang, false);
       }
-      for (const e of enemies) if (e.alive && e !== b.shooter && !hidden(e) && !(b.pierce && b.pierce.has(e)) && (dist(b.x, b.y, e.x, e.y) < e.r + 1 || e.kind === 'kentaur' && e.hx !== undefined && dist(b.x, b.y, e.hx, e.hy) < 9)) { if (blocked(e, ang)) { b.life = 0; break; } if (e.duck && b.shooter && dist(b.shooter.x, b.shooter.y, e.x, e.y) > 58 && lowCover(e.x, e.y, b.shooter.x, b.shooter.y)) { const d = dist(b.shooter.x, b.shooter.y, e.x, e.y), X = e.x + (b.shooter.x - e.x) / d * 12, Y = e.y + (b.shooter.y - e.y) / d * 12, pr = propAt(X, Y); if (pr) propHit(pr, X, Y, ang, false); b.life = 0; break; } if (b.shooter && b.shooter.faction && b.shooter.faction !== e.faction) startWar(e.x, e.y, 260); wallShot = !!b.through; hurt(e, ang, b.pierce ? 'harpoon' : 'gun', b.isPlayer, b.w); wallShot = false; if (b.pierce) b.pierce.add(e); else b.life = 0; break; }
+      for (const e of enemies) if (e.alive && e !== b.shooter && !hidden(e) && !(b.pierce && b.pierce.has(e)) && (dist(b.x, b.y, e.x, e.y) < e.r + 1 || e.kind === 'kentaur' && e.hx !== undefined && dist(b.x, b.y, e.hx, e.hy) < 9)) { if (blocked(e, ang)) { b.life = 0; break; } if (e.duck && b.shooter && dist(b.shooter.x, b.shooter.y, e.x, e.y) > 58 && lowCover(e.x, e.y, b.shooter.x, b.shooter.y)) { const d = dist(b.shooter.x, b.shooter.y, e.x, e.y), X = e.x + (b.shooter.x - e.x) / d * 12, Y = e.y + (b.shooter.y - e.y) / d * 12, pr = propAt(X, Y); if (pr) propHit(pr, X, Y, ang, false); b.life = 0; break; } if (b.shooter && b.shooter.faction && !mates(b.shooter, e)) { startWar(e.x, e.y, 260); if (e.boss) angered(e, b.shooter); } wallShot = !!b.through; hurt(e, ang, b.pierce ? 'harpoon' : 'gun', b.isPlayer, b.w); wallShot = false; if (b.pierce) b.pierce.add(e); else b.life = 0; break; }
       if (b.life > 0 && !b.isPlayer && !b.shooter.vip && player.alive && dist(b.x, b.y, player.x, player.y) < player.r) { if (shotPlayer(b, ang)) b.life = 0; }
       if (b.life > 0) for (const n of npcs) if (n.alive && !(n.vip && b.shooter && b.shooter.boss) && dist(b.x, b.y, n.x, n.y) < n.r + 0.5) { killNpc(n, ang, b.isPlayer); b.life = 0; break; }
     }
