@@ -401,7 +401,7 @@ function loadSection(li, si, carry) {
   clickQ = rightQ = swapQ = bashQ = false;
   phase = 'play'; phaseTimer = 0; combo = 0; comboTimer = 0; flow = null; flowTimer = 0; zoneIdx = -1; fadeIn = 0.35; cleared = false;
   hideMsg();
-  if (b.street) banner(b.label, 'Novi Grad · 30. decembar 1997'); else if (b.walk) banner(b.label, b.under); else if (si === 0) banner(def.name, b.zones ? def.sub : `${b.label} · ${def.sub}`); else banner(b.label, '');
+  if (b.street) banner(b.label, 'Novi Grad · 30. decembar 1997'); else if (b.walk) banner(b.label, b.under); else if (si === 0) banner(def.name, b.zones ? def.sub : `${tr(b.label)} · ${tr(def.sub)}`); else banner(b.label, '');
   if (saveOn && (si >= 0 || li > 0)) writeSave(li, Math.max(0, si), carry);
 }
 
@@ -2586,7 +2586,7 @@ const PAUSE_ALL = [
   ['SKIP INTRO', () => { setPause(false); wakeUp(); }, () => L.street],
   ['SKIP WALK', () => { setPause(false); if (phase === 'play') transition(() => loadSection(levelIdx, 0, { weapon: 'knife', ammo: 0 })); }, () => L.walk],
   ['RESTART', () => { setPause(false); restart(); }],
-  [() => 'MUSIC: ' + (AudioSys.musicOn ? 'ON' : 'OFF'), () => AudioSys.toggleMusic()],
+  [() => tr('MUSIC: ') + tr(AudioSys.musicOn ? 'ON' : 'OFF'), () => AudioSys.toggleMusic()],
   ['MAIN MENU', () => { setPause(false); toTitle(); }],
 ];
 const pauseItems = () => PAUSE_ALL.filter(q => !q[2] || q[2]());
@@ -2675,24 +2675,28 @@ function openMenu(page) {
   const sv = readSave(), it = menuItems = []; menuPage = page; menuSel = 0;
   if (page === 'levels') {
     LEVELS.forEach((_, li) => { for (let si = 0; si < LEVELS[li].sections; si++) it.push({ x: CELL.x + si * CELL.dx, y: CELL.y + li * CELL.dy, w: CELL.w, h: CELL.h, li, si, open: isOpen(sv, li, si), go: 'S' }); });
-    it.push({ x: W / 2 - 30, y: 167, w: 60, h: 11, t: 'BACK', go: 'B' });
+    it.push({ x: W / 2 - 30, y: 167, w: 60, h: 11, t: tr('BACK'), go: 'B' });
     if (sv) menuSel = Math.max(0, cellIdx(sv.li, sv.si));
     return;
   }
   const add = (t, go, c) => { const w = PX.width(t) + 16; it.push({ x: (W - w) / 2, y: 117 + it.length * 12, w, h: 12, t, go, c }); };
-  if (sv && (sv.li > 0 || sv.si > 0)) add(`CONTINUE · ${LEVELS[sv.li].name} · ${sectionLabel(sv.li, sv.si)}`, 'C', '#ff4050');
-  add('NEW GAME', 'N'); add('SELECT LEVEL', 'L'); add('HARD MODE: ' + (hard ? 'YES' : 'NO'), 'H', hard ? '#ff4050' : '#ffd860');
-  if (sv) add(resetArmed ? 'RESET PROGRESS? AGAIN TO CONFIRM' : 'RESET PROGRESS', 'R', resetArmed ? '#ff4050' : '#6e6670');
+  if (sv && (sv.li > 0 || sv.si > 0)) add(`${tr('CONTINUE')} · ${tr(LEVELS[sv.li].name)} · ${tr(sectionLabel(sv.li, sv.si))}`, 'C', '#ff4050');
+  add(tr('NEW GAME'), 'N'); add(tr('SELECT LEVEL'), 'L'); add(tr('HARD MODE: ') + tr(hard ? 'YES' : 'NO'), 'H', hard ? '#ff4050' : '#ffd860');
+  if (sv) add(tr(resetArmed ? 'RESET PROGRESS? AGAIN TO CONFIRM' : 'RESET PROGRESS'), 'R', resetArmed ? '#ff4050' : '#6e6670');
+  // the languages stand in one line above the logo, each under its own name
+  const ws = LANG.list.map(q => PX.width(q[1]) + 16); let lx = Math.round((W - ws.reduce((a, b) => a + b, 0)) / 2);
+  LANG.list.forEach(([id, t], i) => { it.push({ x: lx, y: 1, w: ws[i], h: 11, t, go: 'T', id, c: id === LANG.cur ? '#ffd860' : '#8a8088' }); lx += ws[i]; });
 }
 const menuHit = () => menuItems.findIndex(b => inBox(b, 2));
 function menuGo(b) {
   if (!b) return;
   if (b.go !== 'R') resetArmed = false;
   if (b.go === 'R') {
-    if (!resetArmed) { resetArmed = true; openMenu('main'); menuSel = menuItems.length - 1; return; }
+    if (!resetArmed) { resetArmed = true; openMenu('main'); menuSel = menuItems.findIndex(q => q.go === 'R'); return; }
     try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
     resetArmed = false; openMenu('main');
   } else if (b.go === 'H') { setHard(!hard); openMenu('main'); menuSel = menuItems.findIndex(q => q.go === 'H'); }
+  else if (b.go === 'T') { LANG.set(b.id); openMenu('main'); menuSel = menuItems.findIndex(q => q.id === b.id); }
   else if (b.go === 'L') openMenu('levels');
   else if (b.go === 'B') { openMenu('main'); menuSel = menuItems.findIndex(q => q.go === 'L'); }
   else if (b.go === 'S') { if (b.open) startGame(b.li, b.si); else AudioSys.sfx('click'); }
@@ -4225,7 +4229,7 @@ function update(dt) {
     const carry = { weapon: player.weapon, ammo: player.ammo, shield: player.shield, wb: player.wb }; if (vip && vip.gun) { carry.vgun = vip.gun; carry.vammo = vip.ammo; }
     if (sectionIdx + 1 < LEVELS[levelIdx].sections) { AudioSys.sfx('pickup'); transition(() => loadSection(levelIdx, sectionIdx + 1, L.walk ? { weapon: 'knife', ammo: 0 } : carry)); }
     else if (levelIdx + 1 < LEVELS.length) startScene(leaveLevel(levelIdx), true, true);
-    else { phase = 'end'; showMsg('END OF DEMO', `SCORE ${score} · [R]`); }
+    else { phase = 'end'; showMsg('END OF DEMO', `${tr('SCORE')} ${score} · [R]`); }
     break;
   }
 }
@@ -4234,14 +4238,14 @@ function update(dt) {
 // A scene is a generator: every yield is one frame and gives back dt. scene.lock takes the controls from the hero.
 const onRoof = () => !!(L.roofY && player && player.y > L.roofY);
 function resetStory() { scene = null; talk = null; bubbles = []; grave = oracle = null; waking = dark > 0; }
-function say(o, text, t = 2.4) { bubbles = bubbles.filter(b => b.o !== o); bubbles.push({ o, text, t }); }
+function say(o, text, t = 2.4) { bubbles = bubbles.filter(b => b.o !== o); bubbles.push({ o, text: tr(text), t }); }
 function startScene(gen, lock, freeze) { scene = { gen, lock, freeze }; gen.next(); }
 function* rest(t) { while (t > 0) t -= yield; }
 function* walk(a, x, y, v) {   // straight there; gives up after a while instead of pushing a wall for ever
   for (let left = 7; left > 0 && dist(a.x, a.y, x, y) > 2;) { const dt = yield; left -= dt; const an = Math.atan2(y - a.y, x - a.x), s = Math.min(v * dt, dist(a.x, a.y, x, y)); a.ang = turnTo(a.ang, an, dt * 9); moveActor(a, Math.cos(an) * s, Math.sin(an) * s); a.walk += s * 0.16; }
 }
 function* speak(who, text) {   // letters come one by one; a click shows all of them, the next one goes on
-  talk = { who, text, n: 0 }; let t = 0; clickQ = false;
+  text = tr(text); talk = { who, text, n: 0 }; let t = 0; clickQ = false;
   for (;;) { const dt = yield; t += dt; const all = talk.n >= text.length; talk.n = Math.min(text.length, talk.n + dt * 30); if (clickQ && t > 0.12) { clickQ = false; if (all) break; talk.n = text.length; } if (all && (talk.w = (talk.w || 0) + dt) > 1.3 + text.length * 0.035) break; }
   talk = null;
 }
@@ -4500,13 +4504,13 @@ function drawSnow() {
 }
 function lineBox(who, text, sub) {
   const y = H - 42; ctx.fillStyle = 'rgba(6,5,8,0.86)'; ctx.fillRect(10, y, W - 20, 28); ctx.fillStyle = '#6a1418'; ctx.fillRect(10, y, W - 20, 1); ctx.fillRect(10, y + 27, W - 20, 1);
-  if (who) PX.text(ctx, who, 17, y + 6, { c: who === 'You' ? '#ffd860' : '#ff5060' }); PX.text(ctx, text, who ? 17 : W / 2, y + (who ? 17 : sub ? 6 : 12), { a: who ? -1 : 0, c: '#ffffff' }); if (sub) PX.text(ctx, sub, W / 2, y + 17, { a: 0, c: '#ffd860' });
+  if (who) PX.text(ctx, tr(who), 17, y + 6, { c: who === 'You' ? '#ffd860' : '#ff5060' }); PX.text(ctx, text, who ? 17 : W / 2, y + (who ? 17 : sub ? 6 : 12), { a: who ? -1 : 0, c: '#ffffff' }); if (sub) PX.text(ctx, sub, W / 2, y + 17, { a: 0, c: '#ffd860' });
 }
 function drawTalk() {
   for (const b of bubbles) { const w = PX.width(b.text), x = clamp(b.o.x - view.x, w / 2 + 6, W - w / 2 - 6), y = clamp(b.o.y - view.y - 24, 40, H - 30); ctx.fillStyle = 'rgba(6,5,8,0.8)'; ctx.fillRect(Math.round(x - w / 2) - 4, Math.round(y) - 3, w + 8, 11); PX.text(ctx, b.text, x, y, { a: 0, c: '#ffffff' }); }
   if (player.stream) { const s = player.stream; ctx.fillStyle = '#e8d060'; for (let k = 5; k < s.len; k += 0.5) { const u = k / s.len; ctx.fillRect(sn(player.x + Math.cos(s.a) * k - view.x), sn(player.y + Math.sin(s.a) * k - view.y - Math.sin(u * 3.1) * 2), 1, 1); } }
   if (phase === 'title') return; if (talk) lineBox(talk.who, talk.text.slice(0, Math.ceil(talk.n)));
-  else if (player.tied && (L.cellRoom || L.wakeText) && dark < 0.45) lineBox('', ...(L.wakeText || ['You managed to sneak a knife in with you.', 'Use RMB to cut the ropes.']));
+  else if (player.tied && (L.cellRoom || L.wakeText) && dark < 0.45) lineBox('', ...(L.wakeText || ['You managed to sneak a knife in with you.', 'Use RMB to cut the ropes.']).map(tr));
 }
 
 // ---------------------------------------------------------------- render
@@ -4955,32 +4959,32 @@ function render() {
 
 // ---------------------------------------------------------------- HUD
 let msg = null, bannerT = 0, bannerA = '', bannerB = '';
-function showMsg(t, s) { msg = [t, s]; }
+function showMsg(t, s) { msg = [tr(t), s]; }
 function hideMsg() { msg = null; }
-function banner(t, s) { bannerA = t; bannerB = s; bannerT = 2.6; }
+function banner(t, s) { bannerA = tr(t); bannerB = tr(s); bannerT = 2.6; }
 function drawHud() {
   drawTalk();
   const def = LEVELS[levelIdx], where = L.zones ? L.zones[Math.max(0, zoneIdx)].name : L.label, p = player, dim = '#b8b0a4';
-  PX.text(ctx, `${def.name} · ${onRoof() ? 'Krov' : where}`, 7, 8); if (!L.peace) PX.text(ctx, String(score).padStart(6, '0'), W - 7, 8, { a: 1 });
-  if (noteTimer > 0) PX.text(ctx, note, W - 7, 20, { a: 1, c: '#ff6060' }); else if (comboTimer > 0 && combo > 1) PX.text(ctx, `x${combo} combo`, W - 7, 20, { a: 1, c: '#ffd060' });
+  PX.text(ctx, `${tr(def.name)} · ${tr(onRoof() ? 'Krov' : where)}`, 7, 8); if (!L.peace) PX.text(ctx, String(score).padStart(6, '0'), W - 7, 8, { a: 1 });
+  if (noteTimer > 0) PX.text(ctx, tr(note), W - 7, 20, { a: 1, c: '#ff6060' }); else if (comboTimer > 0 && combo > 1) PX.text(ctx, `x${combo} ${tr('combo')}`, W - 7, 20, { a: 1, c: '#ffd060' });
   const w = p.weapon || 'none', G_ = WEAP[w];
-  if (!L.peace && !p.tied && !(scene && scene.lock)) PX.text(ctx, WNAME[w] + (G_.gun ? ` ${p.ammo}/${G_.mag}` : G_.throwable ? ` ×${p.ammo}` : ''), 7, H - 17, { k: 2 });
+  if (!L.peace && !p.tied && !(scene && scene.lock)) PX.text(ctx, tr(WNAME[w]) + (G_.gun ? ` ${p.ammo}/${G_.mag}` : G_.throwable ? ` ×${p.ammo}` : ''), 7, H - 17, { k: 2 });
   if (p.shield && p.alive && !L.peace && !p.tied && !(scene && scene.lock)) PX.icon(ctx, 'heart', 7, H - 36, 2);
-  const sec = (L.street ? 19 : 23) * 3600 + 41 * 60 + Math.floor(time), z = v => String(v).padStart(2, '0'), t = `REC ${L.street ? 30 : 31}.12.97 ${z(Math.floor(sec / 3600) % 24)}:${z(Math.floor(sec / 60) % 60)}:${z(sec % 60)}`;
+  const sec = (L.street ? 19 : 23) * 3600 + 41 * 60 + Math.floor(time), z = v => String(v).padStart(2, '0'), t = `${tr('REC')} ${L.street ? 30 : 31}.12.97 ${z(Math.floor(sec / 3600) % 24)}:${z(Math.floor(sec / 60) % 60)}:${z(sec % 60)}`;
   PX.icon(ctx, 'rec', W - 14 - PX.width(t), H - 11); PX.text(ctx, t, W - 7, H - 12, { a: 1, c: dim });
 }
 function drawTitle() {
   ctx.fillStyle = 'rgba(5,4,8,0.8)'; ctx.fillRect(0, 0, W, H);
   const cur = menuItems[menuSel];
   if (menuPage === 'main') {
-    PX.logo(ctx, W / 2, 14); PX.text(ctx, 'Novi Grad · zima 1997', W / 2, 61, { a: 0, c: '#a8a098' });
-    [['WASD', 'MOVE', 'MOUSE', 'AIM'], ['LMB', 'ATTACK / SHOOT', 'RMB', 'THROW / PICK UP'], ['F', 'BASH', 'E', 'SWAP WEAPON'], ['ESC', 'MENU', 'SHIFT', 'LOOK AROUND'], ['M', 'MUSIC']].forEach((r, i) => { const y = 73 + i * 9; r.forEach((s, k) => PX.text(ctx, s, [92, 98, 200, 206][k], y, { a: k % 2 ? -1 : 1, flat: true, c: k % 2 ? '#a09890' : '#e8c060' })); });
-    menuItems.forEach((b, i) => { const on = i === menuSel; if (on) { ctx.fillStyle = 'rgba(150,20,28,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h - 1); PX.text(ctx, '▶', b.x + 2, b.y + 4, { c: '#ff4050' }); } PX.text(ctx, b.t, W / 2, b.y + 4, { a: 0, c: on ? '#ffffff' : b.c || '#ffd860' }); });
+    PX.logo(ctx, W / 2, 14); PX.text(ctx, tr('Novi Grad · zima 1997'), W / 2, 61, { a: 0, c: '#a8a098' });
+    [['WASD', 'MOVE', 'MOUSE', 'AIM'], ['LMB', 'ATTACK / SHOOT', 'RMB', 'THROW / PICK UP'], ['F', 'BASH', 'E', 'SWAP WEAPON'], ['ESC', 'MENU', 'SHIFT', 'LOOK AROUND'], ['M', 'MUSIC']].forEach((r, i) => { const y = 73 + i * 9; r.forEach((s, k) => PX.text(ctx, tr(s), [92, 98, 200, 206][k], y, { a: k % 2 ? -1 : 1, flat: true, c: k % 2 ? '#a09890' : '#e8c060' })); });
+    menuItems.forEach((b, i) => { const on = i === menuSel; if (on) { ctx.fillStyle = 'rgba(150,20,28,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h - 1); PX.text(ctx, '▶', b.x + 2, b.y + 4, { c: '#ff4050' }); } PX.text(ctx, b.t, b.x + b.w / 2, b.y + 4, { a: 0, c: on ? '#ffffff' : b.c || '#ffd860' }); });
     return;
   }
-  PX.text(ctx, 'SELECT LEVEL', W / 2, 11, { a: 0, k: 2, c: '#ffffff' });
+  PX.text(ctx, tr('SELECT LEVEL'), W / 2, 11, { a: 0, k: 2, c: '#ffffff' });
   const sv = readSaveCached();
-  LEVELS.forEach((d, li) => { const any = menuItems[cellIdx(li, 0)].open; PX.text(ctx, li + 1, 40, CELL.y + li * CELL.dy - 5, { k: 3, a: 0, flat: !any, c: any ? '#e8e0d0' : '#4a434e' }); PX.text(ctx, d.name, CELL.x, CELL.y + li * CELL.dy - 8, { flat: !any, c: any ? '#ffd860' : '#6a626e' }); });
+  LEVELS.forEach((d, li) => { const any = menuItems[cellIdx(li, 0)].open; PX.text(ctx, li + 1, 40, CELL.y + li * CELL.dy - 5, { k: 3, a: 0, flat: !any, c: any ? '#e8e0d0' : '#4a434e' }); PX.text(ctx, tr(d.name), CELL.x, CELL.y + li * CELL.dy - 8, { flat: !any, c: any ? '#ffd860' : '#6a626e' }); });
   menuItems.forEach((b, i) => {
     const on = i === menuSel;
     if (b.go === 'B') { if (on) { ctx.fillStyle = 'rgba(150,20,28,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h); } PX.text(ctx, b.t, W / 2, b.y + 3, { a: 0, c: on ? '#ffffff' : '#ffd860' }); return; }
@@ -4989,7 +4993,7 @@ function drawTitle() {
     if (b.open) { PX.text(ctx, b.li ? b.si + 1 : 9 - b.si, b.x + b.w / 2, b.y + 2, { a: 0, flat: true, c: on ? '#ffffff' : '#e8e0d0' }); if (sv && sv.li === b.li && sv.si === b.si) { ctx.fillStyle = '#ffd860'; ctx.fillRect(b.x + b.w - 5, b.y + 2, 3, 3); } }
     else PX.icon(ctx, 'lock', b.x + 9, b.y + 2);
   });
-  if (cur && cur.go === 'S') PX.text(ctx, cur.open ? sectionLabel(cur.li, cur.si) : 'LOCKED · NOT REACHED YET', W / 2, 158, { a: 0, c: cur.open ? '#ffffff' : '#8a8088' });
+  if (cur && cur.go === 'S') PX.text(ctx, tr(cur.open ? sectionLabel(cur.li, cur.si) : 'LOCKED · NOT REACHED YET'), W / 2, 158, { a: 0, c: cur.open ? '#ffffff' : '#8a8088' });
 }
 let svC = null, svT = -1; const readSaveCached = () => { if (Math.abs(time - svT) > 0.5) { svT = time; svC = readSave(); } return svC; };
 function drawUI(dt) {
@@ -4999,8 +5003,8 @@ function drawUI(dt) {
   if (bannerT > 0) { if (!paused) bannerT -= dt; const al = Math.ceil(clamp(Math.min((2.6 - bannerT) / 0.26, bannerT / 0.65), 0, 1) * 4) / 4; if (al > 0) { PX.text(ctx, bannerA, W / 2, 32, { a: 0, k: PX.width(bannerA, 3) > W - 20 ? 2 : 3, c: '#ffffff', al }); PX.text(ctx, bannerB, W / 2, 55, { a: 0, al }); } }
   if (msg) { PX.text(ctx, msg[0], W / 2, 76, { a: 0, k: PX.width(msg[0], 4) > W - 20 ? 3 : 4, c: '#ffffff' }); PX.text(ctx, msg[1], W / 2, 104, { a: 0, k: 2 }); }
   if (paused) {
-    ctx.fillStyle = 'rgba(5,4,8,0.76)'; ctx.fillRect(0, 0, W, H); PX.text(ctx, 'PAUSE', W / 2, 46, { a: 0, k: 4, c: '#ffffff' });
-    pauseItems().forEach(([t], i) => { const b = pauseBox(i), on = i === pauseSel; if (on) { ctx.fillStyle = 'rgba(150,20,28,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h - 1); PX.text(ctx, '▶', b.x + 3, b.y + 5, { c: '#ff4050' }); } PX.text(ctx, typeof t === 'function' ? t() : t, W / 2, b.y + 5, { a: 0, c: on ? '#ffffff' : '#b8b0a4' }); });
+    ctx.fillStyle = 'rgba(5,4,8,0.76)'; ctx.fillRect(0, 0, W, H); PX.text(ctx, tr('PAUSE'), W / 2, 46, { a: 0, k: 4, c: '#ffffff' });
+    pauseItems().forEach(([t], i) => { const b = pauseBox(i), on = i === pauseSel; if (on) { ctx.fillStyle = 'rgba(150,20,28,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h - 1); PX.text(ctx, '▶', b.x + 3, b.y + 5, { c: '#ff4050' }); } PX.text(ctx, typeof t === 'function' ? t() : tr(t), W / 2, b.y + 5, { a: 0, c: on ? '#ffffff' : '#b8b0a4' }); });
   }
 }
 
