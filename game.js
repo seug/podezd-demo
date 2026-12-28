@@ -1345,6 +1345,7 @@ let blowW = null;   // the weapon that is landing right now
 const BOSS_HELP = { nacelnik: ['omon', 'aksu'], kentaur: ['bratok', 'aksu'], kapetan: ['mornar', 'ak74'], robokop: ['cuvar', 'aksu'], majka: ['vohra', 'aksu'], glavvrac: ['obezb', 'aksu'], profesor: ['obezb', 'aksu'], masinist: ['transpol', 'aksu'] };
 // what one bullet does to a boss; and how much gets through while he is not open (blades keep their own numbers)
 const BOSS_SHOT = { shotgun: 0.6, tt: 0.95, aksu: 0.95, ak47: 1.2, ak74: 1.1, pkm: 1.1, rifle: 4, crossbow: 4, harpoon: 5 };
+const CHIEF_AK = 21, AKS = new Set(['aksu', 'ak47', 'ak74']);   // hits: he rolls, so with a few misses 29 rounds of any AK are enough for the major of level 1, from any side, on both difficulties
 const shotDmg = w => BOSS_SHOT[w] || 0.75;
 function shotSoft(e, ang) { return e.groggy > 0 ? (DUEL.has(e.kind) ? ez(0.8, 0.7) : 1) : e.kind === 'nacelnik' ? (front(e, ang) ? 0.3 : 0.4) : e.kind === 'robokop' ? (front(e, ang) ? 0.36 : 0.55) : DUEL.has(e.kind) ? ez(0.36, 0.32) : pumpsLeft() ? 0.45 : 0.85; }
 // The guns to kill him with are on the level from the start: armed men are added round the boss until what they carry
@@ -1401,6 +1402,7 @@ function rollStep(e, B, dt) { const v = 205 * dt; e.hop = 0.1 * Math.sin(Math.mi
 function bossHit(e, dmg, ang, byPlayer, shot) {
   if (e.yield) { if (byPlayer && e.yield.open) { chief = 'dead'; e.dying = true; for (let k = 0; k < 2; k++) gore(e.x, e.y, k * 1.3, 1.4); kill(e, ang, shot ? 'gun' : 'melee', true); } return; }
   if (shot) dmg = shotDmg(shot) * shotSoft(e, ang) * (byPlayer ? 1 : 0.25), (byPlayer || e.tgt && e.tgt !== player) && shotSore(e, dmg, ang); else if (DUEL.has(e.kind)) dmg *= duelSoft(e, ang, dmg) * (byPlayer ? 1 : 0.25); else if (e.groggy > 0) dmg *= 1; else dmg *= pumpsLeft() ? 0.12 : 0.6;
+  if (byPlayer && e.kind === 'nacelnik' && AKS.has(shot)) dmg = Math.max(dmg, e.maxHp / CHIEF_AK + 1e-6);
   e.hp -= dmg; e.blood = Math.min(4, 4 * (1 - e.hp / e.maxHp)); if (e.state === 'idle') e.state = 'hunt';
   if (dmg >= 0.5) { bloodSplat(e.x + rand(-6, 6), e.y + rand(-6, 6), ang, 0.4); if (Math.random() < 0.3) gibs(e.x, e.y, ang, 2); } else particles.push({ x: e.x - Math.cos(ang) * 9, y: e.y - Math.sin(ang) * 9, vx: -Math.cos(ang) * 60 + rand(-50, 50), vy: -Math.sin(ang) * 60 + rand(-50, 50), life: 0.15, col: '#ffe080', size: 1 });
   AudioSys.sfx(dmg >= 0.5 ? 'stab' : 'thud');
