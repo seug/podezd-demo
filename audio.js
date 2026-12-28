@@ -47,14 +47,15 @@ const SONGS = [
     name: 'Hladno', bpm: 116, div: 4, custom: true, arp: [0, 2, 1, 0, 2, 3, 1, 2],
     prog: [[26, 1], [26, 1], [27, 0], [26, 1], [31, 1], [31, 1], [33, 0], [33, 0]],
     bass: [null, 0, 0, 0, null, 0, 12, 0, null, 0, 0, 0, null, 12, 0, 1],
-    hook: seq16([[62, 8], [65, 4], [63, 4], [62, 12], [57, 4], [63, 6], [67, 2], [70, 4], [69, 4], [65, 8], [62, 8],
-      [67, 6], [70, 2], [69, 4], [67, 4], [66, 8], [62, 8], [61, 6], [64, 2], [65, 8], [64, 4], [63, 4], [61, 8]]),
+    hook: seq16([[62, 8], [65, 4], [63, 4], [62, 12], [57, 4], [63, 6], [65, 2], [67, 4], [63, 4], [65, 8], [62, 8],
+      [67, 6], [67, 2], [69, 4], [67, 4], [66, 8], [62, 8], [61, 6], [64, 2], [65, 8], [64, 4], [63, 4], [64, 8]]),
     slow: seq16([[65, 32], [67, 16], [65, 16], [70, 32], [64, 32]]),
   },
   // ---- the second engine (playWave): cold wave / post-punk machines. kit: drum patterns per 16th, hb: high singing bass,
   // gtr: chorused guitar figure in semitones above the root (m = minor bar, M = major bar), syn: synth hook, breath: noise that breathes
   { // "Magla" — B minor, 118 bpm: wet guitar, singing bass line, fog. Bm Bm G G Em Em F#m F#m
     name: 'Magla', bpm: 118, div: 4, wave: true,
+    mix: { pad: { vol: 1.8 } },
     prog: [[35, 1], [35, 1], [31, 0], [31, 0], [28, 1], [28, 1], [30, 1], [30, 1]],
     bass: [0, null, 0, 0, null, 0, 0, null, 0, null, 0, 0, null, 0, 12, 0], bcut: 420, bq: 3, bwave: ['sawtooth', 'square'],
     kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.', tom: true, gate: 0.24,
