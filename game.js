@@ -121,7 +121,7 @@ const LOOKS = {
   kalem:    { j: ['#34404e', '#3e3a44'], stripe: [null], head: ['coil'], mech: 'coil', dirt: 1 },
   kiselinac: { j: ['#5e6a34', '#4a5a30'], stripe: [null], head: ['acidmask'], mech: 'acid', claw: '#2a3022', dirt: 1 },
   mazutnik: { j: ['#121216', '#18161a'], stripe: [null], head: ['oily'], claw: '#1c1c24' },
-  // Klinički centar Ivanovo: the staff, and the people they worked on
+  // Klinički centar Skobokino: the staff, and the people they worked on
   doktor:   { j: ['#dde2e0', '#d2dad6', '#e4e4dc'], stripe: [null], head: ['mirror', 'chief', 'surgeon', 'hair'], hair: ['#3a2a1a', '#8a8a86', '#1c1612'], shades: 0, legs: '#2c3038' },
   hirurg:   { j: ['#4e8272', '#5a7c98', '#3f6e5e'], stripe: [null], head: ['surgeon'], apron: 1, glove: '#d8d4b8', legs: '#4a6e62' },
   sanitar:  { j: ['#b8c4c4', '#7c98a0', '#a8b4a8'], stripe: [null], head: ['bald', 'beanie', 'hair', 'bald'], hair: ['#2a1c12', '#6a4a2a'], cap: ['#d8dcd8'], tel: 0.3, beard: 0.5, legs: '#5a6a70' },
@@ -221,7 +221,7 @@ const ETYPES = {
   kentaur:   { faction: 'beast', weapons: ['claw'], hp: 48, r: 10, boss: true, fireproof: true },
   robokop:   { faction: 'cop', weapons: ['claw'], hp: 56, r: 6, scale: 1.12, boss: true, fireproof: true },
   majka:     { faction: 'robo', weapons: ['claw'], hp: 110, speed: 0, r: 8, boss: true, fireproof: true },
-  // Klinički centar Ivanovo
+  // Klinički centar Skobokino
   doktor:    { faction: 'cop', weapons: ['scalpel', 'scalpel', 'dart', 'scalpel'], speed: 88 },
   hirurg:    { faction: 'cop', weapons: ['saw', 'scalpel', 'saw'], hp: 2, speed: 78 },
   sanitar:   { faction: 'cop', weapons: ['baton', 'none', 'baton', 'pipe'], hp: 2, speed: 82, r: 5.5, scale: 1.12 },

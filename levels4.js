@@ -13,7 +13,7 @@ const IV = [
 function wallClutter(m, rng, types, n, x0 = 1, y0 = 1, x1 = m.w - 2, y1 = m.h - 2) {
   for (let t = 0; t < n * 14 && n > 0; t++) { const x = x0 + (rng() * (x1 - x0 + 1) | 0), y = y0 + (rng() * (y1 - y0 + 1) | 0), W_ = (a, b) => (m.g[b] || [])[a] === '#'; if (m.occ[x + y * m.w] || !m.floor(x, y) || m.g[y][x] === 'W' || !(W_(x - 1, y) || W_(x + 1, y) || W_(x, y - 1) || W_(x, y + 1))) continue; if (m.prop(pick(rng, types), x, y)) n--; }
 }
-function buildIvanovo(si) {
+function buildSkobokino(si) {
   const Z = IV[si], rng = mkRng(30600 + si * 719), m = Z.f(rng); m.label = `${si + 1}. ${Z.name}`; m.ambient = Z.dark;
   m.decor = m.decor.filter(d => m.floor(d.x >> 4, d.y >> 4) && m.g[d.y >> 4][d.x >> 4] !== 'W'); if (Z.f !== ivChief && Z.f !== ivZero) weakWalls(m, mkRng(6100 + si));
   return m;
@@ -186,4 +186,4 @@ function ivZero(rng) {   // an anatomy theatre from before the revolution, two f
   m.enemy('krojeni', 28, 7, null, { ang: 1.2 }); m.enemy('trzaj', 28, 40, null, { ang: -1.2 }); m.enemy('laborant', 44, 9, null, { ang: 2 }); m.enemy('laborant', 44, 39, null, { ang: -2 }); return m;
 }
 
-LEVELS.push({ name: 'Klinički centar Ivanovo', sub: 'gore do glavvrača, pa dole', sections: 9, build: buildIvanovo, songs: [10, 10, 10, 10, 11, 11, 11, 11, 11] });
+LEVELS.push({ name: 'Klinički centar Skobokino', sub: 'gore do glavvrača, pa dole', sections: 9, build: buildSkobokino, songs: [10, 10, 10, 10, 11, 11, 11, 11, 11] });
