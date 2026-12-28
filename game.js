@@ -557,7 +557,6 @@ const TRICKS = {
   ptica:   { k: 'fan',     min: 44, max: 130, wind: 0.45, rest: 0.45, cd: [2.2, 3.4], n: 2 },   // three sharpened tin feathers at once
   mutant:  { k: 'lob',     min: 48, max: 130, wind: 0.5,  rest: 0.5,  cd: [3.4, 5.0], n: 2 },   // a jar of what he leaks: the floor stays poisonous for a while
   klipan:  { k: 'slam',    min: 0,  max: 27,  wind: 0.65, rest: 1.1,  cd: [3.0, 4.4] },   // both pistons into the floor
-  krojeni: { k: 'hurl',    min: 46, max: 140, wind: 0.65, rest: 0.6,  cd: [3.0, 4.6] },   // throws a stool
   trzaj:   { k: 'stutter', min: 22, max: 92,  wind: 0.22, rest: 0.55, cd: [1.4, 2.4] },   // stands dead still, darts, stands still again
   slepi:   { k: 'flail',   min: 0,  max: 62,  wind: 0.4,  rest: 0.7,  cd: [1.8, 2.8] },   // slashes blindly at the last sound he heard
   motoras: { k: 'rev',     min: 34, max: 150, wind: 0.4,  rest: 0.9,  cd: [2.4, 3.8] },   // full throttle: he steers, but not well
@@ -574,7 +573,7 @@ function startTrick(e, tg, d) {
   const S = TRICKS[e.kind]; if (!S || (e.leapCd || 0) > 0 || d < S.min || d > S.max || e.windup > 0) return false;
   if (S.n && (e.used || 0) >= S.n) return false;
   const near = r => enemies.some(o => o !== e && o.alive && o !== tg && dist(o.x, o.y, e.x, e.y) < r);
-  if (/^(fan|lob|hurl|hook)$/.test(S.k) && allyInLine(e, tg, d, S.k === 'fan' ? 14 : 8)) return false;
+  if (/^(fan|lob|hook)$/.test(S.k) && allyInLine(e, tg, d, S.k === 'fan' ? 14 : 8)) return false;
   if (S.k === 'lob' && enemies.some(o => o !== e && o.alive && o !== tg && dist(o.x, o.y, tg.x, tg.y) < 26)) return false;
   if (S.k === 'flame' && allyInLine(e, tg, d, 14) || S.k === 'zap' && near(ZAP_R)) return false;
   if (S.k === 'frenzy' && (!WEAP[e.weapon] || !WEAP[e.weapon].gun || e.ammo < 5 || L.weapon || enemies.some(o => o !== e && o.alive && mates(o, e) && dist(o.x, o.y, e.x, e.y) < 170 && Math.abs(angDiff(Math.atan2(tg.y - e.y, tg.x - e.x), Math.atan2(o.y - e.y, o.x - e.x))) < 0.95))) return false;
@@ -601,13 +600,12 @@ function updateTrick(e, dt) {
     if (q.t < W) return;
     q.ph = 'go'; q.t = 0; e.ang = q.ang; const c = Math.cos(q.ang), s = Math.sin(q.ang), out = opaqueAt(e.x + c * 7, e.y + s * 7) ? 0 : 7, x = e.x + c * out, y = e.y + s * out;   // his hand is not inside the wall
     if (S.k === 'fan') { for (const k of [-1, 0, 1]) { const a = q.ang + k * 0.24, v = ez(250, 200); flung.push({ type: 'tin', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: a, t: 0.75, by: e }); } }
-    else if (S.k === 'hurl') { const v = ez(210, 175); flung.push({ type: 'stool', x, y, vx: c * v, vy: s * v, rot: 0, t: 0.95, by: e }); }
     else if (S.k === 'lob') { const d = dist(x, y, q.x, q.y), v = 150; flung.push({ type: 'jar', x, y, vx: c * v, vy: s * v, rot: 0, t: d / v, T: d / v, by: e }); }
     else if (S.k === 'slam') { slamFloor(e); rest(); return; }
     else if (S.k === 'zap') { discharge(e); rest(); return; }
     else if (S.k === 'flame') AudioSys.sfx('flame');
     else if (S.k === 'rev') AudioSys.sfx('rev');
-    if (/^(fan|hurl|lob)$/.test(S.k)) { e.used = (e.used || 0) + 1; e.atk = 'over'; e.atkT = 0.17; AudioSys.sfx('swing'); rest(); }
+    if (/^(fan|lob)$/.test(S.k)) { e.used = (e.used || 0) + 1; e.atk = 'over'; e.atkT = 0.17; AudioSys.sfx('swing'); rest(); }
     else if (S.k === 'hook') { q.hx = x; q.hy = y; q.len = 0; e.atk = 'stab'; e.atkT = 0.17; AudioSys.sfx('clank'); }
     else if (S.k === 'stutter') { q.n = 0; q.still = true; }
     else if (S.k === 'frenzy') { q.mid = q.ang; q.n = 0; q.cnt = Math.min(e.ammo, ez(11, 8)); AudioSys.sfx('laugh'); }
@@ -697,10 +695,10 @@ function updateFlung(dt) {
   if (!flung.length) return;
   for (const o of flung) {
     if (o.type === 'flare') { tempLights.push({ x: o.x, y: o.y, r: 74, i: 1, ttl: 0.02, col: [255, 70, 50], px: true, g: 0.24 }); for (let k = 0; k < 3; k++) particles.push({ x: o.x, y: o.y, vx: -o.vx * 0.15 + rand(-22, 22), vy: -o.vy * 0.15 + rand(-22, 22), life: rand(0.15, 0.5), col: ['#ffd0a0', '#ff4030', 'rgba(150,130,126,0.5)'][k], size: 1 + (k > 1) }); }
-    const n = Math.ceil(Math.hypot(o.vx, o.vy) * dt / 3), R = o.type === 'stool' ? 5 : 1.5; o.t -= dt; o.rot += o.type === 'tin' ? 0 : dt * 11;
+    const n = Math.ceil(Math.hypot(o.vx, o.vy) * dt / 3), R = 1.5; o.t -= dt; o.rot += o.type === 'tin' ? 0 : dt * 11;
     for (let k = 0; k < n && !o.done; k++) {
       const nx = o.x + o.vx * dt / n, ny = o.y + o.vy * dt / n, a = Math.atan2(o.vy, o.vx);
-      if (opaqueAt(nx, ny)) { o.done = true; const pr = propAt(nx, ny); if (pr) propHit(pr, nx, ny, a, o.type === 'stool'); break; }
+      if (opaqueAt(nx, ny)) { o.done = true; const pr = propAt(nx, ny); if (pr) propHit(pr, nx, ny, a, false); break; }
       o.x = nx; o.y = ny; if (o.type === 'jar' || o.type === 'vodka') continue;   // flies over everybody's head
       for (const v of [player, ...enemies, ...npcs]) if (v !== o.by && v.alive && !v.tied && !v.caged && !hidden(v) && dist(o.x, o.y, v.x, v.y) < v.r + R) { hitActor(v, a, o.type === 'flare' ? 'fire' : 'melee', false); o.done = true; break; }
     }
@@ -708,7 +706,6 @@ function updateFlung(dt) {
     if (o.type === 'vodka') spillVodka(o.x, o.y, o.by);
     else if (o.type === 'jar') { const p0 = atkNow; atkNow = null; spillToxic(o.x, o.y, 15, 3.5); atkNow = p0; for (let k = 0; k < 10; k++) particles.push({ x: o.x, y: o.y, vx: rand(-60, 60), vy: rand(-60, 60), life: rand(0.1, 0.3), col: k % 2 ? '#b0ff90' : '#c8d8d0', size: 1, decal: k % 3 === 0 }); }
     else if (o.type === 'flare') ignite(o.x, o.y, false, true);
-    else if (o.type === 'stool') { AudioSys.sfx('crack'); for (let k = 0; k < 18; k++) particles.push({ x: o.x, y: o.y, vx: rand(-90, 90), vy: rand(-90, 90), life: rand(0.15, 0.45), col: ['#7a5230', '#5a3a20', '#a07040'][k % 3], decal: true, size: 1 + (k % 3 ? 1 : 0) }); }
     else { AudioSys.sfx('click'); particles.push({ x: o.x, y: o.y, vx: rand(-20, 20), vy: rand(-20, 20), life: 0.2, col: '#a8b0b4', decal: true, size: 2 }); }
   }
   flung = flung.filter(o => !o.done);
@@ -719,7 +716,6 @@ function flungShape(type) {
   else if (type === 'vodka') bottleArt(0, 1);
   else if (type === 'flare') { R(-2, -2, 4, 4, '#c02018'); R(-1, -1, 3, 2, '#fff0d8'); }
   else if (type === 'jar') { R(-3, -3.5, 6, 7, '#15121a'); R(-2.5, -2, 5, 5, '#5aa030'); R(-2.5, -3, 5, 1, '#8a8478'); R(-1.5, -1.5, 1, 3, '#c8ff90'); }
-  else { for (const [x, y] of [[-5, -5], [3, -5], [-5, 3], [3, 3]]) R(x, y, 2, 2, '#2a1a10'); R(-4.5, -4.5, 9, 9, '#15100c'); R(-4, -4, 8, 8, '#7a5230'); R(-4, -4, 8, 1, '#a07040'); R(-4, 0, 8, 0.5, '#4a2e18'); }
 }
 function drawFlung() {
   for (const o of flung) { const up = o.type === 'jar' || o.type === 'vodka' ? Math.sin(clamp(1 - o.t / o.T, 0, 1) * Math.PI) * 9 : 0; if (up) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(sn(o.x) - 2, sn(o.y) - 1, 4, 3); } ctx.save(); ctx.translate(sn(o.x), sn(o.y - up)); ctx.rotate(o.rot); flungShape(o.type); ctx.restore(); }
@@ -732,7 +728,7 @@ function drawFlung() {
 // how he looks while he gets ready (drawn in his own frame)
 function trickPose(a) {
   const q = a.trick, k = TRICKS[a.kind].k, u = q.ph === 'wind' ? Math.min(1, q.t / trickWind(TRICKS[a.kind])) : 0;
-  if (q.ph === 'wind') { if (k === 'slam' || k === 'hurl') { ctx.translate(-2 * u, 0); ctx.scale(1 + 0.22 * u, 1 + 0.22 * u); } else if (k === 'fan' || k === 'lob' || k === 'hook') { ctx.rotate(0.7 * u); ctx.translate(-2 * u, 0); } else if (k === 'flail' || k === 'frenzy') ctx.rotate(Math.sin(q.t * 40) * 0.25 * u); else ctx.scale(1 - 0.12 * u, 1 + 0.06 * u); }
+  if (q.ph === 'wind') { if (k === 'slam') { ctx.translate(-2 * u, 0); ctx.scale(1 + 0.22 * u, 1 + 0.22 * u); } else if (k === 'fan' || k === 'lob' || k === 'hook') { ctx.rotate(0.7 * u); ctx.translate(-2 * u, 0); } else if (k === 'flail' || k === 'frenzy') ctx.rotate(Math.sin(q.t * 40) * 0.25 * u); else ctx.scale(1 - 0.12 * u, 1 + 0.06 * u); }
   else if (q.ph === 'go' && k === 'stutter' && q.still) ctx.translate(Math.sin(time * 90) * 0.6, 0);
   else if (q.ph === 'go' && k === 'hook' && q.got) ctx.translate(-2, 0);
   else if (q.ph === 'rest') { if (k === 'slam') { ctx.translate(3, 0); ctx.scale(0.94, 1.08); } else ctx.scale(0.95, 1.03); }
@@ -4660,7 +4656,7 @@ function drawActor(a, pal, wk, dead, scale) {
   }
   const bl = Math.min(4, Math.floor(a.blood || 0));
   ctx.drawImage(getSprite(a.burnt ? burntPal(pal) : pal, wk, a.burnt ? 0 : bl, !dead && (WEAP[wk] && wk === a.weapon || wk === 'aps2') ? wbOf(a) : 0), -16, -16, 32, 32);
-  if (!dead && a.trick && a.trick.ph === 'wind') { const k = TRICKS[a.kind].k, t = { fan: 'tin', lob: 'jar', hurl: 'stool' }[k]; if (t) { ctx.save(); ctx.translate(k === 'hurl' ? 6 : 6, k === 'hurl' ? 0 : 5); flungShape(t); if (k === 'fan') { ctx.translate(0, 2); ctx.rotate(0.3); flungShape(t); } ctx.restore(); } }   // what he is about to throw
+  if (!dead && a.trick && a.trick.ph === 'wind') { const k = TRICKS[a.kind].k, t = { fan: 'tin', lob: 'jar' }[k]; if (t) { ctx.save(); ctx.translate(6, 5); flungShape(t); if (k === 'fan') { ctx.translate(0, 2); ctx.rotate(0.3); flungShape(t); } ctx.restore(); } }   // what he is about to throw
   if (!dead && a.bottle) { for (const [x, y, w, h, c] of [[-2, -7.5, 5, 3, '#15121a'], [-1.5, -7, 4, 2, sh(pal.j, -12)], [2.5, -8, 2.5, 3, '#15121a'], [3, -7.5, 1.5, 2, pal.skin]]) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); } ctx.save(); ctx.translate(5, -8); ctx.rotate(Math.PI / 2); bottleArt(0, 0); ctx.restore(); }   // in the free hand, held out to the side
   if (!dead && a.stomp && STOMPS[a.stomp.kind].pose === 'plunge') drawPlunge(a.stomp);
   if (wk === 'tied') { ctx.fillStyle = '#b8945a'; ctx.fillRect(-2, -7, 1, 15); ctx.fillRect(1, -7, 1, 15); ctx.fillRect(-4, -1, 2, 3); }
