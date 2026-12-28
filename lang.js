@@ -29,8 +29,8 @@ const LANG = (() => {
     'You': ['Ты', 'Ti'], 'Gopnik': ['Гопник', 'Dizelaš'], 'Professor': ['Профессор', 'Profesor'], 'Captain': ['Капитан', 'Kapetan'], 'Voice': ['Голос', 'Glas'],
     // ---- the street, waking up
     'You ring the bell. Nobody answers.': ['Ты звонишь в дверь. Никто не отвечает.', 'Zvoniš na vrata. Niko se ne javlja.'], 'Still nobody.': ['Опять никого.', 'I dalje nikog.'],
-    'Hey, brother. Got a smoke?': ['Слышь, братан. Закурить есть?', 'Ej, brate. Imaš cigaru?'], 'Just the one.': ['Только одна.', 'Samo jednu.'],
-    "One. And even that one is God's gift.": ['Одна. Да и та дар божий.', 'Jednu. A i ta je božji dar.'],
+    'Hey, brother. Got a smoke?': ['Есть сигарета?', 'Ej, brate. Imaš cigaru?'], 'Just the one.': ['Одна.', 'Samo jednu.'],
+    "One. And even that one is God's gift.": ['Одна, и та Богом дана.', 'Jednu. A i ta je božji dar.'],
     'You managed to sneak a knife in with you.': ['Тебе удалось пронести с собой нож.', 'Uspeo si da prokrijumčariš nož.'], 'Use RMB to cut the ropes.': ['Нажми ПКМ, чтобы разрезать верёвки.', 'Desnim klikom preseci konopce.'],
     'Psychiatric ward. You are tied with straps.': ['Психиатрия. Ты привязан ремнями.', 'Psihijatrija. Vezan si kaiševima.'], 'You stole a scalpel. Use RMB to cut the straps.': ['Ты стащил скальпель. Нажми ПКМ, чтобы разрезать ремни.', 'Ukrao si skalpel. Desnim klikom preseci kaiševe.'],
     // ---- between the levels
