@@ -210,13 +210,20 @@ function buildReactor(rng) {
 }
 
 // ======================================================================= Level 4: KOROVNIKI
-// Four buildings on the way in (guards only), the isolation block with the VIP, and the same four on the way out,
-// with every cell open. Nobody has to be killed: levers open the bars, the exit needs the VIP beside the hero.
+// Four buildings on the way in (guards only) and the isolation block with the VIP. The way out is another one: back into the
+// boiler house and down a hole in its floor, through the sewers, over the prison dump and out by the gatehouse, where the last guard waits.
+// Nobody but him has to be killed: levers open the bars, the exit needs the VIP beside the hero.
 const KV = [
   { name: 'KPP', f: prisonGate, dark: 0.36 }, { name: 'Dvorište', f: prisonYard, dark: 0.55 }, { name: 'Blok A', f: prisonBlock, dark: 0.42 }, { name: 'Kotlarnica', f: prisonBoiler, dark: 0.56 },
   { name: 'Karcer', f: prisonIso, dark: 0.55 },
 ];
+const KOUT = { 6: { name: 'Kanalizacija', f: prisonSewer, dark: 0.62 }, 7: { name: 'Smetlište', f: prisonDump, dark: 0.5 } };
 function buildKorovniki(si) {
+  if (KOUT[si]) {
+    const Z = KOUT[si], m = Z.f(mkRng(15100 + si * 331)); m.label = `${si + 1}. ${Z.name}`; m.ambient = Z.dark; m.freeExit = true; m.riot = false; m.vipAim = 0.03;
+    m.npc('vip', (m.start.x >> 4) - 1, (m.start.y >> 4) + 1, { vip: true, free: true, role: 'wander' });
+    m.decor = m.decor.filter(d => m.floor(d.x >> 4, d.y >> 4) && m.g[d.y >> 4][d.x >> 4] !== 'W'); return m;
+  }
   const back = si > 4, k = back ? 8 - si : si, Z = KV[k], rng = mkRng(12400 + k * 331), m = Z.f(rng, back), r2 = mkRng(777 + si * 41);
   m.label = `${si + 1}. ${Z.name}`; m.ambient = Math.min(0.72, Z.dark + (back ? 0.12 : 0)); m.freeExit = true;
   if (back) {
@@ -224,6 +231,7 @@ function buildKorovniki(si) {
     m.triggers = [{ x: m.inAt[0] * 16, y: m.inAt[1] * 16, w: m.inAt[2] * 16, h: m.inAt[3] * 16, kind: 'next' }];
     m.start = { x: E[0] * 16 + 8, y: E[1] * 16 + 8, ang: Math.PI }; m.occ[sx + sy * m.w] = 0;
     for (const g of m.gates || []) g.open = true; for (const l of m.levers || []) l.on = true;
+    if (si === 5) boilerOut(m);
     m.npcs = m.npcs.filter(n => !n.caged); m.npc('vip', E[0], E[1] + 1, { vip: true, free: true, role: 'wander' });
     const av = { x: E[0], y: E[1], d: 16 }, crew = []; for (const [kind, n] of Object.entries(m.riotCrew)) for (let q = 0; q < n; q++) crew.push(kind);
     m.enemies = []; for (const kind of crew) { const s = m.freeSpot(1, 1, m.w - 2, m.h - 2, r2, av); if (s) m.enemy(kind, s.x, s.y, null, { ang: r2() * 6.28, war: true }); }
@@ -287,7 +295,6 @@ function prisonYard(rng) {
   hall(m, [3, 12, 26, 40, 54, 63], 20); for (const [x, y] of [[21, 7], [36, 12], [36, 27], [21, 36], [56, 12], [56, 31], [10, 10], [10, 32]]) m.light(x * 16, y * 16, 74, [255, 220, 150], 0.55, rng() < 0.3 ? 1 : 0);
   m.start = { x: 2 * 16 + 8, y: 19 * 16 + 8, ang: 0 }; m.occ[2 + 19 * m.w] = 2; m.inAt = [1, 17, 1, 6]; m.carve(65, 18, 5, 4, ','); m.exitAt = [66, 19]; m.trigger(68, 18, 2, 4, 'next'); for (let y = 18; y < 22; y++) for (let x = 55; x < 70; x++) m.res(x, y);
   const av = { x: 2, y: 19, d: 13 }; guardCrew(m, rng, ['cuvar', 'cop', 'cuvar', 'cuvar', 'cop'], 18, 4, 46, 23, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar', 'cop'], 18, 24, 46, 37, av); guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar', 'cop', 'cuvar'], 50, 5, 63, 36, av);
-  m.riotCrew = { zatvorenik: 13, cuvar: 6, omon: 4, stitar: 2, cop: 3 };
   scatterP(m, rng); return m;
 }
 function prisonBlock(rng) {
@@ -308,7 +315,6 @@ function prisonBlock(rng) {
   hall(m, [3, 10, 18, 26, 33, 40, 48, 56, 63, 70], 19.5); hall(m, [8, 22, 36, 50, 60], 5.5, 66); hall(m, [28, 37, 48, 55, 62], 33, 72);
   m.start = { x: 2 * 16 + 8, y: 19 * 16 + 8, ang: 0 }; m.occ[2 + 19 * m.w] = 2; m.inAt = [1, 18, 1, 3]; m.exitAt = [69, 19]; m.trigger(71, 18, 2, 3, 'next'); for (let x = 60; x < 73; x++) for (let y = 18; y < 21; y++) m.res(x, y);
   const av = { x: 2, y: 19, d: 11 }; guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar'], 12, 17, 35, 21, av); guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar'], 40, 17, 66, 21, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'cuvar'], 12, 3, 60, 8, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 23, 30, 42, 36, av); guardCrew(m, rng, ['cuvar', 'cop'], 44, 30, 58, 36, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 68, 17, 72, 21, av);
-  m.riotCrew = { zatvorenik: 18, cuvar: 6, omon: 4, stitar: 3, cop: 2 };
   scatterP(m, rng); return m;
 }
 function prisonBoiler(rng) {
@@ -324,7 +330,7 @@ function prisonBoiler(rng) {
   hall(m, [4, 13, 21, 30, 39, 50, 56, 63], 19.5, 74); hall(m, [12, 20, 30, 40, 49, 56], 7, 62); hall(m, [12, 20, 31, 40, 49, 56], 31, 66);
   m.start = { x: 2 * 16 + 8, y: 19 * 16 + 8, ang: 0 }; m.occ[2 + 19 * m.w] = 2; m.inAt = [1, 17, 1, 6]; m.exitAt = [63, 19]; m.trigger(65, 17, 2, 5, 'next'); for (let y = 17; y < 22; y++) for (let x = 60; x < 67; x++) m.res(x, y);
   const av = { x: 2, y: 19, d: 11 }; guardCrew(m, rng, ['cuvar', 'cuvar'], 10, 4, 24, 16, av); guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar'], 12, 19, 24, 35, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar'], 27, 4, 43, 22, av); guardCrew(m, rng, ['cuvar', 'cop', 'cuvar'], 27, 25, 43, 34, av); guardCrew(m, rng, ['cuvar', 'stitar'], 46, 4, 57, 17, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'omon'], 46, 21, 57, 34, av);
-  m.riotCrew = { zatvorenik: 14, cuvar: 7, omon: 4, stitar: 2, cop: 2 };
+  m.riotCrew = { zatvorenik: 11, cuvar: 8, omon: 3, stitar: 2, cop: 2 };
   scatterP(m, rng); return m;
 }
 function prisonIso(rng) {
@@ -347,6 +353,77 @@ function prisonIso(rng) {
   const av = { x: 3, y: 17, d: 11 }; guardCrew(m, rng, ['cuvar', 'stitar', 'cuvar'], 14, 15, 32, 19, av); guardCrew(m, rng, ['cuvar', 'omon'], 33, 10, 38, 24, av); guardCrew(m, rng, ['cuvar', 'cuvar', 'stitar'], 40, 15, 55, 19, av); guardCrew(m, rng, ['omon', 'cuvar'], 41, 3, 55, 8, av); guardCrew(m, rng, ['cuvar'], 13, 3, 31, 7, av); guardCrew(m, rng, ['cuvar', 'cop'], 13, 27, 31, 33, av); guardCrew(m, rng, ['cuvar', 'cuvar'], 41, 28, 60, 33, av);
   m.reinforce = [['omon', 2, 16], ['stitar', 3, 18], ['omon', 4, 16]].map(([kind, x, y]) => ({ kind, x: x * 16 + 8, y: y * 16 + 8, ang: 0 }));
   scatterP(m, rng); return m;
+}
+
+// the boiler house on the way out: the old exit is walled off by the riot police, but there is a hole in the floor of the far room.
+// One lever in the laundry store lets him into the middle, another in the workshop into the room with the hole.
+function boilerOut(m) {
+  m.levers = []; const shut = (id, l) => l.forEach(([x, y, w, h]) => { m.gates = m.gates.filter(g => !(g.x === x && g.y === y)); gate(m, x, y, w, h, id, w > h ? {} : { vert: true }); });
+  shut('k', [[44, 6, 1, 2], [44, 31, 1, 2]]); shut('h', [[25, 9, 1, 2], [25, 14, 1, 2], [15, 17, 2, 1]]);
+  lever(m, 57, 34, 'k', { ord: 1, crew: [['omon', 62, 18], ['cuvar', 62, 20], ['stitar', 63, 18]] }); lever(m, 9, 32, 'h', { ord: 2, crew: [['omon', 62, 18], ['stitar', 62, 20], ['omon', 63, 18]] });
+  m.props.push({ type: 'hole', x: 14, y: 8 }); m.occ[14 + 8 * m.w] = 2; m.triggers = [{ x: 14 * 16, y: 8 * 16, w: 16, h: 16, kind: 'next' }]; m.light(14.5 * 16, 8.5 * 16, 60, [150, 190, 120], 0.7, 0);
+  const r = mkRng(5); for (let k = 0; k < 9; k++) m.deco('rubble', 14 * 16 + 8 + (r() - 0.5) * 36, 8 * 16 + 8 + (r() - 0.5) * 36);
+}
+// Three main drains one under the other, joined at alternate ends: right, down, left, down, right. Every drain is closed by a grate
+// whose lever is in a side room, and every lever brings a search party in from behind.
+function prisonSewer(rng) {
+  const m = new MB(78, 46); m.liq = 'sewage'; m.water = true; const Y = [4, 19, 34];
+  for (const y of Y) { m.carve(2, y, 73, 7, 'h'); zLiquid(m, 7, y + 2, 63, 3); }
+  m.carve(68, 11, 6, 8, 'h'); m.carve(3, 26, 6, 8, 'h'); zLiquid(m, 70, 7, 2, 14); zLiquid(m, 5, 22, 2, 14);
+  for (const [y, xs] of [[4, [16, 27, 39, 52]], [19, [13, 30, 44, 60]], [34, [17, 30, 43, 54, 68]]]) for (const x of xs) zBridge(m, x, y + 2, 2, 3, 'g');
+  zBridge(m, 70, 14, 2, 2, 'g'); zBridge(m, 5, 29, 2, 2, 'g');
+  for (const [x, y, id] of [[61, 4, 'a'], [22, 19, 'b'], [62, 34, 'c']]) { zBridge(m, x, y + 2, 1, 3, 'g'); gate(m, x, y, 1, 7, id, { vert: true }); }
+  zRoom(m, 19, 10, 17, 9, 'h', [[27, 10], [28, 10]]); zRoom(m, 42, 11, 17, 9, 'h', [[50, 19], [51, 19]]); m.carve(42, 19, 17, 1, 'h'); m.wall(43, 18, 15, 1); m.door(50, 18, 'h', true); m.door(51, 18, 'h', true);
+  zRoom(m, 24, 26, 17, 9, 'h', [[32, 34], [33, 34]]); m.carve(24, 34, 17, 1, 'h'); m.wall(25, 33, 15, 1); m.door(32, 33, 'h', true); m.door(33, 33, 'h', true);
+  zRoom(m, 47, 25, 15, 8, 'h', [[54, 25], [55, 25]]);
+  m.wall(19, 10, 17, 1); m.carve(19, 10, 17, 1, 'h'); m.wall(20, 11, 15, 1); m.door(27, 11, 'h', true); m.door(28, 11, 'h', true); m.carve(47, 25, 15, 1, 'h'); m.wall(48, 26, 13, 1); m.door(54, 26, 'h', true); m.door(55, 26, 'h', true);
+  m.start = { x: 4 * 16 + 8, y: 5 * 16, ang: 0 }; m.occ[4 + 4 * m.w] = m.occ[4 + 5 * m.w] = 2; for (let k = 0; k < 8; k++) m.deco('rubble', 4 * 16 + 8 + (rng() - 0.5) * 30, 5 * 16 + (rng() - 0.5) * 30);
+  const back = [['omon', 3, 8], ['stitar', 3, 9], ['cuvar', 4, 9]], mid = [['omon', 72, 12], ['cuvar', 73, 12], ['omon', 72, 17]], low = [['omon', 4, 27], ['stitar', 3, 28], ['omon', 7, 27]];
+  lever(m, 21, 16, 'a', { ord: 1, crew: back }); lever(m, 56, 13, 'b', { ord: 2, crew: mid }); lever(m, 26, 28, 'c', { ord: 3, crew: low });
+  m.trigger(73, 34, 2, 7, 'next'); m.light(73.5 * 16, 37.5 * 16, 80, [170, 190, 230], 0.8, 0); for (let y = 34; y < 41; y++) for (let x = 70; x < 75; x++) m.res(x, y);
+  for (const [t, x, y] of [['pump', 24, 13], ['pump', 30, 13], ['panel', 33, 12], ['workbench', 25, 17], ['locker', 34, 12], ['console', 46, 13], ['console', 47, 13], ['pump', 52, 14], ['bunk', 44, 16], ['steeltable', 48, 16], ['locker', 57, 17], ['mattress', 37, 28], ['bags', 39, 30], ['crate', 28, 31], ['pump', 34, 29], ['pipestack', 36, 31], ['barrelfire', 53, 30], ['mattress', 49, 29], ['bags', 59, 28], ['crate', 58, 31], ['pipestack', 50, 31]]) m.prop(t, x, y, 'potato');
+  wetFloor(m, 28, 14, 5, 3, 22, 12, rng, 3.6); steam(m, 44, 33, 0, 1, 2.5, 2.2);
+  for (let k = 0; k < 26; k++) { const s = m.freeSpot(9, 4, 72, 40, rng); if (s && roomy(m, s)) m.prop(pick(rng, ['barrel', 'bags', 'crate', 'pipestack', 'tyre']), s.x, s.y, 'potato'); }
+  for (let k = 0; k < 340; k++) m.deco(pick(rng, ['slime', 'slime', 'puddle', 'dirt', 'rust', 'trash', 'mold', 'bones', 'paper']), (2 + rng() * 73) * 16, (4 + rng() * 37) * 16);
+  for (const [x, y, c] of [[8, 5, 0], [22, 9, 0], [36, 5, 1], [50, 9, 0], [66, 6, 1], [71, 15, 0], [64, 24, 0], [50, 21, 1], [36, 24, 0], [20, 20, 1], [6, 30, 0], [14, 39, 1], [28, 36, 0], [42, 39, 0], [57, 36, 1], [66, 39, 0], [28, 14, 2], [50, 15, 2], [32, 30, 2], [54, 29, 2]]) m.light(x * 16, y * 16, c === 2 ? 88 : 74, [[180, 200, 130], [255, 190, 110], [255, 215, 150]][c], c === 2 ? 0.8 : 0.6, rng() < 0.35 ? 1 : 0);
+  const av = { x: 4, y: 5, d: 12 }, C = (l, x0, y0, x1, y1) => crewIn(m, rng, l, x0, y0, x1, y1, av, { war: true });
+  C(['cuvar', 'stitar'], 18, 4, 45, 10); C(['cuvar', 'cuvar'], 21, 12, 34, 17); C(['cuvar'], 47, 4, 60, 10); C(['cuvar', 'omon'], 63, 4, 73, 18);
+  C(['cuvar', 'cuvar', 'cuvar'], 28, 19, 62, 25); C(['cuvar', 'omon'], 43, 12, 57, 17); C(['zatvorenik', 'zatvorenik', 'zatvorenik'], 48, 27, 60, 31);
+  C(['zatvorenik', 'zatvorenik', 'zatvorenik'], 3, 19, 20, 33); C(['zatvorenik', 'cuvar'], 10, 34, 40, 40); C(['omon', 'cuvar'], 25, 27, 39, 32); C(['cuvar', 'cuvar'], 42, 34, 60, 40); C(['omon', 'stitar'], 64, 34, 70, 40);
+  for (let k = 0; k < 9; k++) { const s = m.freeSpot(8, 4, 72, 40, rng); if (s) m.npc('rat', s.x, s.y); }
+  return m;
+}
+// Night over the rubbish of the whole prison: two ridges of garbage from wall to wall, a barred gap in each, lamps from the towers, the last gate behind them.
+function prisonDump(rng) {
+  const m = new MB(74, 44), W = m.w; m.ws = new Array(W * m.h).fill(null); m.carve(6, 3, 62, 38, 'e');
+  const n = noise2(rng, W, m.h, 3), edge = (x, y) => Math.min(x - 6, 67 - x, y - 3, 40 - y);
+  for (let y = 3; y < 41; y++) for (let x = 6; x < 68; x++) if (edge(x, y) < n(x, y) * 2.6 - 0.4) m.g[y][x] = '#';
+  const ridge = (cx, y0, y1) => { for (let y = 3; y < 41; y++) { const c = cx + Math.round(Math.sin(y * 0.4 + cx) * 1.6), r = 1 + Math.round(n(cx, y) * 1.5); for (let x = c - r; x <= c + r; x++) m.g[y][x] = '#'; } m.carve(cx - 5, y0, 11, y1 - y0 + 1, 'e'); m.wall(cx, y0 - 1, 1, 1); m.wall(cx, y1 + 1, 1, 1); };
+  ridge(26, 7, 10); ridge(48, 32, 35); gate(m, 26, 7, 1, 4, 'a', { vert: true }); gate(m, 48, 32, 1, 4, 'b', { vert: true });
+  const heap = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r - 1; i <= r + 1; i++) if (Math.hypot(i * 0.8, j) < r * (0.75 + n(x + i, y + j) * 0.5)) m.g[y + j][x + i] = '#'; };
+  for (const [x, y, r] of [[15, 14, 2], [18, 29, 3], [35, 13, 3], [40, 23, 2], [33, 27, 2], [56, 12, 3], [59, 31, 3], [55, 22, 2]]) heap(x, y, r);
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < W; x++) if (m.g[y][x] === '#') m.ws[x + y * W] = 'trash';
+  const lane = (x, y, w, h, f = 'e') => m.carve(x, y, w, h, f), stone = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) m.ws[i + j * W] = 'beton'; };
+  lane(1, 20, 12, 4, 'h'); stone(0, 18, 7, 8); lane(7, 19, 4, 6); m.start = { x: 3 * 16 + 8, y: 21 * 16 + 8, ang: 0 }; m.occ[3 + 21 * W] = 2;                 // out of the mouth of the drain
+  const hut = (x, y, dx, dy) => { m.wall(x, y, 8, 6); m.carve(x + 1, y + 1, 6, 4, '='); for (let j = 0; j < 6; j++) for (let i = 0; i < 8; i++) { m.occ[x + i + (y + j) * W] = 0; m.ws[x + i + (y + j) * W] = 'planks'; } const X = x + dx, Q = y + dy; m.door(X, Q, '=', true); m.door(X + 1, Q, '=', true); const o = dy ? 1 : -1; lane(X - 1, Q + o, 4, 2, 'e'); m.res(X, Q + o); m.res(X + 1, Q + o); m.light((x + 4) * 16, (y + 3) * 16, 78, [255, 205, 130], 0.85, 0); };
+  hut(10, 33, 3, 0); hut(37, 5, 3, 5); hut(58, 4, 3, 5);
+  lane(12, 24, 3, 9, 'e'); lane(12, 7, 14, 4, 'e'); lane(12, 9, 2, 12, 'e'); lane(27, 8, 3, 26, 'e'); lane(29, 17, 17, 3, 'e'); lane(40, 11, 3, 7, 'e'); lane(29, 32, 19, 3, 'e'); lane(49, 32, 4, 4, 'e'); lane(51, 10, 2, 24, 'e'); lane(51, 17, 15, 3, 'e'); lane(61, 10, 3, 8, 'e');
+  lane(63, 20, 9, 4); lane(62, 17, 4, 6, 'e'); m.wall(68, 18, 1, 8); lane(68, 20, 4, 4, 'h'); stone(68, 0, 6, m.h); gate(m, 68, 20, 1, 4, 'c', { vert: true }); m.trigger(70, 20, 2, 4, 'next'); m.light(71 * 16, 22 * 16, 84, [255, 220, 160], 0.85, 0);
+  for (let y = 20; y < 24; y++) for (let x = 64; x < 72; x++) m.res(x, y);
+  const back = [['omon', 2, 20], ['stitar', 2, 22], ['cuvar', 2, 23]], guard = [['omon', 27, 8], ['stitar', 28, 9], ['omon', 28, 10]], last = [['omon', 49, 33], ['omon', 50, 34], ['stitar', 50, 33]];
+  lever(m, 16, 37, 'a', { ord: 1, crew: back }); lever(m, 38, 6, 'b', { ord: 2, crew: guard }); lever(m, 64, 5, 'c', { ord: 3, crew: last });
+  for (const [t, x, y] of [['table', 12, 36], ['chair', 13, 36], ['stove', 11, 34], ['bunk', 43, 6], ['table', 41, 6], ['chair', 41, 7], ['radio', 59, 5], ['table', 61, 5], ['chair', 61, 6], ['tower', 31, 5], ['tower', 20, 22], ['tower', 62, 26], ['tower', 44, 37], ['crane', 20, 12], ['crane', 36, 37], ['ziguli', 32, 22], ['container', 9, 27], ['container', 44, 13], ['container', 64, 12], ['barrelfire', 22, 9], ['barrelfire', 31, 31], ['barrelfire', 43, 20], ['barrelfire', 53, 27], ['barrelfire', 65, 25]]) m.prop(t, x, y);
+  for (let k = 0; k < 90; k++) { const s = m.freeSpot(7, 4, 66, 39, rng); if (s && roomy(m, s)) m.prop(pick(rng, ['bags', 'bags', 'bags', 'tyre', 'tyre', 'fridge', 'washer', 'tvpile', 'sofa', 'mattress', 'mattress', 'scrap', 'scrap', 'barrel', 'bush', 'cart', 'rubble']), s.x, s.y); }
+  for (let k = 0; k < 620; k++) m.deco(pick(rng, ['trash', 'trash', 'trash', 'paper', 'paper', 'glass', 'rust', 'dirt', 'bones', 'shoes', 'clothes', 'puddle', 'slime', 'ash']), (6 + rng() * 62) * 16, (3 + rng() * 38) * 16);
+  (m.hz ||= []).push({ t: 'spot', x0: 9 * 16, y0: 8 * 16, x1: 23 * 16, y1: 36 * 16, sp: 0.4 }, { t: 'spot', x0: 29 * 16, y0: 9 * 16, x1: 45 * 16, y1: 37 * 16, a: 2, sp: 0.36 }, { t: 'spot', x0: 51 * 16, y0: 8 * 16, x1: 66 * 16, y1: 36 * 16, a: 1, sp: 0.42 });
+  for (const [x, y] of [[14, 8], [10, 22], [15, 31], [32, 9], [38, 18], [31, 33], [45, 28], [54, 8], [57, 18], [53, 34], [65, 20]]) m.light(x * 16, y * 16, 84, [200, 210, 220], 0.5, rng() < 0.25 ? 1 : 0);
+  const av = { x: 3, y: 21, d: 12 }, C = (l, x0, y0, x1, y1) => crewIn(m, rng, l, x0, y0, x1, y1, av, { war: true });
+  C(['cuvar', 'stitar', 'cop'], 8, 5, 23, 17); C(['cuvar', 'cuvar'], 9, 25, 23, 39); C(['cuvar'], 11, 34, 16, 36);
+  C(['cuvar', 'stitar', 'cop'], 29, 5, 46, 20); C(['cuvar'], 38, 6, 43, 9); C(['zatvorenik', 'zatvorenik', 'zatvorenik', 'zatvorenik'], 28, 21, 46, 38);
+  C(['cuvar', 'cop'], 50, 6, 66, 19); C(['cuvar'], 59, 5, 64, 8); C(['omon', 'stitar', 'cuvar'], 58, 19, 66, 30); C(['cuvar', 'cop'], 50, 25, 66, 38);
+  for (const [x, y] of [[22, 34], [42, 30]]) { const s = m.freeSpot(x - 2, y - 2, x + 2, y + 2, rng); if (s) m.npc('zek', s.x, s.y); }
+  for (let k = 0; k < 7; k++) { const s = m.freeSpot(8, 5, 65, 38, rng, av); if (s) m.npc('rat', s.x, s.y); }
+  return m;
 }
 
 LEVELS.push(

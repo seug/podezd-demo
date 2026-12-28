@@ -287,7 +287,7 @@ const WEAP = {
 WEAP.pistol = WEAP.pm; WEAP.ak = WEAP.ak47;   // old names (saves)
 const WNAME = { knife: 'KNIFE', pipe: 'PIPE', bat: 'BAT', cleaver: 'CLEAVER', baton: 'BATON', claw: 'BARE HANDS', pm: 'PM', pistol: 'PM', tt: 'TT', aps: 'STECHKIN', zipgun: 'ZIP GUN', shotgun: 'SAWN-OFF',
   aksu: 'AKS-74U', ak: 'AK-47', ak47: 'AK-47', ak74: 'AK-74', rifle: 'RIFLE', ray: 'COIL GUN', axe: 'AXE', shank: 'SHANK', harpoon: 'HARPOON GUN', crossbow: 'CROSSBOW', flare: 'FLARE GUN', pkm: 'PKM', wrench: 'WRENCH', torch: 'CUTTING TORCH', nailgun: 'NAIL GUN', grenade: 'GRENADE', molotov: 'MOLOTOV', none: 'FISTS', scalpel: 'SCALPEL', saw: 'BONE SAW', shovel: 'SHOVEL', dart: 'DART PISTOL' };
-const ANIMALS = { cow: { r: 7, speed: 20 }, dog: { r: 3.5, speed: 45 }, cat: { r: 3, speed: 40 }, chicken: { r: 2.5, speed: 32 } };
+const ANIMALS = { cow: { r: 7, speed: 20 }, dog: { r: 3.5, speed: 45 }, cat: { r: 3, speed: 40 }, chicken: { r: 2.5, speed: 32 }, rat: { r: 2.5, speed: 46 } };
 
 // ---------------------------------------------------------------- difficulty
 // hard: the game as it was made. Otherwise: a heart at the start of every part that also stops blades, teeth and blasts,
@@ -1067,7 +1067,13 @@ function updateSpot(h, dt) {   // the tower's searchlight walks the yard; caught
 function pullLever(l) {
   if (l.on) return; l.on = true; AudioSys.sfx('lever'); shake = Math.max(shake, 2);
   for (const g of gates) if (g.id === l.opens || l.opens === 'all') openGate(g);
-  if (l.master) startRiot();
+  if (l.master) startRiot(); if (l.crew) searchParty(l.crew);
+  if (l.crew && vip && vip.free && vip.alive) vip.hp = Math.min(ez(4, 7), vip.hp + 3);   // a long way out: at every grate he has a moment to tie up his wounds
+}
+// the bars are heard all over the prison: men come in from behind. Never where he can see them appear
+function searchParty(list) {
+  AudioSys.sfx('siren'); let n = 0;
+  for (const [kind, tx, ty] of list) { const x = tx * T + 8, y = ty * T + 8; if (n >= ez(2, 1) || solid(tx, ty) || dist(x, y, player.x, player.y) < 150 || los(x, y, player.x, player.y) && inView({ x, y })) continue; const e = mkEnemy({ kind, x, y, ang: 0, war: true }); e.state = 'hunt'; enemies.push(e); n++; }
 }
 function openGate(g) { if (g.open) return; g.open = true; for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) block[g.x + i + (g.y + j) * mw] = 0; flowTimer = 0; }
 function startRiot() {
@@ -1106,7 +1112,7 @@ function goalPoint() {
   const l = levers.filter(q => !q.on && !q.side).sort((a, b) => (a.ord || 0) - (b.ord || 0))[0]; return l ? { x: l.x * T + 8, y: l.y * T + 8 } : null;
 }
 function updateGoal() {
-  if (L.freeExit) { const ok = vip ? vipNear() : levers.every(l => l.on || l.side); cleared = !!ok && !theBoss(); return; }
+  if (L.freeExit) { const ok = levers.every(l => l.on || l.side) && (!vip || vipNear()); cleared = !!ok && !theBoss(); return; }
   if (!cleared && enemies.every(e => !e.alive || hidden(e) || e.kind === 'hidra')) {   // whatever still sleeps in the water may stay there
      cleared = true; AudioSys.sfx('clear'); }
 }
@@ -1824,13 +1830,22 @@ const WALLS = {
   planks: { core: 'wood', b: ['#5e4630', '#6a5038', '#523c28'], mort: '#3a2a1c', lip: '#80643f', up: '#735634', low: '#654a2c', line: '#3a2a1c', kind: 'planks' },
 };
 const WALL_SET = [['green', 'blue', 'brown', 'green', 'blue', 'brown', 'green', 'blue', 'beton'], ['brick', 'planks', 'metal', 'beton', 'planks', 'planks', 'metal', 'beton', 'metal'],
-  ['trees', 'trees', 'trees', 'trees', 'rock', 'trees', 'beton', 'hull', 'hull'], ['beton', 'brick', 'green', 'metal', 'blue', 'metal', 'green', 'brick', 'beton'],
+  ['trees', 'trees', 'trees', 'trees', 'rock', 'trees', 'beton', 'hull', 'hull'], ['beton', 'brick', 'green', 'metal', 'blue', 'metal', 'brick', 'trash', 'beton'],
   ['brick', 'soot', 'plant', 'acidt', 'plant', 'metal', 'beton', 'hull', 'iron'],
   ['hosp', 'hosp', 'ster', 'psych', 'chief', 'lab', 'cold', 'lab', 'ster'], ['station', 'wagon', 'wagon', 'wagon', 'wagon', 'wagon2', 'cargo', 'wagon2', 'loco']];
 function drawTree(px, rnd, x, y) {   // wall of the forest: dark undergrowth, crowns are painted on top afterwards
   const X = x * T, Y = y * T; px(X, Y, '#0d150f', T, T);
   for (let k = 0; k < 14; k++) px(X + (rnd() * T | 0), Y + (rnd() * T | 0), ['#14201a', '#101a12', '#1a2818'][rnd() * 3 | 0], 2, 1);
   if (!isWall(x, y + 1)) { px(X, Y + T - 4, '#1c150e', T, 4); for (let k = 0; k < 3; k++) px(X + 2 + (rnd() * 11 | 0), Y + 6, '#3a2a1c', 2, 9); for (let k = 0; k < 6; k++) px(X + (rnd() * T | 0), Y + T - 3, '#24361e', 1, 3); }
+}
+const JUNK = ['#5a5248', '#4a443e', '#6a4a34', '#3a4650', '#6e6a5c', '#7a3428', '#36506a', '#48603a', '#8a8472', '#2c2c32'];
+function drawTrash(px, rnd, x, y) {   // a mountain of garbage: dark in the middle, lit along the top, sliding down on the south side
+  const X = x * T, Y = y * T, n = !isWall(x, y - 1), so = !isWall(x, y + 1), w = !isWall(x - 1, y), e = !isWall(x + 1, y), edge = n || so || w || e; px(X, Y, '#1a1713', T, T);
+  for (let k = 0; k < (edge ? 26 : 13); k++) { const a = 2 + (rnd() * 6 | 0), b = 1 + (rnd() * 3 | 0), c = shade(JUNK[rnd() * JUNK.length | 0], edge ? 0 : -34), i = X + (rnd() * (T - a) | 0), j = Y + (rnd() * (T - b) | 0); px(i, j, c, a, b); px(i, j, shade(c, 22), a, 1); }
+  if (rnd() < 0.4) { const i = X + 2 + (rnd() * 6 | 0), j = Y + 2 + (rnd() * 6 | 0); px(i, j, '#141418', 7, 6); px(i + 1, j + 1, edge ? '#34343c' : '#222228', 5, 4); px(i + 2, j + 1, edge ? '#5a5a66' : '#30303a', 2, 1); }   // a tied bag
+  if (n) for (let k = 0; k < T; k += 2) px(X + k, Y, k % 6 ? '#8a8270' : '#0c0a08', 2, 1 + (rnd() * 2 | 0));
+  if (so) { px(X, Y + T - 5, 'rgba(0,0,0,0.45)', T, 5); for (let k = 0; k < 6; k++) px(X + (rnd() * 13 | 0), Y + T - 4 + (rnd() * 3 | 0), JUNK[rnd() * JUNK.length | 0], 3, 1); px(X, Y + T - 1, '#0c0a08', T, 1); }
+  if (w) px(X, Y, '#0c0a08', 1, T); if (e) px(X + T - 1, Y, '#0c0a08', 1, T);
 }
 function drawCrowns(g, rnd) {
   for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
@@ -1844,7 +1859,7 @@ function drawWalls(px, rnd) {
   let S; const S0 = WALLS[(WALL_SET[levelIdx] || WALL_SET[0])[sectionIdx % 9]], W4 = (x, y) => isWall(x, y);
   for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
     if (map[y][x] !== '#') continue;
-    const st = styleAt(x, y); if (st === 'trees') { drawTree(px, rnd, x, y); continue; }
+    const st = styleAt(x, y); if (st === 'trees') { drawTree(px, rnd, x, y); continue; } if (st === 'trash') { drawTrash(px, rnd, x, y); continue; }
     S = WALLS[st] || S0;
     const X = x * T, Y = y * T, n = W4(x, y - 1), so = W4(x, y + 1), w = W4(x - 1, y), e = W4(x + 1, y);
     if (n && so && w && e && W4(x - 1, y - 1) && W4(x + 1, y - 1) && W4(x - 1, y + 1) && W4(x + 1, y + 1)) {   // inside the building mass
@@ -1910,6 +1925,7 @@ const LIQ = {
   metal: { base: '#a83208', sp: ['#e8640e', '#ffa428', '#7a1e06', '#ff8018'], streak: 'rgba(255,226,130,0.75)', crust: '#34120a', glint: 'rgba(255,236,150,0.8)' },
   acid:  { base: '#2a6416', sp: ['#3a8420', '#52a82a', '#1e4a10'], streak: 'rgba(190,255,110,0.4)', glint: 'rgba(200,255,130,0.6)' },
   oil:   { base: '#0b0b0f', sp: ['#111117', '#17151d', '#08080b'], streak: 'rgba(130,100,150,0.28)', glint: 'rgba(160,150,190,0.3)' },
+  sewage: { base: '#2c3018', sp: ['#3c4022', '#262a13', '#4a4c25', '#1e2210'], streak: 'rgba(150,150,90,0.3)', crust: '#1a1a0e', glint: 'rgba(180,185,120,0.3)' },
   formalin: { base: '#5e6236', sp: ['#6c7040', '#54582e', '#787c4a'], streak: 'rgba(214,214,150,0.35)', glint: 'rgba(230,230,170,0.4)' },
 };
 function drawLiquid(x, y, px, rnd, sp) {
@@ -2435,6 +2451,9 @@ function animalSprite(kind) {
   } else if (kind === 'cat') {
     c.width = 14; c.height = 8;
     R(3, 2, 6, 3, '#8a8a8a'); for (const x of [4, 6, 8]) R(x, 2, 1, 3, '#6a6a6a'); R(9, 2, 3, 3, '#8a8a8a'); R(10, 1, 1, 1, '#777'); R(10, 5, 1, 1, '#777'); R(0, 1, 3, 1, '#777'); R(0, 2, 1, 1, '#777');
+  } else if (kind === 'rat') {
+    c.width = 12; c.height = 6;
+    R(4, 1, 5, 4, '#4a4038'); R(4, 2, 6, 2, '#5c5046'); R(9, 2, 2, 2, '#4a4038'); R(11, 2, 1, 1, '#b07a78'); R(8, 1, 1, 1, '#8a6460'); R(8, 4, 1, 1, '#8a6460'); R(10, 2, 1, 1, '#0c0a0a'); R(1, 3, 3, 1, '#9a6c68'); R(0, 2, 1, 1, '#9a6c68');
   } else {
     c.width = 8; c.height = 8;
     R(1, 2, 4, 4, '#f0f0e8'); R(2, 1, 2, 6, '#f0f0e8'); R(5, 3, 1, 1, '#d02020'); R(6, 4, 1, 1, '#e8c020'); R(0, 3, 1, 2, '#d8d8d0');
@@ -3667,7 +3686,7 @@ function updateEnemies(dt) {
     let tgt = null;
     if (e.scan <= 0) { e.scan = 0.25; e.foe = findHostile(e); }
     const foe = e.foe && e.foe.alive && dist(e.foe.x, e.foe.y, p.x, p.y) < WAR_VIEW ? e.foe : null;
-    if (vip && vip.free && vip.alive && L.riot !== undefined && e.scan === 0.25) e.vipT = e.faction === 'cop' && !e.loyal && Math.random() < 0.12 && dist(e.x, e.y, vip.x, vip.y) < 110 && los(e.x, e.y, vip.x, vip.y) ? 1 : (e.vipT || 0) - 0.25;
+    if (vip && vip.free && vip.alive && L.riot !== undefined && e.scan === 0.25) e.vipT = e.faction === 'cop' && !e.loyal && Math.random() < (L.vipAim || 0.12) && dist(e.x, e.y, vip.x, vip.y) < 110 && los(e.x, e.y, vip.x, vip.y) ? 1 : (e.vipT || 0) - 0.25;
     if (e.vipT > 0 && e.state !== 'idle' && vip && vip.alive) tgt = vip;
     else if (seesPlayer(e, dP, toP)) tgt = foe && dist(e.x, e.y, foe.x, foe.y) < dP * 0.6 ? foe : p;   // whoever is the closer problem
     else tgt = foe;
