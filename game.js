@@ -321,6 +321,7 @@ let score = 0, combo = 0, comboTimer = 0, note = '', noteTimer = 0;
 let phase = 'title', phaseTimer = 0, flow = null, flowTimer = 0, pending = null, zoneIdx = -1, tiedDone = false, cleared = false;
 let sectionStart = { score: 0, weapon: 'knife', ammo: 0 };
 // the story: a scene that runs now, what is being said, how dark it is, what became of the police chief (null, 'spared', 'dead'), the body still waiting for the hero
+let closeUp = 0, closeTo = 0;   // the picture comes nearer to the hero: 0 = as always, 1 = twice as big
 let scene = null, talk = null, bubbles = [], dark = 0, waking = false, chief = null, grave = null, oracle = null;
 let clickQ = false, rightQ = false, swapQ = false, bashQ = false;
 
@@ -4233,7 +4234,7 @@ function update(dt) {
 // ---------------------------------------------------------------- the story
 // A scene is a generator: every yield is one frame and gives back dt. scene.lock takes the controls from the hero.
 const onRoof = () => !!(L.roofY && player && player.y > L.roofY);
-function resetStory() { scene = null; talk = null; bubbles = []; grave = oracle = null; waking = dark > 0; }
+function resetStory() { closeUp = closeTo = 0; scene = null; talk = null; bubbles = []; grave = oracle = null; waking = dark > 0; }
 function say(o, text, t = 2.4) { bubbles = bubbles.filter(b => b.o !== o); bubbles.push({ o, text: tr(text), t }); }
 function startScene(gen, lock, freeze) { scene = { gen, lock, freeze }; gen.next(); }
 function* rest(t) { while (t > 0) t -= yield; }
@@ -4247,6 +4248,20 @@ function* speak(who, text) {   // letters come one by one; a click shows all of 
 }
 function wakeUp() { if (phase !== 'play' || !L.street) return; scene = null; talk = null; dark = 1; transition(() => { tiedDone = false; loadSection(0, 0, { weapon: 'knife', ammo: 0 }); }); }
 
+// the hero's cigarette: long, with a dark rim, or it is lost on the snow. The ember is drawn after the light, so it burns in the dark
+const cigAt = p => p.pose === 'mouth' ? [5, 0] : [5.5, 3.5];
+const cigTip = p => { const [x, y] = cigAt(p), c = Math.cos(p.ang), s = Math.sin(p.ang); return [p.x + c * (x + 4.5) - s * (y + 0.5), p.y + s * (x + 4.5) + c * (y + 0.5)]; };
+function drawCig(p, ember) {
+  const [x, y] = cigAt(p), R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, h); }, drag = p.pose === 'mouth';
+  ctx.save(); ctx.translate(sn(p.x), sn(p.y)); ctx.rotate(p.ang);
+  if (ember) { R(x + 3.5, y - 0.25, 1.5, 1.5, drag ? '#ff5a18' : '#c8380c'); if (drag) R(x + 4, y, 0.5, 1, Math.sin(time * 17) > 0 ? '#ffe08a' : '#ffa040'); }
+  else { R(x - 0.5, y - 0.75, 6, 2.5, '#15121a'); R(x, y - 0.25, 1, 1.5, '#b8783a'); R(x + 1, y - 0.25, 2.5, 1.5, '#f6f2e6'); }
+  ctx.restore();
+}
+function exhale(p) {
+  p.pose = 'rest'; const c = Math.cos(p.ang), s = Math.sin(p.ang);
+  for (let k = 0; k < 16; k++) { const v = rand(10, 34), a = p.ang + rand(-0.3, 0.3); particles.push({ x: p.x + c * 7, y: p.y + s * 7, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.5, 1.5), col: k % 2 ? 'rgba(236,240,246,0.5)' : 'rgba(200,206,216,0.45)', size: 1 + k % 3 % 2 }); }
+}
 function* atTheGate() {
   const p = player, G = L.goalAt, by = { x: G.x, y: G.y + 3 }; yield;
   for (const n of npcs) if (n.role === 'act' && n.act === 'none') n.act = 'none';
@@ -4254,14 +4269,14 @@ function* atTheGate() {
   for (let k = 0; k < 2; k++) { p.pose = 'mouth'; AudioSys.sfx('ring'); tempLights.push({ x: G.x, y: G.y - 14, r: 46, i: 0.7, ttl: 0.8, col: [150, 255, 190] }); yield* rest(0.9); p.pose = null; yield* rest(0.7); }
   yield* speak('', 'You ring the bell. Nobody answers.');
   AudioSys.sfx('ring'); p.pose = 'mouth'; yield* rest(1.1); p.pose = null; yield* rest(1); yield* speak('', 'Still nobody.');
-  yield* turn(p, Math.PI / 2 + 0.3);
-  AudioSys.sfx('lighter'); p.smoke = 1; p.pose = 'mouth'; tempLights.push({ x: p.x, y: p.y + 8, r: 40, i: 0.9, ttl: 0.5, col: [255, 180, 80] }); yield* rest(1.4); p.pose = 'rest'; yield* rest(1.2); p.pose = 'mouth'; yield* rest(1); p.pose = 'rest';
+  closeTo = 1; yield* turn(p, Math.PI / 2 + 0.3); yield* rest(0.5);
+  AudioSys.sfx('lighter'); p.smoke = 1; p.pose = 'mouth'; tempLights.push({ x: p.x, y: p.y + 8, r: 40, i: 0.9, ttl: 0.5, col: [255, 180, 80] }); yield* rest(1.4); exhale(p); yield* rest(1.4); p.pose = 'mouth'; yield* rest(1.1); exhale(p); yield* rest(1.1); closeTo = 0;
   // three of them, from the dark end of the fence
   const looks = [0, 1, 5].map(k => lookFor('gopnik', k)), gang = looks.map((pal, k) => { const n = mkNpc({ kind: 'gopnik', x: p.x - 184 - k * 15, y: p.y + 8 + [0, 9, 17][k], role: 'cast', ang: 0 }); n.pal = pal; npcs.push(n); return n; });
-  const spots = [[-15, 1], [-7, 13], [11, 11]], step = gang.map((n, k) => walk(n, p.x + spots[k][0], p.y + spots[k][1], 54 + k * 3)); step.forEach(s => s.next());
+  const spots = [[-18, 1], [-7, 14], [11, 11]], step = gang.map((n, k) => walk(n, p.x + spots[k][0], p.y + spots[k][1], 54 + k * 3)); step.forEach(s => s.next());
   let left = step.slice(), look = false; while (left.length) { const dt = yield; left = left.filter(s => !s.next(dt).done); if (!look && gang[0].x > p.x - 90) { look = true; } if (look) p.ang = turnTo(p.ang, Math.atan2(gang[0].y - p.y, gang[0].x - p.x), dt * 4); }
   for (const n of gang) n.ang = Math.atan2(p.y - n.y, p.x - n.x);
-  yield* speak('Gopnik', 'Hey, brother. Got a smoke?'); yield* speak('You', 'Just the one.'); p.pose = 'mouth'; yield* rest(0.5);
+  closeTo = 1; yield* speak('Gopnik', 'Hey, brother. Got a smoke?'); yield* speak('You', 'Just the one.'); p.pose = 'mouth'; yield* rest(0.5);
   yield* speak('Gopnik', "One. And even that one is God's gift.");
   // the beating: they stand on top of him and do not stop. pack() keeps all three close, wherever he falls or crawls
   const away = [Math.PI + 0.1, 2.05, 0.8], near = [12, 12, 12], bleed = (k, a) => bloodSplat(p.x + Math.cos(a) * 4, p.y + Math.sin(a) * 4, a, k);
@@ -4275,7 +4290,7 @@ function* atTheGate() {
     for (const k of ks) { const a = Math.atan2(p.y - gang[k].y, p.x - gang[k].x); bleed(dmg, a); if (Math.random() < 0.5) bleed(dmg * 0.6, a + rand(-1.2, 1.2)); moveActor(p, Math.cos(a) * push, Math.sin(a) * push); gang[k].blood = Math.min(3, (gang[k].blood || 0) + 0.22); if (p.lie) p.ang += rand(0.06, 0.2) * (Math.random() < 0.5 ? -1 : 1); }
     AudioSys.sfx('punch'); AudioSys.sfx('thud'); shake = atk === 'over' ? 6 : 4; redFlash = atk === 'over' ? 0.2 : 0.1; p.blood = Math.min(4, (p.blood || 0) + 0.35); if (!p.lie) p.wound = { t: 0, ang: gang[ks[0]].ang }; yield* hold(gap);
   };
-  p.pose = null; p.smoke = 0; dpx(p.x + 5, p.y + 4, '#e8e0d0', 2); for (const n of npcs) if (n.role !== 'cast' && dist(n.x, n.y, p.x, p.y) < 210) { n.state = 'flee'; n.fx = p.x; n.fy = p.y; n.t = 7; }
+  closeTo = 0; p.pose = null; p.smoke = 0; dpx(p.x + 5, p.y + 4, '#e8e0d0', 2); for (const n of npcs) if (n.role !== 'cast' && dist(n.x, n.y, p.x, p.y) < 210) { n.state = 'flee'; n.fx = p.x; n.fy = p.y; n.t = 7; }
   yield* blow([0], 'butt', 0.5, 4, 0.22);   // on his feet: thrown from one to the other
   yield* blow([2], 'jab', 0.35, 4, 0.1); yield* blow([1], 'jab', 0.35, 3, 0.1); yield* blow([0], 'jab', 0.4, 4, 0.08); yield* blow([2], 'kick', 0.3, 4, 0.14); yield* blow([1], 'butt', 0.45, 3, 0.1); yield* blow([0], 'jab', 0.4, 3, 0.06); yield* blow([1, 2], 'jab', 0.5, 2, 0.12); yield* blow([0], 'over', 0.8, 5, 0.05);
   p.wound = null; p.lie = 'dead1'; p.ang = 2.7; near[0] = near[1] = near[2] = 11; AudioSys.sfx('thud'); AudioSys.sfx('shout'); shake = 6; for (let k = 0; k < 4; k++) dpx(p.x + rand(-12, 2), p.y + rand(2, 9), '#e8e0c8', 1); emitters.push({ type: 'pool', x: p.x - 4, y: p.y + 2, t: 0, ttl: 7, age: 0, max: 12 });
@@ -4413,10 +4428,15 @@ function updateStory(dt) {
   const p = player; if (waking) { dark = Math.max(0, dark - dt / (player.tied ? 2.6 : 0.7)); if (!dark) waking = false; }
   for (const b of bubbles) b.t -= dt; bubbles = bubbles.filter(b => b.t > 0 && b.o.alive); if (p.stream && (p.stream.t -= dt) <= 0) p.stream = null;
   if (p.fall) { fallOn(dt); return; }
+  if (closeUp !== closeTo) closeUp = closeTo > closeUp ? Math.min(closeTo, closeUp + dt * 1.6) : Math.max(closeTo, closeUp - dt * 1.6);
   if (scene) {
     if (!p.alive) { scene = null; talk = null; p.pose = null; }
     else { const s = scene; p.moving = false; if (s.gen.next(dt).done && scene === s) { scene = null; p.pose = null; p.stream = null; } }
-    if (p.smoke && Math.random() < dt * 5) particles.push({ x: p.x + Math.cos(p.ang) * 9, y: p.y + Math.sin(p.ang) * 9 + 2, vx: rand(-4, 4), vy: rand(-14, -6), life: rand(0.8, 1.6), col: 'rgba(210,214,220,0.4)', size: 2 });
+    if (p.smoke) {   // the smoke drifts off to the side, not over his face
+      const [x, y] = cigTip(p); tempLights.push({ x, y, r: 26, i: 0.7, ttl: 0.02, col: [255, 120, 40], px: true, g: p.pose === 'mouth' ? 0.26 : 0.12 });
+      if (Math.random() < dt * 9) particles.push({ x, y, vx: rand(5, 13), vy: rand(-13, -5), life: rand(0.7, 1.5), col: 'rgba(226,230,238,0.5)', size: 1 });
+    }
+    if (L.street) tempLights.push({ x: p.x, y: p.y, r: 80, i: 0.85, ttl: 0.02 });
     return;
   }
   if (phase !== 'play' || !p.alive || p.tied) return;
@@ -4929,6 +4949,7 @@ function render() {
   drawHazards();
   const heroCut = !player.fall && wallClip(ctx, player.x, player.y, 20);
   if (player.fall) drawFall(); else if (player.lie) drawActor(player, heroPal(), player.lie, true); else if (player.alive) drawActor(player, heroPal(), player.tied ? 'tied' : player.pose ? player.pose : player.stomp ? stompLook(player) : (player.weapon || 'none'), false);
+  if (player.smoke && player.alive) drawCig(player);
   if (heroCut) ctx.restore();
   for (const it of items) if (it.flying) inRoom(it, 12, () => drawItem(it));
   for (const o of throws) { ctx.save(); ctx.translate(sn(o.x), sn(o.y)); ctx.rotate(o.rot); drawWeaponShape(o.type); ctx.restore(); }
@@ -4941,7 +4962,13 @@ function render() {
   drawFlung(); drawDebris();
   for (const q of particles) { ctx.fillStyle = q.col; ctx.fillRect(Math.round(q.x), Math.round(q.y), q.size, q.size); }
   ctx.setTransform(RES, 0, 0, RES, 0, 0);
-  renderLighting(); drawSnow();
+  renderLighting();
+  if (player.smoke && player.alive) { ctx.save(); ctx.translate(-view.x, -view.y); drawCig(player, true); ctx.restore(); }
+  if (closeUp > 0) {
+    const u = closeUp * closeUp * (3 - 2 * closeUp), z = 1 + u, w = W / z, h = H / z, x = clamp(player.x - view.x - w / 2, 0, W - w), y = clamp(player.y - view.y - h / 2 + 8 * u, 0, H - h);
+    ctx.drawImage(cvs, Math.round(x * RES), Math.round(y * RES), Math.round(w * RES), Math.round(h * RES), 0, 0, W, H);
+  }
+  drawSnow();
   drawFires(); drawBossBar();
   if (redFlash > 0) { ctx.fillStyle = `rgba(140,0,0,${Math.min(0.35, redFlash * 1.6)})`; ctx.fillRect(0, 0, W, H); }
   if (L.weapon && L.weapon.flash > 0) { ctx.fillStyle = `rgba(255,238,196,${Math.min(1, L.weapon.flash).toFixed(2)})`; ctx.fillRect(0, 0, W, H); }
