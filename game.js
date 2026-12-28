@@ -4248,15 +4248,15 @@ function* speak(who, text) {   // letters come one by one; a click shows all of 
 }
 function wakeUp() { if (phase !== 'play' || !L.street) return; scene = null; talk = null; dark = 1; transition(() => { tiedDone = false; loadSection(0, 0, { weapon: 'knife', ammo: 0 }); }); }
 
-// the hero's cigarette: long, with a dark rim, or it is lost on the snow. The ember is drawn after the light, so it burns in the dark
-const cigAt = p => p.pose === 'mouth' ? [5, 0] : [5.5, 3.5];
-const cigTip = p => { const [x, y] = cigAt(p), c = Math.cos(p.ang), s = Math.sin(p.ang); return [p.x + c * (x + 4.5) - s * (y + 0.5), p.y + s * (x + 4.5) + c * (y + 0.5)]; };
+// the hero's cigarette in its real size: a third of the head long, half a pixel thick, with a thin shadow so that it is not lost on the snow.
+// Drawn dot by dot along his look, so it stays sharp. The ember comes after the light and burns in the dark
+const CIG = ['#b8783a', '#f6f2e6', '#ffffff', '#f6f2e6', '#ffffff', '#ff5a18'];
+const cigDot = (p, k) => { const x = (p.pose === 'mouth' ? 5.5 : 6) + k * 0.5, y = p.pose === 'mouth' ? 0.5 : 4, c = Math.cos(p.ang), s = Math.sin(p.ang); return [sn(p.x + c * x - s * y), sn(p.y + s * x + c * y)]; };
+const cigTip = p => cigDot(p, CIG.length - 1);
 function drawCig(p, ember) {
-  const [x, y] = cigAt(p), R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, h); }, drag = p.pose === 'mouth';
-  ctx.save(); ctx.translate(sn(p.x), sn(p.y)); ctx.rotate(p.ang);
-  if (ember) { R(x + 3.5, y - 0.25, 1.5, 1.5, drag ? '#ff5a18' : '#c8380c'); if (drag) R(x + 4, y, 0.5, 1, Math.sin(time * 17) > 0 ? '#ffe08a' : '#ffa040'); }
-  else { R(x - 0.5, y - 0.75, 6, 2.5, '#15121a'); R(x, y - 0.25, 1, 1.5, '#b8783a'); R(x + 1, y - 0.25, 2.5, 1.5, '#f6f2e6'); }
-  ctx.restore();
+  const dot = (k, d, c) => { const [x, y] = cigDot(p, k); ctx.fillStyle = c; ctx.fillRect(x, y + d, 0.5, 0.5); }, end = CIG.length - 1;
+  if (ember) { dot(end, 0, p.pose === 'mouth' ? (Math.sin(time * 17) > 0 ? '#ffd070' : '#ff7a28') : '#e0480c'); return; }
+  for (let k = 0; k <= end; k++) dot(k, 0.5, 'rgba(18,14,20,0.6)'); for (let k = 0; k <= end; k++) dot(k, 0, CIG[k]);
 }
 function exhale(p) {
   p.pose = 'rest'; const c = Math.cos(p.ang), s = Math.sin(p.ang);
