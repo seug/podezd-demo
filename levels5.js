@@ -113,7 +113,7 @@ function trRoof(rng) {   // on top, in the wind. Poles and signals stand close t
     for (const i of [x + 5, x + 15, x + 25]) m.light(i * 16, (y + 4.5) * 16, 96, [150, 170, 215], 0.55, 0);
   }
   zStart(m, cs[0] + 1, y + 4); m.deco('stairs', (cs[0]) * 16 + 2, (y + 4) * 16 + 2); const ex = cs[3] + len - 3; m.trigger(ex, y + 2, 2, 5, 'next'); m.prop('hatch', ex, y + 4); m.light(ex * 16 + 16, (y + 4.5) * 16, 60, WARM, 0.8, 0); for (let j = 2; j < 7; j++) { m.res(ex, y + j); m.res(ex + 1, y + j); }
-  mast(m, true, y, 2.7, 11, cs[0] + 8, ex); mast(m, false, y + 6.3, 2.7, 14, cs[0] + 8, ex); m.wind = true;
+  mast(m, true, y, 2.7, 11, cs[0] + 8, ex); mast(m, false, y + 6.3, 2.7, 14, cs[0] + 8, ex); m.wind = true; m.ledge = true;   // ledge: nothing at the side, he falls off
   const av = { x: cs[0] + 1, y: y + 4, d: 12 }; [['zaceper', 'zaceper', 'vojnik', 'zaceper'], ['zaceper', 'padobranac', 'vojnik', 'zaceper', 'vojnik', 'zaceper'], ['padobranac', 'zaceper', 'padobranac', 'zaceper', 'vojnik', 'vojnik'], ['zaceper', 'zaceper', 'vojnik', 'padobranac', 'padobranac', 'vojnik', 'oficir']].forEach((l, k) => crewIn(m, rng, l, cs[k] + 1, y + 1, cs[k] + len - 2, y + 7, av)); return m;
 }
 function trDiner(rng) {   // tables, the bar, the kitchen, then the coach where the staff sleeps
