@@ -2498,7 +2498,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
-  if (e.code === 'KeyR') restart();
+  if (e.code === 'KeyR' && (phase === 'dead' || phase === 'end')) restart();   // never while he is alive: that is in the Esc menu
   if (e.code === 'KeyM') AudioSys.toggleMusic();
   if (e.code === 'KeyE') swapQ = true;
   if (e.code === 'KeyF') bashQ = true;
@@ -4521,7 +4521,7 @@ function drawTitle() {
   const cur = menuItems[menuSel];
   if (menuPage === 'main') {
     PX.logo(ctx, W / 2, 14); PX.text(ctx, 'Novi Grad · jesen 1997', W / 2, 61, { a: 0, c: '#a8a098' });
-    [['WASD', 'MOVE', 'MOUSE', 'AIM'], ['LMB', 'ATTACK / SHOOT', 'RMB', 'THROW / PICK UP'], ['F', 'BASH', 'E', 'SWAP WEAPON'], ['R', 'RESTART', 'M', 'MUSIC'], ['ESC', 'MENU', 'SHIFT', 'LOOK AROUND']].forEach((r, i) => { const y = 73 + i * 9; r.forEach((s, k) => PX.text(ctx, s, [92, 98, 200, 206][k], y, { a: k % 2 ? -1 : 1, flat: true, c: k % 2 ? '#a09890' : '#e8c060' })); });
+    [['WASD', 'MOVE', 'MOUSE', 'AIM'], ['LMB', 'ATTACK / SHOOT', 'RMB', 'THROW / PICK UP'], ['F', 'BASH', 'E', 'SWAP WEAPON'], ['ESC', 'MENU', 'SHIFT', 'LOOK AROUND'], ['M', 'MUSIC']].forEach((r, i) => { const y = 73 + i * 9; r.forEach((s, k) => PX.text(ctx, s, [92, 98, 200, 206][k], y, { a: k % 2 ? -1 : 1, flat: true, c: k % 2 ? '#a09890' : '#e8c060' })); });
     menuItems.forEach((b, i) => { const on = i === menuSel; if (on) { ctx.fillStyle = 'rgba(150,20,28,0.45)'; ctx.fillRect(b.x, b.y, b.w, b.h - 1); PX.text(ctx, '▶', b.x + 2, b.y + 4, { c: '#ff4050' }); } PX.text(ctx, b.t, W / 2, b.y + 4, { a: 0, c: on ? '#ffffff' : b.c || '#ffd860' }); });
     return;
   }
