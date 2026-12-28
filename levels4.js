@@ -78,6 +78,7 @@ function ivWards(rng) {   // a ring corridor, wards outside, treatment rooms in 
   for (const [t, x, y] of [['gurney', 17, 12], ['gurney', 50, 27], ['ivstand', 33, 12], ['wheelchair', 60, 12], ['bench', 42, 12], ['bench', 12, 27], ['wheelchair', 6, 26], ['oxy', 71, 12]]) m.prop(t, x, y);
   zClutter(m, rng, ['ivstand', 'wheelchair', 'gurney', 'chair', 'bags', 'traytable'], 14); wallClutter(m, rng, ['chair', 'bags', 'ivstand', 'wheelchair', 'medcab', 'mattress', 'plant', 'locker', 'crate'], 40, 9); hDirt(m, rng, 300);
   const av = { x: 2, y: 20, d: 12 }; zCrew(m, rng, av, [[['sestra', 'ludak'], 7, 3, 26, 9], [['ludak', 'doktor'], 28, 3, 48, 9], [['sanitar', 'ludak'], 50, 3, 71, 9], [['sanitar', 'doktor'], 11, 17, 36, 23], [['hirurg', 'sestra'], 43, 17, 54, 23], [['obezb', 'sanitar'], 57, 17, 67, 23], [['ludak', 'ludak'], 7, 30, 32, 37], [['doktor', 'ludak'], 35, 30, 60, 37], [['sanitar', 'obezb'], 40, 25, 71, 27], [['obezb'], 30, 12, 66, 14]]);
+  m.enemies.push({ kind: 'ranjenik', x: 62 * 16 + 8, y: 26 * 16 + 8, ang: Math.PI, fixed: true });   // the major from floor 1, if the hero let him live
   patients(m, rng, 7, 8, 3, 70, 37); return m;
 }
 function ivSurgery(rng) {   // four operating rooms round a clean cross corridor that is not clean

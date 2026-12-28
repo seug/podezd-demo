@@ -106,8 +106,9 @@ function furnish(m, f, rng, lit) {
 }
 
 function buildKhrushchevka(si) {
+  if (si < 0) return buildUlica();   // the story begins in the street: see story.js
   const n = 9 - si, rng = mkRng(7000 + n * 313), ex = exitInfo(n), ar = n < 9 ? exitInfo(n + 1) : { type: 'tied', flat: 0 };
-  const m = new MB(72, 32);
+  const m = new MB(72, n === 9 ? 76 : 32);
   m.ambient = 0.5; m.label = n + '. sprat';
   m.carve(1, 14, 64, 4, ',');                                   // corridor
   const flats = [];
@@ -152,7 +153,8 @@ function buildKhrushchevka(si) {
   m.occ[sx + sy * m.w] = 2;
   const startFlat = ar.type === 'tied' || ar.type === 'hole' || ar.type === 'balcony' ? ar.flat : -1;
 
-  flats.forEach((f, i) => furnish(m, f, rng, i === startFlat || rng() < 0.55));
+  flats.forEach((f, i) => { if (n === 9 && i === 0) furnishMucenje(m, f); else furnish(m, f, rng, i === startFlat || rng() < 0.55); });
+  if (n === 9) addKrov(m);
   // stairwell + corridor stuff
   m.prop('chute', 38, 8); m.prop('mailbox', 27, 12); m.prop('elec', 38, 11);
   for (const x of [8, 22, 46, 60]) m.prop(rng() < 0.5 ? 'elec' : 'mailbox', x, 14);
@@ -511,6 +513,6 @@ function buildMarket(si) {
 }
 
 const LEVELS = [
-  { name: 'Mrtva devetina', sub: 'hruščovka · jesen 1997', sections: 9, build: buildKhrushchevka },
+  { name: 'Mrtva devetina', sub: 'hruščovka · zima 1997', sections: 9, build: buildKhrushchevka },
   { name: 'Pijaca', sub: 'od povrća do onoga čega nema', sections: 9, build: buildMarket, music: 1 },
 ];

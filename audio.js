@@ -483,6 +483,10 @@ const AudioSys = {
       case 'glass': this.noise(t, 0.15, 0.35, 'highpass', 5000); this.noise(t + 0.05, 0.6, 0.25, 'lowpass', 700); break;
       case 'swing': this.noise(t, 0.07, 0.14, 'bandpass', 2600, null, 1); break;
       case 'stab': this.tone('square', 700, t, 0.07, 0.18, null, 90); this.noise(t, 0.06, 0.2, 'bandpass', 1200, null, 2); break;
+      case 'ring': for (const q of [0, 0.42]) { this.tone('square', 860, t + q, 0.3, 0.05); this.tone('square', 690, t + q + 0.02, 0.3, 0.04); } break;
+      case 'lighter': this.noise(t, 0.04, 0.2, 'highpass', 4200); this.noise(t + 0.09, 0.05, 0.24, 'highpass', 3600); break;
+      case 'pee': this.noise(t, 0.2, 0.05, 'bandpass', 2300, null, 0.8); this.noise(t, 0.2, 0.03, 'highpass', 4200); break;
+      case 'wind': this.noise(t, 1.6, 0.1, 'bandpass', 520, null, 1.4); break;
       case 'punch': this.tone('square', 160, t, 0.08, 0.25, null, 60); this.noise(t, 0.05, 0.2, 'lowpass', 900); break;
       case 'death': this.noise(t, 0.22, 0.3, 'lowpass', 1200); this.tone('square', 300, t, 0.3, 0.14, null, 40); break;
       case 'click': this.tone('square', 1400, t, 0.025, 0.1); break;
