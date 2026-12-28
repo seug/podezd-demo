@@ -3,11 +3,11 @@
 //                        W is formalin (m.liq = 'formalin') in the vivarium
 
 // ======================================================================= Level 6: KLINIČKI CENTAR IVANOVO
-// The hero wakes up strapped to a chair in psychiatry, then proctology → admission → wards → operating block → the chief doctor's floor.
+// The hero wakes up strapped to a chair in psychiatry, then proctology → wards → operating block → the chief doctor's floor.
 // Then the lift behind his bookcase, down: laboratory → cells → vivarium → operating theatre number zero.
 const IV = [
   // k: the seed every part was drawn with, so the old ones look as they always did
-  { name: 'Psihijatrija', f: ivPsych, dark: 0.5, k: 3 }, { name: 'Proktologija', f: ivProct, dark: 0.42, k: 9 }, { name: 'Prijemno', f: ivAdmission, dark: 0.36, k: 0 }, { name: 'Traumatologija', f: ivWards, dark: 0.42, k: 1 }, { name: 'Operacioni blok', f: ivSurgery, dark: 0.46, k: 2 }, { name: 'Glavvrač', f: ivChief, dark: 0.34, k: 4 },
+  { name: 'Psihijatrija', f: ivPsych, dark: 0.5, k: 3 }, { name: 'Proktologija', f: ivProct, dark: 0.42, k: 9 }, { name: 'Traumatologija', f: ivWards, dark: 0.42, k: 1 }, { name: 'Operacioni blok', f: ivSurgery, dark: 0.46, k: 2 }, { name: 'Glavvrač', f: ivChief, dark: 0.34, k: 4 },
   { name: 'Laboratorija', f: ivLab, dark: 0.5, k: 5 }, { name: 'Ćelije', f: ivCells, dark: 0.58, k: 6 }, { name: 'Vivarijum', f: ivVivarium, dark: 0.55, k: 7 }, { name: 'Operaciona sala 0', f: ivZero, dark: 0.5, k: 8 },
 ];
 // things pushed against the walls, never in a doorway
@@ -53,21 +53,6 @@ function hRoom(m, rng, x, y, w, h, kind, f) {
 const hall2 = (m, rng, x0, x1, y, step = 8) => { for (let x = x0; x <= x1; x += step) m.light((x + 0.5) * 16, y * 16, 84, HOSP, 0.72, rng() < 0.3 ? 1 : 0); };
 const patients = (m, rng, n, x0, y0, x1, y1) => { for (let k = 0; k < n; k++) { const s = m.freeSpot(x0, y0, x1, y1, rng); if (s) m.npc(pick(rng, ['bolnik', 'bolnik', 'bolnik', 'sestrica', 'babka']), s.x, s.y, { role: rng() < 0.45 ? 'act' : 'wander', act: pick(rng, ['smoke', 'smoke', 'drink']), ang: rng() * 6.28 }); } };
 
-function ivAdmission(rng) {
-  const m = new MB(76, 38); m.carve(1, 10, 9, 17, ','); m.carve(1, 16, 9, 5, '%'); zStart(m, 2, 18); m.prop('ambulance', 2, 11); m.prop('ambulance', 4, 23); m.prop('bags', 9, 10); m.light(6 * 16, 18 * 16, 90, [190, 205, 235], 0.6, 0);
-  doorsV(m, 10, ',', [17, 18, 19]); m.carve(11, 12, 18, 13, 'l');
-  for (let x = 14; x < 24; x++) m.prop('counter', x, 14); m.prop('elec', 28, 24); for (const [t, x, y] of [['bench', 13, 23], ['bench', 16, 23], ['bench', 21, 23], ['bench', 13, 20], ['bench', 24, 20], ['plant', 11, 12], ['plant', 28, 12], ['gurney', 25, 16], ['wheelchair', 12, 17], ['honor', 17, 12]]) m.prop(t, x, y);
-  doorsV(m, 29, 'l', [17, 18]); m.carve(30, 16, 40, 5, 'l'); m.wall(30, 20, 40, 1);
-  hRoom(m, rng, 11, 3, 8, 8, 'nurse'); hRoom(m, rng, 20, 3, 9, 8, 'staff'); doorsH(m, 11, 'l', [13, 14, 25]); doorsV(m, 19, 'l', [8]);
-  hRoom(m, rng, 11, 26, 9, 9, 'store'); hRoom(m, rng, 21, 26, 8, 9, 'exam'); doorsH(m, 25, 'l', [15, 19, 24]); doorsV(m, 20, 'l', [31]);
-  hRoom(m, rng, 30, 5, 9, 10, 'exam'); hRoom(m, rng, 40, 5, 11, 10, 'xray'); hRoom(m, rng, 52, 5, 9, 10, 'op'); hRoom(m, rng, 62, 5, 8, 10, 'store'); doorsH(m, 15, 'l', [33, 34, 45, 46, 55, 56, 66]); doorsV(m, 39, 'l', [11]); doorsV(m, 61, 'l', [9]);
-  hRoom(m, rng, 30, 21, 13, 11, 'ward'); hRoom(m, rng, 44, 21, 8, 11, 'bath'); hRoom(m, rng, 53, 21, 17, 11, 'ward'); doorsH(m, 20, 'l', [35, 36, 47, 58, 59, 66]); doorsV(m, 43, 'l', [27]); doorsV(m, 52, 'l', [26]); doorsV(m, 29, 'l', [30]);
-  zExit(m, 70, 16, 4, '~'); hall2(m, rng, 33, 68, 18); for (const x of [15, 24]) m.light(x * 16, 18 * 16, 92, HOSP, 0.75, 0);
-  for (const [t, x, y] of [['gurney', 38, 16], ['bench', 49, 19], ['ivstand', 60, 16], ['wheelchair', 43, 19], ['oxy', 69, 21]]) m.prop(t, x, y);
-  zClutter(m, rng, ['ivstand', 'wheelchair', 'gurney', 'chair', 'bags', 'traytable'], 12); wallClutter(m, rng, ['chair', 'bags', 'ivstand', 'wheelchair', 'medcab', 'crate', 'plant', 'locker', 'oxy'], 34, 11); hDirt(m, rng, 210);
-  const av = { x: 2, y: 18, d: 13 }; zCrew(m, rng, av, [[['obezb', 'sanitar'], 12, 15, 27, 23], [['sestra', 'obezb'], 12, 4, 27, 9], [['sanitar'], 12, 27, 27, 33], [['doktor', 'sestra'], 31, 6, 50, 13], [['hirurg', 'doktor'], 53, 6, 69, 13], [['sanitar', 'doktor', 'obezb'], 34, 16, 66, 19], [['ludak', 'sestra'], 31, 22, 51, 30], [['sanitar', 'obezb', 'doktor'], 54, 22, 69, 30]]);
-  patients(m, rng, 6, 12, 15, 27, 23); patients(m, rng, 3, 31, 16, 60, 30); return m;
-}
 function ivWards(rng) {   // a ring corridor, wards outside, treatment rooms in the core
   const m = new MB(80, 41); hIn(m, 18, 4); for (const [x, y, w, h] of [[6, 12, 66, 3], [6, 25, 66, 3], [6, 12, 3, 16], [38, 12, 3, 16], [69, 12, 3, 16]]) m.carve(x, y, w, h, 'l');
   const T_ = ['ward', 'bath', 'ward', 'ward', 'exam', 'ward'], B_ = ['ward', 'ward', 'day', 'ward', 'store'];
@@ -211,4 +196,4 @@ function ivZero(rng) {   // an anatomy theatre from before the revolution, two f
   m.enemy('krojeni', 28, 7, null, { ang: 1.2 }); m.enemy('trzaj', 28, 40, null, { ang: -1.2 }); m.enemy('laborant', 44, 9, null, { ang: 2 }); m.enemy('laborant', 44, 39, null, { ang: -2 }); return m;
 }
 
-LEVELS.push({ name: 'Klinički centar Skobokino', sub: 'gore do glavvrača, pa dole', sections: 10, build: buildSkobokino, songs: [10, 10, 10, 10, 10, 11, 11, 11, 11, 11] });
+LEVELS.push({ name: 'Klinički centar Skobokino', sub: 'gore do glavvrača, pa dole', sections: 9, build: buildSkobokino, songs: [10, 10, 10, 10, 11, 11, 11, 11, 11] });

@@ -2640,12 +2640,18 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.do
 // ---------------------------------------------------------------- save (localStorage)
 const SAVE_KEY = 'podezd.save.v1';
 let saveOn = false;
-// version 2: the hospital begins in psychiatry and has ten parts; older saves are translated part by part
-const IV_NOW = [2, 3, 4, 0, 5, 6, 7, 8, 9];
+// version 2: the hospital begins in psychiatry and has ten parts; version 3: nine again, the admission (part 3) is gone.
+// Older saves are moved part by part; who stood in the admission goes on in the wards
+const IV_NOW = [2, 3, 4, 0, 5, 6, 7, 8, 9], IV_NINE = [0, 1, 2, 2, 3, 4, 5, 6, 7, 8];
+function moveHospital(sv, to) {
+  if (sv.load) { const load = {}; for (const k of Object.keys(sv.load).sort()) load[k.startsWith('5-') ? '5-' + to[+k.slice(2)] : k] = sv.load[k]; sv.load = load; }
+  if (sv.open && sv.open[5]) { let b = 0; to.forEach((n, i) => { if (sv.open[5] >> i & 1) b |= 1 << n; }); sv.open[5] = b; }
+  if (sv.li === 5) sv.si = to[sv.si] || 0;
+}
 function freshSave(sv) {
-  if (!sv || sv.v >= 2) return sv; const load = {}; for (const k in sv.load || {}) load[k.startsWith('5-') ? '5-' + IV_NOW[+k.slice(2)] : k] = sv.load[k];
-  if (sv.open && sv.open[5]) { let b = 0; IV_NOW.forEach((n, i) => { if (sv.open[5] >> i & 1) b |= 1 << n; }); sv.open[5] = b | 3; }
-  if (sv.li === 5) sv.si = IV_NOW[sv.si] || 0; if (sv.load) sv.load = load; sv.v = 2; return sv;
+  if (!sv || sv.v >= 3) return sv;
+  if (!(sv.v >= 2)) { moveHospital(sv, IV_NOW); if (sv.open && sv.open[5]) sv.open[5] |= 3; }
+  moveHospital(sv, IV_NINE); sv.v = 3; return sv;
 }
 function readSave() { try { return freshSave(JSON.parse(localStorage.getItem(SAVE_KEY))) || null; } catch (e) { return null; } }
 // open[li]: one bit per part the player has walked into; load: what he carried when he got there
@@ -2659,7 +2665,7 @@ const isOpen = (sv, li, si) => !!(opened(sv, li) >> si & 1);
 function writeSave(li, si, carry) {
   try {
     const old = readSave(), open = LEVELS.map((_, i) => opened(old, i)), kit = { weapon: carry.weapon || 'knife', ammo: carry.ammo || 0, shield: !!carry.shield, vgun: carry.vgun, vammo: carry.vammo }; open[li] |= 1 << si;
-    localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign({ v: 2, li, si, open, chief, load: Object.assign({}, old && old.load, { [li + '-' + si]: kit }) }, kit)));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign({ v: 3, li, si, open, chief, load: Object.assign({}, old && old.load, { [li + '-' + si]: kit }) }, kit)));
   } catch (e) { /* private mode etc. */ }
 }
 const labels = {};
