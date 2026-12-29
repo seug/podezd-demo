@@ -103,8 +103,8 @@ function buildUlica() {
   for (let k = 0; k < 7; k++) m.prop('smet', 2 + rng() * 52 | 0, rng() < 0.5 ? 6 : 11);
   m.npc('ribar', 27, 23, { role: 'seller', ang: -Math.PI / 2 }); m.npc('trader', 31, 25, { role: 'seller', ang: -Math.PI / 2 });
   m.npc('babka', 14, 22, { role: 'act', act: 'none', ang: Math.PI / 2 }); m.npc('buyer', 30, 23, { role: 'act', act: 'none', ang: 1.2 }); m.npc('drunk', 44, 23, { role: 'act', act: 'smoke', ang: -1.4 }); m.npc('dog', 18, 24, { role: 'wander', wr: 4 }); m.npc('cat', 45, 10, { role: 'wander', wr: 3 });
-  const W_ = [['putnik', 8, 14, 1], ['buyer', 24, 13.6, -1], ['babka', 40, 14.6, -1], ['provodnica', 50, 14, -1], ['worker', 6, 21.6, 1], ['putnik', 19, 21.3, 1], ['babka', 37, 22, -1], ['ribar', 47, 21.5, -1], ['buyer', 52, 22, -1]];   // everybody is late with the presents
-  for (const [k, x, y, d] of W_) m.npcs.push({ kind: k, x: x * 16, y: y * 16, role: 'stroll', dir: d, pace: 34 + rng() * 26, bag: ['#a82420', '#2a6a3a', '#c8a030', '#3a5a9a'][rng() * 4 | 0], ang: d > 0 ? 0 : Math.PI });
+  const W_ = [['putnik', 8, 14, 1], ['buyer', 24, 13.6, -1], ['babka', 40, 14.6, -1], ['provodnica', 50, 14, -1], ['worker', 6, 21.6, 1], ['putnik', 19, 21.3, 1], ['babka', 37, 22, -1], ['ribar', 47, 21.5, -1], ['buyer', 52, 22, -1]];   // everybody is in a hurry to get home, empty hands
+  for (const [k, x, y, d] of W_) m.npcs.push({ kind: k, x: x * 16, y: y * 16, role: 'stroll', dir: d, pace: 34 + rng() * 26, ang: d > 0 ? 0 : Math.PI });
   for (let k = 0; k < 9; k++) m.deco('trag', (1 + rng() * 47) * 16, (16.4 + rng() * 4.2) * 16);
   for (let k = 0; k < 60; k++) m.deco('grudva', (1 + rng() * 53) * 16, (13 + rng() * 12) * 16); for (let k = 0; k < 14; k++) m.deco('put', (2 + rng() * 48) * 16, (rng() < 0.5 ? 6.5 + rng() * 5 : 13 + rng() * 2.5) * 16); for (let k = 0; k < 20; k++) m.deco(pick(rng, ['butt', 'butt', 'bottle', 'paper']), (1 + rng() * 53) * 16, (13 + rng() * 12) * 16);
   return m;

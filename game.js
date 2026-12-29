@@ -156,6 +156,9 @@ const LOOKS = {
   oficir:   { j: ['#6e6c54', '#64644e'], stripe: ['#b08a28'], head: ['oficap', 'oficap', 'sajkaca'], cap: ['#6a6a50'], scarf: '#e4dcc4', chain: 0, legs: '#46463a', stache: 0.7, hair: ['#2a1c12', '#7a7a76'] },
   masinist: { j: ['#2a3140'], stripe: [null], head: ['driver'], beard: 1, apron2: 1, dirt: 1, legs: '#1c2028' },
 };
+// nobody here has seen the sun for months: grey, tired skin
+const wan = c => { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), l = v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11; return '#' + v.map((q, i) => Math.round((q * 0.66 + l * 0.34) * [0.93, 0.93, 0.95][i]).toString(16).padStart(2, '0')).join(''); };
+for (const k in PAL) if (!['samac', 'magma', 'weird'].includes(k)) PAL[k].skin = wan(PAL[k].skin);
 const looksCache = {};
 function lookFor(kind, seed) {
   const L = LOOKS[kind]; if (!L) return PAL[kind] || PAL.thug;
@@ -170,7 +173,7 @@ function lookFor(kind, seed) {
   o.shades = r() < (L.shades || 0); o.chain = r() < (L.chain || 0); o.tel = r() < (L.tel || 0);
   o.braces = L.braces; o.apron = L.apron; o.beard = L.beard && r() < 0.7; o.glow = L.glow; o.claw = L.claw; o.tag = L.tag; o.mech = L.mech; o.dirt = L.dirt; o.leather = L.apron2; o.zebra = L.zebra; o.vest = L.vest; o.glove = L.glove; const et = ETYPES[kind]; o.oil = !!et && !!et.robo; o.blades = !!et && et.weapons.includes('claw') && (!et.boss || kind === 'kapetan'); if (L.legs) o.legs = L.legs;
   o.camo = L.camo; o.scarf = L.scarf; o.brows = L.brows; o.beardc = L.beardc; o.stache = L.stache && r() < L.stache;
-  o.skin = pick(r, L.skin || ['#d8a47c', '#e0b090', '#c89070', '#d0a080']);
+  o.skin = wan(pick(r, L.skin || ['#d8a47c', '#e0b090', '#c89070', '#d0a080']));
   if (L.glove) o.skin = L.glove;
   return (looksCache[key] = o);
 }
@@ -418,7 +421,7 @@ function mkEnemy(s) {
 }
 function mkNpc(s) {
   const an = ANIMALS[s.kind];
-  return { kind: s.kind, human: !an, dir: s.dir, pace: s.pace, bag: s.bag, pal: PAL[s.kind] || PAL.buyer, x: s.x, y: s.y, r: an ? an.r : 4.5,
+  return { kind: s.kind, human: !an, dir: s.dir, pace: s.pace, pal: PAL[s.kind] || PAL.buyer, x: s.x, y: s.y, r: an ? an.r : 4.5,
     speed: an ? an.speed : 28, ang: s.ang ?? Math.random() * TAU, baseAng: s.ang ?? 0, role: s.role || 'wander', act: s.act || null, ft: Math.random(),
     vip: !!s.vip, hp: s.vip ? ez(4, 7) : 1, free: !!s.free, caged: !!s.caged, bary: s.bary || s.y, cx: s.cx, state: 'calm', t: Math.random() * 2, alive: true, walk: 0, homeX: s.x, homeY: s.y, wr: (s.wr || 3) * T, moving: false, fx: 0, fy: 0 };
 }
@@ -2199,39 +2202,60 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
   const dead = wk.startsWith('dead');
   const tied = wk === 'tied';
 
+  // ----- what life did to this face: the same man always has the same one
+  const fr = mkRng([...pal.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)), fem = /duga|nurse/.test(pal.head) || /^(babka|provodnica|sestr)/.test(pal.id);
+  const mark = { stubble: !fem && (pal.hero || fr() < 0.7), scar: !fem && !pal.hero && fr() < 0.22, bruise: !fem && !pal.hero && fr() < 0.22, lid: !pal.hero && fr() < 0.5, side: fr() < 0.5 ? -1 : 1 };
+  const tired = (col, a) => { const c = sh(col, a), v = c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).map(Number); return `rgb(${v[0]},${Math.max(0, v[1] - 9)},${Math.min(255, v[2] + 5)})`; };   // the purple of skin without sleep
   // ----- head (center hx, hy)
   function head(hx, hy) {
     const hd = pal.head || (pal.hat ? (pal.hatDot ? 'hardhat' : 'helmet') : pal.cap ? 'cop' : 'hair');
     const H = (x, y, col) => px(hx + x, hy + y, col);
-    const ball = (r, col, o) => disc(hx, hy, r, col, o);
-    const face = (col = pal.skin) => {   // the part of the face that shows in front of hair/hat
-      blob(hx + 1, hy - 4, hx + 7, hy + 4, (x, y) => ell(hx, hy, 5.6, 5.6)(x, y) && x - hx >= 2.2 && Math.abs(y - hy) <= 3.6, col);
-      H(5, 0, sh(col, -28)); H(6, 0, sh(col, -12));    // nose
+    // a skull is longer than it is wide, and narrow at the jaw
+    const skull = (r, c = 0) => (x, y) => { const X = x - hx + 0.7 - c, u = X < 0 ? -X / (r + 0.2) : X / (r + 1.1); return u <= 1 && Math.abs(y - hy) <= (r - 0.8) * Math.pow(1 - Math.pow(u, 2.5), 0.45) * (X > 0 ? 1 - 0.03 * X : 1); };
+    const ball = (r, col, o, c = 0) => blob(hx - r - 3, hy - r - 2, hx + r + 3, hy + r + 2, skull(r, c), col, o);
+    const round = (r, col, o) => disc(hx, hy, r, col, o);
+    const browc = pal.brows ? '#0c0808' : hd === 'bald' || !pal.hair ? sh(pal.skin, -104) : sh(pal.hair, -24);
+    const features = (col = pal.skin) => {   // heavy brow, eyes deep in their sockets, bags under them, hollow cheeks
+      for (const s of [-1, 1]) {
+        for (const y of [1, 2, 3]) H(3, y * s, y === 3 && !pal.brows ? sh(col, -34) : browc);
+        H(4, s, sh(col, -88)); H(4, 2 * s, mark.lid && s === mark.side ? sh(col, -92) : '#bcb4a6'); H(4, 3 * s, sh(col, -88)); H(5, s, tired(col, -46)); H(5, 2 * s, tired(col, -56)); H(5, 3 * s, sh(col, -44));
+        H(6, s, sh(col, mark.stubble ? -50 : -26)); H(6, 2 * s, sh(col, mark.stubble ? -58 : -40));
+      }
+      H(3, 0, sh(col, -16)); H(4, 0, sh(col, 10)); H(5, 0, sh(col, 18)); H(6, 0, sh(col, 6)); H(7, 0, sh(col, -30));
+      if (mark.bruise) { H(4, 3 * mark.side, '#4a2c44'); H(5, 2 * mark.side, '#5a3450'); H(5, 3 * mark.side, '#4e3040'); }
+      if (mark.scar) for (const [x, y] of [[1, 2], [2, 2], [3, 3], [5, 3]]) H(x, -y * mark.side, '#8a4a44');
     };
-    const ears = () => { H(0, -6, pal.skin); H(1, -6, sh(pal.skin, -20)); H(0, 6, pal.skin); H(1, 6, sh(pal.skin, -20)); };
-    const strap = (x, col = '#2a1c12') => { for (let y = -5; y <= 5; y++) if (x * x + y * y < 36) H(x, y, col); H(x, 0, '#c8a860'); };   // every mask is tied on by somebody
+    const face = (col = pal.skin) => {   // forehead and face in front of the hair
+      const f = skull(5.6); for (let x = 0; x <= 7; x++) for (let y = -5; y <= 5; y++) if (f(hx + x, hy + y) && x >= (Math.abs(y) === 2 || Math.abs(y) === 3 ? 0 : 1)) H(x, y, sh(col, !f(hx + x, hy + y + 1) || !f(hx + x, hy + y - 1) ? -36 : x < 2 ? -14 : y > 1 ? -8 : 4));
+      features(col);
+    };
+    const under = (col = pal.skin) => {   // what a cap leaves: eyes in the shadow of the peak, nose, unshaven jaw
+      for (let y = -3; y <= 3; y++) H(5, y, sh(col, -62)); for (const s of [-1, 1]) { H(5, 2 * s, mark.lid && s === mark.side ? sh(col, -70) : '#a49c90'); H(6, s, tired(col, -26)); H(6, 2 * s, sh(col, -44)); H(7, s, sh(col, mark.stubble ? -54 : -34)); } H(5, 0, sh(col, -30)); H(6, 0, sh(col, 8)); H(7, 0, sh(col, -4)); H(8, 0, sh(col, -40));
+    };
+    const visor = (col) => blob(hx, hy - 6, hx + 6, hy + 6, ell(hx + 2.5, hy, 2.4, 4.3), col);
+    const ears = () => { for (const s of [-1, 1]) { H(-1, 5 * s, sh(pal.skin, -10)); H(0, 5 * s, sh(pal.skin, -30)); } };
+    const strap = (x, col = '#2a1c12') => { for (let y = -5; y <= 5; y++) if (skull(5.8)(hx + x, hy + y)) H(x, y, col); H(x, 0, '#c8a860'); };   // every mask is tied on by somebody
     const neck = () => disc(hx - 5, hy, 2.8, '#c89070');
     const lens = (x, y, col, r = 1.9) => { disc(hx + x, hy + y, r, '#121416'); H(Math.round(x), Math.round(y), col); H(Math.round(x) + 1, Math.round(y), col); H(Math.round(x), Math.round(y) - 1, sh(col, 50)); };
     switch (hd) {
       case 'hair': ears(); ball(5.6, pal.hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 && x < hx + 2 ? sh(cc, -14) : null) }); face(); break;
       case 'junak': {   // about thirty: short dark hair, a straight hairline, a strong jaw with a shadow of stubble; the collar and a dark edge keep the head apart from the coat
-        blob(hx - 9, hy - 8, hx + 3, hy + 8, (x, y) => ell(hx - 1.4, hy, 7.2, 7.4)(x, y) && x - hx < 2, sh(pal.s, -4)); for (let y = -5; y <= 5; y++) H(-8 + (Math.abs(y) > 3 ? 1 : 0), y, sh(pal.j, 16));
-        disc(hx, hy, 6.3, '#17100c'); ears(); ball(5.6, pal.hair);
-        for (const [x, y] of [[-3, -3], [-2, -3], [-1, -3], [0, -3], [-4, -1], [-3, -1], [-2, -1], [-1, 1], [0, 1], [-3, 2], [-2, 2]]) H(x, y, sh(pal.hair, 26)); for (const [x, y] of [[-4, 1], [-3, 4], [-2, 4], [-4, -3]]) H(x, y, sh(pal.hair, -16));
-        blob(hx + 1, hy - 4, hx + 7, hy + 4, (x, y) => ell(hx, hy, 5.8, 5.6)(x, y) && x - hx >= (Math.abs(y - hy) >= 3 ? 3 : 2.2), pal.skin);
-        for (const t of [-1, 1]) { H(4, 2 * t, sh(pal.hair, -10)); H(4, 1 * t, sh(pal.hair, 6)); H(5, 2 * t, sh(pal.skin, -34)); H(3, 4 * t, sh(pal.skin, -40)); } H(5, 0, sh(pal.skin, 14)); H(6, 0, sh(pal.skin, -14)); break; }
-      case 'duga': blob(hx - 11, hy - 6, hx + 2, hy + 6, ell(hx - 4.5, hy, 6, 5.4), sh(pal.hair, -14), { tex: (x, y, cc) => ((y + 9) % 3 === 0 ? sh(cc, -18) : null) }); ball(5.9, pal.hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 && x < hx + 2 ? sh(cc, 16) : null) }); face(); H(4, -2, '#1a1010'); H(4, 2, '#1a1010'); break;   // long hair down the back
-      case 'bald': ears(); ball(5.6, pal.skin); H(-1, -2, sh(pal.skin, 40)); H(0, -2, sh(pal.skin, 30)); H(-2, 3, sh(pal.skin, -30)); H(-3, 2, sh(pal.skin, -30)); break;
-      case 'beanie': { const cc = pal.capc || '#2a2a6a'; ears(); ball(5.8, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); for (let y = -5; y <= 5; y++) H(2, y, sh(cc, 30)); face(); break; }
-      case 'kepka': { const cc = pal.capc || '#3a3a44'; ears(); face(); ball(5.4, cc, { tex: (x, y, k) => (x === hx || y === hy ? sh(k, -16) : null) }); blob(hx + 3, hy - 5, hx + 10, hy + 5, ell(hx + 5.5, hy, 4, 4.6), sh(cc, -18)); H(0, 0, sh(cc, 30)); break; }
-      case 'ushanka': { face(); const fur = '#5e4c3a'; ball(6.4, fur, { tex: (x, y, k) => ((x * 7 + y * 3) % 5 === 0 ? sh(k, 22) : null) }); limb(hx - 1, hy - 6, hx + 2, hy - 7, 1.6, '#6a5844'); limb(hx - 1, hy + 6, hx + 2, hy + 7, 1.6, '#6a5844'); for (let y = -5; y <= 5; y++) H(3, y, '#7a6a56'); break; }
-      case 'sajkaca': { const cc = pal.capc || '#6a6a50'; ears(); ball(5.6, pal.hair); face(); blob(hx - 8, hy - 5, hx + 5, hy + 5, (x, y) => ((x - hx + 1.6) / 6) ** 2 + ((y - hy) / 4.5) ** 2 <= 1, cc); for (let x = -6; x <= 3; x++) H(x, 0, sh(cc, -44)); for (let x = -5; x <= 2; x++) { H(x, -1, sh(cc, 24)); H(x, 2, sh(cc, -20)); } H(3, -1, '#b01c24'); H(3, 1, '#d8b040'); break; }   // the folded field cap of the Balkans
-      case 'slem': ears(); face(); ball(6.5, '#5c5e48', { tex: (x, y, k) => ((x + y) % 4 === 0 || (x - y + 40) % 4 === 0 ? sh(k, -12) : null) }); for (let y = -5; y <= 5; y++) H(4, y, '#3c3e2e'); H(5, 0, '#d8b040'); H(5, -1, '#b01c24'); break;
-      case 'oficap': { const cc = pal.capc || '#6a6a50'; ears(); face(); ball(6.5, cc, { tex: (x, y, k) => ((x + y) % 6 === 0 ? sh(k, -8) : null) }); for (let a = 0; a < TAU; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.2), Math.round(hy + Math.sin(a) * 5.2), '#7a1820'); blob(hx + 4, hy - 4, hx + 9, hy + 4, ell(hx + 5.5, hy, 3, 4), '#1c1410'); for (let y = -3; y <= 3; y++) H(4, y, '#e0b840'); H(0, 0, '#d8b040'); break; }
+        blob(hx - 9, hy - 8, hx + 3, hy + 8, (x, y) => ell(hx - 1.4, hy, 7.2, 7)(x, y) && x - hx < 2, sh(pal.s, -4)); for (let y = -5; y <= 5; y++) H(-8 + (Math.abs(y) > 3 ? 1 : 0), y, sh(pal.j, 16));
+        ball(6.4, '#17100c'); ears(); ball(5.6, pal.hair);
+        for (const [x, y] of [[-3, -3], [-2, -3], [-1, -3], [-4, -1], [-3, -1], [-2, -1], [-1, 1], [-3, 2], [-2, 2]]) H(x, y, sh(pal.hair, 22)); for (const [x, y] of [[-4, 1], [-3, 4], [-2, 4], [-4, -3]]) H(x, y, sh(pal.hair, -16));
+        face(); H(1, 0, pal.hair); H(1, -1, sh(pal.hair, 10)); H(2, 1, sh(pal.hair, 6)); break; }
+      case 'duga': blob(hx - 11, hy - 6, hx + 2, hy + 6, ell(hx - 4.5, hy, 6, 5.4), sh(pal.hair, -14), { tex: (x, y, cc) => ((y + 9) % 3 === 0 ? sh(cc, -18) : null) }); ball(5.9, pal.hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 && x < hx + 2 ? sh(cc, 16) : null) }); face(); break;   // long hair down the back
+      case 'bald': ears(); ball(5.6, pal.skin, { tex: (x, y) => { const X = x - hx, Y = y - hy; return X < 1 && Math.abs(Y) < 5 && (X * 5 + Y * 3 + 90) % 4 < 2 ? sh(pal.skin, X < -3 ? -34 : -20) : null; } }); face(); H(-1, -2, sh(pal.skin, 16)); H(0, -2, sh(pal.skin, 20)); H(2, 1, sh(pal.skin, -22)); H(2, 0, sh(pal.skin, -22)); H(2, -1, sh(pal.skin, -22)); break;
+      case 'beanie': { const cc = pal.capc || '#2a2a6a'; ears(); ball(5.8, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); for (let y = -4; y <= 4; y++) H(2, y, sh(cc, 30)); face(); break; }
+      case 'kepka': { const cc = pal.capc || '#3a3a44'; ears(); ball(5.9, cc, { tex: (x, y, k) => (Math.abs(y - hy) === 2 && x < hx + 1 ? sh(k, -16) : (x * 7 + y * 5) % 9 === 0 ? sh(k, 12) : null) }, -0.6); visor(sh(cc, -18)); under(); H(-2, 0, sh(cc, 26)); break; }
+      case 'ushanka': { face(); const fur = '#5e4c3a'; ball(6.4, fur, { tex: (x, y, k) => ((x * 7 + y * 3) % 5 === 0 ? sh(k, 22) : null) }); limb(hx - 1, hy - 6, hx + 2, hy - 7, 1.6, '#6a5844'); limb(hx - 1, hy + 6, hx + 2, hy + 7, 1.6, '#6a5844'); for (let y = -4; y <= 4; y++) H(3, y, '#7a6a56'); under(); break; }
+      case 'sajkaca': { const cc = pal.capc || '#6a6a50'; ears(); ball(5.6, pal.hair); face(); blob(hx - 8, hy - 5, hx + 5, hy + 5, (x, y) => ((x - hx + 1.6) / 6) ** 2 + ((y - hy) / 4.5) ** 2 <= 1, cc); for (let x = -6; x <= 3; x++) H(x, 0, sh(cc, -44)); for (let x = -5; x <= 2; x++) { H(x, -1, sh(cc, 24)); H(x, 2, sh(cc, -20)); } under(); H(3, -1, '#b01c24'); H(3, 1, '#d8b040'); break; }   // the folded field cap of the Balkans
+      case 'slem': ears(); face(); ball(6.5, '#5c5e48', { tex: (x, y, k) => ((x + y) % 4 === 0 || (x - y + 40) % 4 === 0 ? sh(k, -12) : null) }); for (let y = -4; y <= 4; y++) H(4, y, '#3c3e2e'); under(); H(3, 0, '#d8b040'); H(3, -1, '#b01c24'); break;
+      case 'oficap': { const cc = pal.capc || '#6a6a50'; ears(); face(); ball(6.5, cc, { tex: (x, y, k) => ((x + y) % 6 === 0 ? sh(k, -8) : null) }); for (let a = 0; a < TAU; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.2), Math.round(hy + Math.sin(a) * 5.2), '#7a1820'); visor('#1c1410'); under(); for (let y = -3; y <= 3; y++) H(1, y, '#c8a030'); H(0, 0, '#d8b040'); break; }
       case 'beret': ears(); ball(5.6, pal.hair); face(); blob(hx - 7, hy - 7, hx + 3, hy + 4, ell(hx - 1.5, hy - 1.5, 4.8, 5.2), '#8a1a24'); H(-1, -1, '#c04a50'); H(1, -1, '#d8b040'); break;
-      case 'cop': ears(); face(); ball(6.4, '#3a4a60'); for (let a = 0; a < TAU; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.2), Math.round(hy + Math.sin(a) * 5.2), '#b02828'); blob(hx + 4, hy - 4, hx + 9, hy + 4, ell(hx + 5.5, hy, 3, 4), '#141418'); H(0, -1, '#d8b040'); break;
+      case 'cop': ears(); face(); ball(6.4, '#3a4a60'); for (let a = 0; a < TAU; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.2), Math.round(hy + Math.sin(a) * 5.2), '#b02828'); visor('#141418'); under(); H(0, -1, '#d8b040'); break;
       case 'helmet': ball(6.6, '#3c483a', { tex: (x, y, k) => ((x * 5 + y * 3) % 9 === 0 ? sh(k, -12) : null) }); for (let y = -4; y <= 4; y++) { H(5, y, '#0c0c10'); H(6, y, Math.abs(y) < 3 ? '#2a3440' : '#0c0c10'); } break;
-      case 'hardhat': face(); ball(6.2, '#e8b818'); blob(hx - 7, hy - 7, hx + 8, hy + 7, (x, y) => ell(hx + 1, hy, 7, 6.8)(x, y) && !ell(hx, hy, 6.2, 6.2)(x, y), '#c89a10'); for (let x = -5; x <= 4; x++) H(x, 0, '#f8d850'); break;
+      case 'hardhat': face(); ball(6.2, '#e8b818'); blob(hx - 7, hy - 7, hx + 8, hy + 7, (x, y) => ell(hx + 0.4, hy, 7, 6)(x, y) && !skull(6.2)(x, y), '#c89a10'); for (let x = -5; x <= 3; x++) H(x, 0, '#f8d850'); under(); break;
         for (const s of [-1, 1]) { for (const [x, y] of [[3, 2], [4, 2], [4, 3], [5, 2], [3, 3]]) H(x, y * s, '#141c08'); H(4, 2 * s, '#e8c8a8'); } strap(-2, '#c8b88a'); break;
       case 'dog': { const f = pal.hair; ears(); neck(); limb(hx - 1, hy - 5, hx - 3, hy - 9, 1.5, sh(f, -30)); limb(hx - 1, hy + 5, hx - 3, hy + 9, 1.5, sh(f, -30)); ball(5.6, f, { tex: (x, y, k) => ((x * 5 + y * 3) % 7 === 0 ? sh(k, 24) : (x + y * 4) % 9 === 0 ? sh(k, -24) : null) });   // sewn from a real dog
         blob(hx + 2, hy - 3, hx + 11, hy + 3, ell(hx + 6.5, hy, 4, 2.6), sh(f, 10)); H(10, 0, '#0a0a0a'); H(10, -1, '#0a0a0a'); for (const s of [-1, 1]) { H(3, 3 * s, '#0a0a0a'); H(4, 3 * s, '#0a0a0a'); H(3, 4 * s, '#e0b090'); } for (let x = -5; x <= 3; x += 2) H(x, 0, '#d8d0b8'); strap(-3); break; }
@@ -2244,10 +2268,10 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
         for (let y = -5; y <= 5; y++) for (let x = 1; x <= 4; x++) H(x, y, Math.abs(y) > 3 ? (x + y & 1 ? '#a8d0e8' : '#1a2430') : x < 2 ? '#10161e' : '#8aa4b8'); for (const y of [-2, 2]) { H(4, y, '#f0f8ff'); H(3, y, '#0a0c10'); } H(4, 0, '#c0d4e0');
         limb(hx - 4, hy - 3, hx - 9, hy - 8, 0.6, '#aaaaaa'); limb(hx - 4, hy + 3, hx - 9, hy + 8, 0.6, '#aaaaaa'); break;
       case 'heat': ball(6.6, '#a6acb0', { tex: (x, y, k) => ((x * 3 + y * 5 + 90) % 8 === 0 ? sh(k, -34) : (x * 5 + y) % 13 === 0 ? '#7a5236' : null) }); blob(hx + 3, hy - 5, hx + 8, hy + 5, (x, y) => x >= hx + 3 && x <= hx + 7 && Math.abs(y - hy) <= 4.4, '#2a2624'); for (let y = -3; y <= 3; y++) { H(5, y, '#2a1408'); H(6, y, Math.abs(y) < 2 ? '#ffa030' : '#8a3c10'); } break;   // aluminium hood, dark glass with the flame in it
-      case 'major': ears(); face(); ball(6.4, '#42536e', { tex: (x, y, k) => ((x + y) % 6 === 0 ? sh(k, -8) : null) }); for (let a = 0; a < TAU; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.2), Math.round(hy + Math.sin(a) * 5.2), '#b02828'); blob(hx + 4, hy - 4, hx + 9, hy + 4, ell(hx + 5.5, hy, 3, 4), '#141418'); for (let y = -3; y <= 3; y++) H(4, y, '#e0b840'); H(0, 0, '#d8b040'); H(0, -1, '#d8b040'); H(1, 0, '#a81c1c'); break;
+      case 'major': ears(); face(); ball(6.4, '#42536e', { tex: (x, y, k) => ((x + y) % 6 === 0 ? sh(k, -8) : null) }); for (let a = 0; a < TAU; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.2), Math.round(hy + Math.sin(a) * 5.2), '#b02828'); visor('#141418'); under(); for (let y = -3; y <= 3; y++) H(1, y, '#c8a030'); H(0, 0, '#d8b040'); H(0, -1, '#d8b040'); H(1, 0, '#a81c1c'); break;
       case 'altyn': neck(); ball(7, '#76806e', { tex: (x, y, k) => ((x * 5 + y * 3) % 17 === 0 ? sh(k, -20) : null) }); for (const s of [-1, 1]) disc(hx - 1, hy + 6 * s, 1.8, '#3a4038'); blob(hx + 3, hy - 6, hx + 9, hy + 6, (x, y) => x >= hx + 4 && ell(hx + 1, hy, 7.6, 6.4)(x, y), '#3e463c'); for (let y = -4; y <= 4; y++) { H(7, y, '#0c1012'); H(6, y, '#0c1012'); if (Math.abs(y) < 4) H(7, y, y < 0 ? '#b0ccd4' : '#5a7a84'); } H(-3, -3, '#c0c8b8'); break;   // titanium assault helmet, visor down
       case 'horsemask': neck(); ball(5.5, '#7a5030', { tex: (x, y, k) => ((x * 3 + y * 7) % 11 === 0 ? sh(k, -14) : null) }); blob(hx + 2, hy - 4, hx + 14, hy + 4, ell(hx + 7.5, hy, 6, 3), '#84583a'); for (let x = 3; x < 12; x++) H(x, 0, '#e4dccc'); for (const s of [-1, 1]) { limb(hx - 1, hy + 4 * s, hx - 4, hy + 6 * s, 1.1, '#5a3820'); disc(hx + 4, hy + 3 * s, 1.4, '#f0ece0'); H(4, 3 * s, '#0a0a0a'); H(12, 2 * s, '#1a0e08'); } for (let x = -7; x <= 1; x++) { H(x, 0, '#1a120c'); H(x, x & 1, '#2e2016'); } break;   // a rubber horse head from a shop window
-      case 'foil': ears(); disc(hx - 4, hy, 3.4, pal.hair); face(); ball(6, '#aab4bc', { tex: (x, y) => ['#eef4f8', '#aab4bc', '#78828c', '#c8d2da', '#98a2ac'][((x * 7 + y * 13 + (x >> 1) * (y >> 1) * 3) % 5 + 5) % 5] }); blob(hx - 5, hy - 4, hx + 3, hy + 4, ell(hx - 1, hy, 3, 3), '#dce4ea', { tex: (x, y) => ['#eef4f8', '#aab4bc', '#78828c', '#c8d2da', '#98a2ac'][((x * 7 + y * 13 + (x >> 1) * (y >> 1) * 3) % 5 + 5) % 5] }); H(-1, 0, '#ffffff'); for (const s of [-1, 1]) { limb(hx - 1, hy + 2 * s, hx - 5, hy + 7 * s, 0.5, '#b8682c'); H(-5, 7 * s, '#e03020'); } break;   // kitchen foil and two bits of coat hanger
+      case 'foil': ears(); disc(hx - 4, hy, 3.4, pal.hair); face(); ball(6, '#aab4bc', { tex: (x, y) => ['#eef4f8', '#aab4bc', '#78828c', '#c8d2da', '#98a2ac'][((x * 7 + y * 13 + (x >> 1) * (y >> 1) * 3) % 5 + 5) % 5] }); blob(hx - 5, hy - 4, hx + 3, hy + 4, ell(hx - 1, hy, 3, 3), '#dce4ea', { tex: (x, y) => ['#eef4f8', '#aab4bc', '#78828c', '#c8d2da', '#98a2ac'][((x * 7 + y * 13 + (x >> 1) * (y >> 1) * 3) % 5 + 5) % 5] }); under(); H(-1, 0, '#ffffff'); for (const s of [-1, 1]) { limb(hx - 1, hy + 2 * s, hx - 5, hy + 7 * s, 0.5, '#b8682c'); H(-5, 7 * s, '#e03020'); } break;   // kitchen foil and two bits of coat hanger
         for (const s of [-1, 1]) { for (const [x, y] of [[3, 2], [4, 2], [4, 3], [5, 3], [3, 3], [4, 4], [3, 4]]) H(x, y * s, '#08080a'); H(4, 3 * s, '#7a9a98'); } for (let x = -5; x <= 2; x++) H(x, 0, x & 1 ? '#c8ccc8' : '#4a5a4c'); H(6, 0, '#3a4a40'); break;
       case 'frog': ball(6, '#1e2c26', { tex: (x, y, k) => ((x + y * 3) % 7 === 0 ? sh(k, 14) : null) }); limb(hx + 4, hy + 6, hx - 5, hy + 9, 1, '#1a1e1c'); disc(hx - 6, hy + 9, 1.4, '#d86a20');   // hood, two big goggles, snorkel
         for (const s of [-1, 1]) { disc(hx + 3, hy + 4 * s, 3, '#0c100e'); disc(hx + 3, hy + 4 * s, 2, '#c8b838'); H(3, 3 * s, '#fff0a0'); } blob(hx + 4, hy - 2, hx + 9, hy + 2, ell(hx + 6, hy, 2.6, 2.2), '#121614'); H(8, 0, '#5a6460'); strap(-2, '#0a0e0c'); break;
@@ -2255,10 +2279,10 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
         disc(hx + 7, hy, 1.9, '#1e2220'); limb(hx + 8, hy + 1, hx + 4, hy + 8, 1.1, '#2c312c', { tex: (x, y) => ((x + y) & 1 ? '#4a524a' : null) }); break;
       case 'bandage': neck(); ball(5.9, '#c4b898', { tex: (x, y, k) => ((x + y * 2 + 80) % 5 === 0 ? '#8e8266' : (x * 3 - y + 80) % 11 === 0 ? '#a89a78' : null) }); for (const [x, y] of [[-3, 3], [-2, 3], [-3, 4], [-2, 2], [1, -4], [2, -4]]) H(x, y, '#7a1c16');   // burnt under the bandage
         lens(4, -2.6, '#b8d860'); H(4, 2, '#140c0a'); H(5, 2, '#140c0a'); H(4, 3, '#140c0a'); H(5, 3, '#e8e0d0'); disc(hx + 7, hy, 1.8, '#23261f'); H(7, 0, '#5a6050'); limb(hx - 4, hy + 4, hx - 9, hy + 6, 0.7, '#a89a78'); break;
-      case 'diver': ball(6.8, '#a8803a', { tex: (x, y, k) => ((x + y) % 5 === 0 ? sh(k, -16) : null) }); disc(hx + 4, hy, 3, '#14282e'); H(5, -1, '#8ad0d8'); H(4, -2, '#8ad0d8'); for (const s of [-1, 1]) disc(hx, hy + 6 * s, 1.5, '#6a5020'); H(-5, 0, '#e0b860'); break;
+      case 'diver': round(6.8, '#a8803a', { tex: (x, y, k) => ((x + y) % 5 === 0 ? sh(k, -16) : null) }); disc(hx + 4, hy, 3, '#14282e'); H(5, -1, '#8ad0d8'); H(4, -2, '#8ad0d8'); for (const s of [-1, 1]) disc(hx, hy + 6 * s, 1.5, '#6a5020'); H(-5, 0, '#e0b860'); break;
       case 'motor': ears(); neck(); face(); ball(5.8, '#6a7074', { tex: (x, y, k) => ((x - hx + 9) % 3 === 0 ? '#2e3236' : null) });   // a cylinder off a motorbike, worn as a helmet
         for (let y = -4; y <= 4; y++) { H(4, y, '#0c0c0e'); H(5, y, '#0c0c0e'); } for (const s of [-1, 1]) { H(5, 2 * s, '#e0b090'); H(4, 2 * s, '#e8e4da'); } limb(hx - 1, hy, hx - 1, hy, 1.6, '#24282a'); H(-1, 0, '#e8e0d0'); H(0, 0, '#c8a030'); limb(hx - 3, hy - 5, hx - 7, hy - 8, 1.1, '#8a5030'); for (let y = 5; y <= 6; y++) { H(-1, y, '#2a1c12'); H(-1, -y, '#2a1c12'); } break;
-      case 'piston': neck(); ball(6.4, '#7e868a', { tex: (x, y, k) => { const d = Math.hypot(x - hx, y - hy); return Math.abs(d - 4.6) < 0.6 ? '#3a4044' : (x * 7 + y * 11) % 23 === 0 ? '#7a4a2c' : null; } });   // welded from a piston: a slit, two eyes, a miner's lamp
+      case 'piston': neck(); round(6.4, '#7e868a', { tex: (x, y, k) => { const d = Math.hypot(x - hx, y - hy); return Math.abs(d - 4.6) < 0.6 ? '#3a4044' : (x * 7 + y * 11) % 23 === 0 ? '#7a4a2c' : null; } });   // welded from a piston: a slit, two eyes, a miner's lamp
         for (let y = -4; y <= 4; y++) { H(4, y, '#101214'); H(5, y, '#101214'); } for (const y of [-2, 2]) { H(5, y, '#d8a884'); H(4, y, '#ece8dc'); } disc(hx + 1, hy, 1.7, '#2a2e30'); H(1, 0, '#fff0b0'); H(2, 0, '#fff0b0'); break;
       case 'furnace': ears(); ball(5.8, '#4a3828'); blob(hx + 1, hy - 6, hx + 8, hy + 6, (x, y) => x >= hx + 2 && x <= hx + 7 && Math.abs(y - hy) <= 5.4 - (x - hx - 2) * 0.35, '#34302e');   // a stove door with dark glass behind the grate
         for (let y = -3; y <= 3; y++) { H(5, y, y % 2 ? '#141010' : '#8a4a1c'); H(6, y, y % 2 ? '#141010' : '#c87a28'); } H(3, -5, '#8a8480'); H(3, 5, '#8a8480'); strap(-2); break;
@@ -2266,26 +2290,26 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
       case 'acidmask': ball(6, '#4e5a2c', { tex: (x, y, k) => ((x * 3 + y * 5) % 8 === 0 ? sh(k, -20) : null) }); for (const s of [-1, 1]) { disc(hx + 3, hy + 2.8 * s, 2, '#c8ff60'); limb(hx + 1, hy + 6 * s, hx - 6, hy + 8 * s, 0.9, '#2a2e1c'); } disc(hx + 7, hy, 2, '#23261a'); break;
       case 'welder': ears(); ball(6, '#4a3626'); blob(hx + 1, hy - 6, hx + 9, hy + 6, (x, y) => x - hx >= 1 && ell(hx + 2, hy, 6.4, 6)(x, y), '#2c2e32'); for (let y = -3; y <= 3; y++) { H(6, y, '#1c4a34'); H(7, y, Math.abs(y) < 2 ? '#5ac888' : '#1c4a34'); } break;
       case 'oily': ball(6, '#141418', { tex: (x, y, k) => ((x * 5 + y * 3) % 11 === 0 ? '#2e2a3a' : null) }); H(-2, -3, '#8a86a0'); H(-1, -3, '#5a566e'); for (const s of [-1, 1]) { lens(4, 2.6 * s, '#a89a70'); limb(hx - 1, hy + 5 * s, hx - 4, hy + 8 * s, 0.9, '#0a0a0e'); } disc(hx + 7, hy, 1.9, '#2a2a30'); H(7, 0, '#54505e'); break;
-      case 'zekcap': ears(); face(); ball(5.5, '#8c98a2', { tex: (x, y) => ((y + 40) % 4 < 2 ? '#2a3344' : null) }); for (let y = -4; y <= 4; y++) H(4, y, '#1e2634'); break;
+      case 'zekcap': ears(); face(); ball(5.5, '#8c98a2', { tex: (x, y) => ((y + 40) % 4 < 2 ? '#2a3344' : null) }); for (let y = -4; y <= 4; y++) H(4, y, '#1e2634'); under(); break;
       case 'gasmask': ears(); ball(5.8, '#3a4038'); for (const s of [-1, 1]) disc(hx + 4, hy + 2.6 * s, 1.7, '#8aa8a0'); disc(hx + 8, hy, 2, '#1e2220'); break;
-      case 'surgeon': ears(); face(); ball(5.7, '#5d9484', { tex: (x, y, k) => ((x + y + 80) % 4 === 0 ? sh(k, -12) : null) }); face(); for (let y = -5; y <= 5; y++) H(2, y, '#48776a'); for (let y = -3; y <= 3; y++) { H(6, y, '#e8ece8'); H(5, y, Math.abs(y) > 1 ? '#dfe5e1' : '#f4f6f2'); } H(4, 2, '#141012'); H(4, -2, '#141012'); for (const s of [-1, 1]) { H(1, 6 * s, '#e8ece8'); H(3, 5 * s, '#e8ece8'); } break;   // cotton cap, gauze mask
+      case 'surgeon': ears(); face(); ball(5.7, '#5d9484', { tex: (x, y, k) => ((x + y + 80) % 4 === 0 ? sh(k, -12) : null) }); face(); for (let y = -4; y <= 4; y++) H(2, y, '#48776a'); for (let y = -3; y <= 3; y++) { H(6, y, '#e8ece8'); H(5, y, Math.abs(y) > 1 ? '#dfe5e1' : '#f4f6f2'); } H(4, 2, '#141012'); H(4, -2, '#141012'); for (const s of [-1, 1]) { H(1, 6 * s, '#e8ece8'); H(3, 5 * s, '#e8ece8'); } break;   // cotton cap, gauze mask
       case 'nurse': ears(); ball(5.9, pal.hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 ? sh(cc, -16) : null) }); disc(hx - 5, hy, 2.6, sh(pal.hair, -10)); face(); blob(hx - 4, hy - 5, hx + 4, hy + 5, (x, y) => x >= hx - 1 && x <= hx + 3 && Math.abs(y - hy) <= 4.4, '#eef0ec'); H(1, 0, '#c01818'); H(0, 0, '#c01818'); H(2, 0, '#c01818'); H(1, 1, '#c01818'); H(1, -1, '#c01818'); break;
-      case 'mirror': ears(); ball(5.6, pal.hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 && x < hx + 2 ? sh(cc, -14) : null) }); face(); for (let y = -5; y <= 5; y++) H(2, y, '#1c1a1a'); disc(hx + 4, hy, 2.2, '#c8d4d8'); H(4, 0, '#20282c'); H(3, -1, '#ffffff'); break;   // the round mirror on a strap
+      case 'mirror': ears(); ball(5.6, pal.hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 && x < hx + 2 ? sh(cc, -14) : null) }); face(); for (let y = -4; y <= 4; y++) H(2, y, '#1c1a1a'); disc(hx + 4, hy, 2.2, '#c8d4d8'); H(4, 0, '#20282c'); H(3, -1, '#ffffff'); break;   // the round mirror on a strap
       case 'chief': ears(); ball(5.6, '#9a9a94'); face(); blob(hx - 6, hy - 6, hx + 4, hy + 6, sup(hx - 1, hy, 4.8, 5.2), '#f0f2ee', { tex: (x, y, k) => (x === hx + 2 ? '#c8ccc8' : null) }); for (const s of [-1, 1]) { disc(hx + 5, hy + 2.4 * s, 1.5, '#1a1a1c'); H(5, 2 * s, '#b8d0d8'); } H(6, 0, '#1a1a1c'); break;   // the tall cap and glasses
-      case 'prof': ears(); ball(5.6, pal.glove ? '#d8b090' : pal.skin); for (const s of [-1, 1]) limb(hx - 4, hy + 4 * s, hx + 1, hy + 6 * s, 1.5, '#c8c8c0'); disc(hx - 5, hy, 2, '#c8c8c0'); H(-1, -2, '#f0d8c0'); for (let y = -5; y <= 5; y++) H(2, y, '#241c16'); for (const s of [-1, 1]) { disc(hx + 5, hy + 2.6 * s, 2, '#2a2420'); H(5, 3 * s, '#a8d8b0'); H(6, 2 * s, '#e0fff0'); H(7, 3 * s, '#4a4038'); } break;   // magnifying glasses on a headband
-      case 'halo': ears(); ball(5.4, pal.skin); H(-1, -2, sh(pal.skin, 34)); for (let a = 0; a < TAU; a += 0.09) px(Math.round(hx + Math.cos(a) * 7.8), Math.round(hy + Math.sin(a) * 7.8), Math.sin(a * 3) > 0 ? '#c8d2d8' : '#7e8a90'); for (const a of [0.7, 2.4, 3.9, 5.6]) for (let k = 5; k < 8; k++) px(Math.round(hx + Math.cos(a) * k), Math.round(hy + Math.sin(a) * k), k === 5 ? '#9a1414' : '#dfe6ea'); for (const s of [-1, 1]) limb(hx - 2, hy + 8 * s, hx - 7, hy + 9 * s, 0.7, '#8a969c'); H(5, 2, '#1a1010'); H(5, -2, '#1a1010'); break;   // a real orthopaedic halo: a ring, four screws, two bars
-      case 'stitch': ears(); ball(5.8, '#cfae94', { tex: (x, y, k) => (y < hy - 1 && x < hx + 2 ? '#b8947c' : null) }); for (let x = -5; x <= 5; x++) { H(x, -1, '#5a1c1c'); if (x & 1) { H(x, -2, '#17100e'); H(x, 0, '#17100e'); } } for (let y = 0; y <= 4; y++) { H(2, y, '#5a1c1c'); if (y & 1) { H(1, y, '#17100e'); H(3, y, '#17100e'); } } H(5, 2, '#f0e8e0'); H(5, 3, '#1a1010'); H(5, -3, '#1a1010'); break;
-      case 'blind': ears(); ball(5.6, pal.skin); H(-2, -2, sh(pal.skin, 30)); for (let y = -5; y <= 5; y++) for (let x = 1; x <= 4; x++) if (x * x + y * y < 34) H(x, y, (x + y * 2 + 40) % 5 === 0 ? '#b4b0a4' : '#f2f0e8'); for (const s of [-1, 1]) { H(4, 2 * s, '#8a1818'); H(4, 3 * s, '#6a1010'); H(3, 2 * s, '#a03028'); } limb(hx - 4, hy + 3, hx - 8, hy + 5, 0.7, '#c8c0a4'); break;
-      case 'bandhead': ears(); ball(5.6, pal.hair); face(); for (let x = -5; x <= 3; x++) for (let y = -5; y <= 5; y++) if (x * x + y * y < 33 && (x + 9) % 4 !== 0) H(x, y, (x * 3 + y + 60) % 7 === 0 ? '#b0a68c' : '#dcd6c2'); H(0, 3, '#8a1c18'); H(1, 3, '#8a1c18'); H(0, 4, '#8a1c18'); break;
-      case 'goggles': { const cc = pal.capc || '#2a2a30'; ears(); ball(5.9, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); face(); for (let y = -5; y <= 5; y++) H(2, y, '#0f0f12'); for (const s of [-1, 1]) lens(4, 2.6 * s, '#d8903a'); for (let y = -3; y <= 3; y++) H(6, y, '#3a3a44'); break; }   // ski goggles and a scarf against the wind
-      case 'railcap': { ears(); disc(hx - 5, hy, 2.2, pal.hair); face(); ball(6.2, '#22305a', { tex: (x, y, k) => ((x + y) % 6 === 0 ? sh(k, -8) : null) }); for (let a = -1.2; a <= 1.2; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.4), Math.round(hy + Math.sin(a) * 5.4), '#c82828'); blob(hx + 4, hy - 4, hx + 9, hy + 4, ell(hx + 5.5, hy, 3, 4), '#101014'); H(3, 0, '#e0b840'); H(3, 1, '#e0b840'); H(3, -1, '#e0b840'); break; }
-      case 'driver': ears(); face(); ball(6, '#1e1c1c', { tex: (x, y, k) => ((x * 5 + y * 3) % 11 === 0 ? '#3a3230' : null) }); blob(hx + 3, hy - 5, hx + 9, hy + 5, ell(hx + 5, hy, 3.4, 4.4), '#0c0b0c'); H(2, 0, '#c84020'); H(2, -1, '#e0c060'); H(2, 1, '#e0c060'); for (const s of [-1, 1]) { disc(hx, hy + 3 * s, 1.7, '#4a3a20'); H(0, 3 * s, '#a8c0c0'); } break;   // engine driver: greasy cap, goggles pushed up
-      case 'cook': ears(); face(); blob(hx - 8, hy - 8, hx + 5, hy + 8, (x, y) => ell(hx - 1.5, hy, 6.2, 7.2)(x, y), '#f0eee6', { tex: (x, y, k) => (Math.floor(Math.atan2(y - hy, x - hx + 1.5) * 4) % 2 ? sh(k, -16) : null) }); for (let y = -5; y <= 5; y++) H(3, y, '#c8c4b8'); break;
+      case 'prof': ears(); ball(5.6, pal.glove ? '#b89c88' : pal.skin); for (const s of [-1, 1]) limb(hx - 4, hy + 4 * s, hx + 1, hy + 6 * s, 1.5, '#c8c8c0'); disc(hx - 5, hy, 2, '#c8c8c0'); H(-1, -2, '#f0d8c0'); for (let y = -4; y <= 4; y++) H(2, y, '#241c16'); for (const s of [-1, 1]) { disc(hx + 5, hy + 2.6 * s, 2, '#2a2420'); H(5, 3 * s, '#a8d8b0'); H(6, 2 * s, '#e0fff0'); H(7, 3 * s, '#4a4038'); } break;   // magnifying glasses on a headband
+      case 'halo': ears(); ball(5.4, pal.skin); face(); H(-1, -2, sh(pal.skin, 20)); for (let a = 0; a < TAU; a += 0.09) px(Math.round(hx + Math.cos(a) * 7.8), Math.round(hy + Math.sin(a) * 7.8), Math.sin(a * 3) > 0 ? '#c8d2d8' : '#7e8a90'); for (const a of [0.7, 2.4, 3.9, 5.6]) for (let k = 5; k < 8; k++) px(Math.round(hx + Math.cos(a) * k), Math.round(hy + Math.sin(a) * k), k === 5 ? '#9a1414' : '#dfe6ea'); for (const s of [-1, 1]) limb(hx - 2, hy + 8 * s, hx - 7, hy + 9 * s, 0.7, '#8a969c'); break;   // a real orthopaedic halo: a ring, four screws, two bars
+      case 'stitch': ears(); ball(5.8, '#cfae94', { tex: (x, y, k) => (y < hy - 1 && x < hx + 2 ? '#b8947c' : null) }); features('#b89c88'); for (let x = -5; x <= 5; x++) { H(x, -1, '#5a1c1c'); if (x & 1) { H(x, -2, '#17100e'); H(x, 0, '#17100e'); } } for (let y = 0; y <= 4; y++) { H(2, y, '#5a1c1c'); if (y & 1) { H(1, y, '#17100e'); H(3, y, '#17100e'); } } break;
+      case 'blind': ears(); ball(5.6, pal.skin); H(-2, -2, sh(pal.skin, 30)); for (let y = -5; y <= 5; y++) for (let x = 1; x <= 4; x++) if (skull(5.6)(hx + x, hy + y)) H(x, y, (x + y * 2 + 40) % 5 === 0 ? '#b4b0a4' : '#f2f0e8'); for (const s of [-1, 1]) { H(4, 2 * s, '#8a1818'); H(4, 3 * s, '#6a1010'); H(3, 2 * s, '#a03028'); } limb(hx - 4, hy + 3, hx - 8, hy + 5, 0.7, '#c8c0a4'); break;
+      case 'bandhead': ears(); ball(5.6, pal.hair); face(); for (let x = -5; x <= 3; x++) for (let y = -5; y <= 5; y++) if (skull(5.6)(hx + x, hy + y) && (x + 9) % 4 !== 0) H(x, y, (x * 3 + y + 60) % 7 === 0 ? '#b0a68c' : '#dcd6c2'); H(0, 3, '#8a1c18'); H(1, 3, '#8a1c18'); H(0, 4, '#8a1c18'); break;
+      case 'goggles': { const cc = pal.capc || '#2a2a30'; ears(); ball(5.9, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); face(); for (let y = -4; y <= 4; y++) H(2, y, '#0f0f12'); for (const s of [-1, 1]) lens(4, 2.6 * s, '#d8903a'); for (let y = -3; y <= 3; y++) H(6, y, '#3a3a44'); break; }   // ski goggles and a scarf against the wind
+      case 'railcap': { ears(); disc(hx - 5, hy, 2.2, pal.hair); face(); ball(6.2, '#22305a', { tex: (x, y, k) => ((x + y) % 6 === 0 ? sh(k, -8) : null) }); for (let a = -1.2; a <= 1.2; a += 0.12) px(Math.round(hx + Math.cos(a) * 5.4), Math.round(hy + Math.sin(a) * 5.4), '#c82828'); visor('#101014'); under(); H(1, 0, '#e0b840'); H(1, 1, '#e0b840'); H(1, -1, '#e0b840'); break; }
+      case 'driver': ears(); face(); ball(6, '#1e1c1c', { tex: (x, y, k) => ((x * 5 + y * 3) % 11 === 0 ? '#3a3230' : null) }); visor('#0c0b0c'); under(); H(2, 0, '#c84020'); H(2, -1, '#e0c060'); H(2, 1, '#e0c060'); for (const s of [-1, 1]) { disc(hx, hy + 3 * s, 1.7, '#4a3a20'); H(0, 3 * s, '#a8c0c0'); } break;   // engine driver: greasy cap, goggles pushed up
+      case 'cook': ears(); face(); blob(hx - 8, hy - 8, hx + 5, hy + 8, (x, y) => ell(hx - 1.5, hy, 6.2, 7.2)(x, y), '#f0eee6', { tex: (x, y, k) => (Math.floor(Math.atan2(y - hy, x - hx + 1.5) * 4) % 2 ? sh(k, -16) : null) }); for (let y = -4; y <= 4; y++) H(3, y, '#c8c4b8'); break;
       default: ears(); ball(5.6, pal.hair); face();
     }
-    if (pal.shades) for (let y = -4; y <= 4; y++) H(5, y, Math.abs(y) === 2 ? '#3a3a40' : '#08080a');
-    if (pal.beard && !pal.brows) blob(hx + 2, hy - 4, hx + 7, hy + 4, (x, y) => ell(hx, hy, 6.2, 5)(x, y) && x - hx >= 3 && Math.abs(y - hy) <= 3.5, pal.beardc || '#6a645a');
-    if (pal.brows && hd === 'hair') for (const s of [-1, 1]) { for (const y of [1, 2, 3]) { H(3, y * s, pal.skin); H(4, y * s, '#0c0808'); } H(5, s, pal.skin); H(5, 2 * s, pal.skin); H(6, s, pal.stache || pal.beard ? '#1a100c' : pal.skin); }
+    if (pal.shades) { for (let y = -3; y <= 3; y++) H(4, y, '#08080a'); for (const s of [-1, 1]) { H(5, 2 * s, '#08080a'); H(3, 4 * s, '#08080a'); } H(4, -2, '#4a4a52'); }
+    if (pal.beard && !pal.brows) { const bc = pal.beardc || '#6a645a'; for (let y = -3; y <= 3; y++) for (let x = 6; x <= 8; x++) if (Math.abs(y) <= 9 - x && (x < 8 || Math.abs(y) < 2)) H(x, y, sh(bc, (x + y) & 1 ? -20 : -4)); for (const s of [-1, 1]) H(5, 3 * s, sh(bc, -20)); H(6, 0, sh(pal.skin, 6)); }
+    if (pal.brows && hd === 'hair') { H(3, 0, '#1a100c'); if (pal.stache || pal.beard) for (const s of [-1, 1]) { H(6, s, '#1a100c'); H(7, s, '#1a100c'); H(6, 2 * s, '#2a1c14'); } }
   }
 
   function camoOn(dead, torso) {   // leaf pattern, brown and dark green
@@ -2316,36 +2340,48 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
   }
   // ----- the same heads seen from the front: a dead man lies on his back. +x is the crown, -x the chin; tw: turned to the side; st: 'e' = eyes pushed in
   function faceUp(hx, hy, tw = 0, st = '') {
-    const hd = pal.head || (pal.hat ? (pal.hatDot ? 'hardhat' : 'helmet') : pal.cap ? 'cop' : 'hair'), skin = pal.glove ? '#d0a080' : pal.skin, hair = pal.hair || '#3a2a1a';
-    const H = (x, y, col) => { const Y = y + tw; if (x * x + Y * Y <= 44) px(hx + x, hy + Y, col); };
-    const ball = (r, col, o) => disc(hx, hy, r, col, o);
-    const crown = (from, r, col, o) => blob(hx - 8, hy - 8, hx + 9, hy + 8, (x, y) => ell(hx, hy, r, r)(x, y) && x - hx >= from + (Math.abs(y - hy) > 3 ? -2 : 0), col, o);
-    const eye = (x, y, iris = '#1a1412') => { const s = Math.sign(y); H(x, y, '#f0ece2'); H(x, y + s, '#e0dace'); H(x, y, iris); H(x, y - s, '#e8e4da'); H(x - 1, y, sh(skin, -40)); };
-    const eyes = (iris) => { for (const s of [-1, 1]) { eye(1, 2 * s, iris); for (const k of [1, 2, 3]) H(2, k * s, sh(hair, -20)); } };
-    const nose = () => { H(0, 0, sh(skin, 22)); H(-1, 0, sh(skin, 26)); H(0, 1, sh(skin, -24)); H(-1, 1, sh(skin, -30)); H(-2, 0, sh(skin, -44)); H(-2, -1, sh(skin, -34)); H(-2, 1, sh(skin, -44)); };
-    const mouth = () => { for (const y of [-1, 0, 1]) H(-4, y, '#4a1210'); H(-3, 0, sh(skin, -20)); H(-4, 2, '#7a1010'); H(-5, 2, '#8a1010'); H(-5, 0, sh(skin, 10)); };
-    const face = () => { for (const s of [-1, 1]) for (const x of [-1, 0, 1]) px(hx + x, hy + 6 * s, sh(skin, x ? -14 : -34)); blob(hx - 7, hy - 6, hx + 7, hy + 6, sup(hx, hy, 6, 5.6), skin); if (pal.beard) blob(hx - 7, hy - 6, hx, hy + 6, (x, y) => ell(hx, hy, 6, 5.6)(x, y) && x - hx <= (pal.brows ? -4 : -2) - (Math.abs(y - hy) < 3 ? 1 : -1), pal.beardc || '#6a645a'); eyes(); nose(); mouth(); if (pal.brows) for (const s of [-1, 1]) { for (const y of [1, 2, 3, 4]) H(2, y * s, '#0c0808'); H(3, 2 * s, '#0c0808'); H(3, 3 * s, '#0c0808'); if (pal.stache) for (const y of [0, 1, 2, 3]) H(-3, y * s, '#0c0808'); } };
+    const hd = pal.head || (pal.hat ? (pal.hatDot ? 'hardhat' : 'helmet') : pal.cap ? 'cop' : 'hair'), skin = pal.glove ? '#b89c88' : pal.skin, hair = pal.hair || '#3a2a1a';
+    const H = (x, y, col) => { const Y = y + tw; if (x * x + Y * Y <= 50) px(hx + x, hy + Y, col); };
+    const ball = (r, col, o) => blob(hx - 9, hy - 8, hx + 9, hy + 8, ell(hx, hy, r + 0.5, r - 0.6), col, o);
+    const crown = (from, r, col, o) => blob(hx - 8, hy - 8, hx + 9, hy + 8, (x, y) => ell(hx, hy, r + 0.3, r - 0.7)(x, y) && x - hx >= from + (Math.abs(y - hy) > 3 ? -2 : 0), col, o);
+    // wide at the temples, hollow at the cheeks, a hard jaw
+    const oval = (x, y) => { const X = x - hx, Y = Math.abs(y - hy); return X >= -7 && X <= 6 && Y <= (X > 1 ? 4.9 * Math.sqrt(1 - ((X - 1) / 5.9) ** 2) : X > -2 ? 4.9 : X > -5 ? 4.9 + (X + 1) * 0.42 : X > -7 ? 3 : 1.6); };
+    const eyes = () => { for (const s of [-1, 1]) {   // half open, looking at nothing
+      const shut = mark.lid && s === mark.side; for (const y of [1, 2, 3]) { H(2, y * s, y === 3 ? sh(skin, -40) : hd === 'bald' ? sh(skin, -104) : sh(hair, -20)); H(1, y * s, sh(skin, -92)); H(0, y * s, tired(skin, y === 2 ? -44 : -32)); }
+      if (!shut) { H(1, 2 * s, '#b8b2a6'); H(1, s, '#4a4644'); } H(-1, 3 * s, tired(skin, -20)); H(3, 2 * s, sh(skin, -14));
+      if (mark.bruise && s === mark.side) { H(0, 2 * s, '#4e2c48'); H(0, 3 * s, '#5a3450'); H(-1, 2 * s, '#6a4450'); H(2, 3 * s, '#5a3450'); }
+    } };
+    const nose = () => { H(1, 0, sh(skin, 6)); H(0, 0, sh(skin, 20)); H(-1, 0, sh(skin, 26)); H(0, 1, sh(skin, -26)); H(-1, 1, sh(skin, -34)); H(-2, 0, sh(skin, -20)); H(-2, -1, sh(skin, -52)); H(-2, 1, sh(skin, -56)); };
+    const mouth = () => { if (mark.stubble) for (let x = -6; x <= -3; x++) for (let y = -4; y <= 4; y++) if (oval(hx + x, hy + y) && ((x + y) & 1 || Math.abs(y) > 2)) H(x, y, sh(skin, -34));
+      for (const y of [-1, 0, 1]) H(-4, y, '#3a1614'); for (const s of [-1, 1]) { H(-5, 2 * s, sh(skin, -60)); H(-3, 2 * s, sh(skin, -30)); } H(-5, 0, sh(skin, -12)); H(-5, mark.side, '#6e1010'); H(-6, mark.side, '#7a1010'); };   // the corners hang
+    const face = () => {
+      for (const s of [-1, 1]) for (const x of [-1, 0, 1]) px(hx + x, hy + 5 * s, sh(skin, x ? -24 : -44)); blob(hx - 8, hy - 6, hx + 7, hy + 6, oval, skin, { edge: sh(skin, -42), hi: sh(skin, 10) });
+      for (const s of [-1, 1]) { H(-2, 3 * s, sh(skin, -28)); H(-3, 3 * s, sh(skin, -40)); H(-2, 4 * s, sh(skin, -46)); } for (const y of [-1, 0, 1]) H(3, y, sh(skin, -18));   // hollow cheeks, a worried forehead
+      eyes(); nose(); mouth();
+      if (pal.beard) { const bc = pal.beardc || '#6a645a'; for (let x = -7; x <= -2; x++) for (let y = -4; y <= 4; y++) if (oval(hx + x, hy + y) && (x < -4 || Math.abs(y) > 2 || x === -3) && !(x === -2 && Math.abs(y) < 4)) H(x, y, sh(bc, (x * 3 + y) & 1 ? -18 : 0)); }
+      if (mark.scar) for (const [x, y] of [[4, 2], [3, 2], [0, 3], [-1, 3], [-2, 3]]) H(x, -y * mark.side, '#8a4a44');
+      if (pal.brows) for (const s of [-1, 1]) { for (const y of [1, 2, 3]) H(2, y * s, '#0c0808'); H(3, 2 * s, '#0c0808'); if (pal.stache) for (const y of [0, 1, 2]) H(-3, y * s, '#0c0808'); }
+    };
     const lens = (x, y, col, r = 1.9) => { disc(hx + x, hy + y, r, '#121416'); H(x, Math.round(y), col); H(x + 1, Math.round(y), sh(col, 40)); H(x, Math.round(y) + 1, sh(col, -20)); };
     const hole = (x, y) => { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) H(x + a, y + b, '#120c0a'); H(x, y, '#e8dccc'); };
     const filter = (x = -4) => { disc(hx + x, hy, 2, '#23261f'); H(x, 0, '#5a6050'); H(x - 1, 0, '#0c0e0c'); };
     let eyeY = 2;
     switch (hd) {
       case 'junak': {
-        face(); const beard = sh(skin, -46); for (const t of [-1, 1]) { for (const [x, y] of [[-5, 1], [-5, 2], [-4, 3], [-3, 4], [-2, 4], [-3, 3]]) H(x, y * t, beard); H(-1, 5 * t, sh(hair, 4)); H(0, 5 * t, hair); H(1, 5 * t, hair); H(2, 5 * t, hair); } H(-5, 0, beard);
-        crown(3, 6, hair); for (const [x, y] of [[4, -2], [4, 1], [5, -1], [5, 2]]) H(x, y, sh(hair, 26)); break; }
-      case 'duga': blob(hx - 8, hy - 9, hx + 9, hy + 9, (x, y) => ell(hx + 1, hy, 7.4, 8.2)(x, y), sh(hair, -10), { tex: (x, y, k) => ((y + 9) % 3 === 0 ? sh(k, -16) : null) }); face(); crown(3, 6.6, hair); if (st === 's') { for (const s of [-1, 1]) { rect(hx, hy + (s < 0 ? -4 : 1), 3, 4, skin); for (const y of [1, 2, 3]) H(1, y * s, '#2a1a18'); } } H(-4, 0, '#a02430'); H(-4, 1, '#a02430'); H(-4, -1, '#a02430'); break;
-      case 'bald': face(); H(4, -2, sh(skin, 36)); H(4, -1, sh(skin, 30)); H(3, 2, sh(skin, -20)); break;
-      case 'beanie': { const cc = pal.capc || '#2a2a6a'; face(); crown(3, 6.4, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); for (let y = -5; y <= 5; y++) H(3, y, sh(cc, 30)); break; }
+        face(); crown(4, 6, hair); for (const s of [-1, 1]) { H(3, 4 * s, hair); H(2, 4 * s, hair); H(1, 4 * s, sh(hair, 8)); } for (const [x, y] of [[3, 0], [3, -1], [3, 2]]) H(x, y, hair); for (const [x, y] of [[4, -2], [4, 1], [5, -1], [5, 2]]) H(x, y, sh(hair, 22)); break; }
+      case 'duga': blob(hx - 8, hy - 9, hx + 9, hy + 9, (x, y) => ell(hx + 1, hy, 7.4, 8.2)(x, y), sh(hair, -10), { tex: (x, y, k) => ((y + 9) % 3 === 0 ? sh(k, -16) : null) }); face(); crown(3, 6.6, hair); if (st === 's') { for (const s of [-1, 1]) { rect(hx, hy + (s < 0 ? -3 : 1), 3, 3, skin); for (const y of [1, 2, 3]) H(1, y * s, '#2a1a18'); } } H(-4, 0, '#a02430'); H(-4, 1, '#a02430'); H(-4, -1, '#a02430'); break;
+      case 'bald': face(); H(4, -2, sh(skin, 16)); H(4, -1, sh(skin, 14)); for (const [x, y] of [[4, 3], [5, 1], [5, -2], [3, 4], [3, -4], [4, 1]]) H(x, y, sh(skin, -24)); break;
+      case 'beanie': { const cc = pal.capc || '#2a2a6a'; face(); crown(3, 6.4, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); for (let y = -4; y <= 4; y++) H(3, y, sh(cc, 30)); break; }
       case 'kepka': { const cc = pal.capc || '#3a3a44'; face(); crown(4, 6.8, cc); blob(hx + 1, hy - 6, hx + 6, hy + 6, ell(hx + 3.6, hy, 1.8, 5.2), sh(cc, -18)); break; }
       case 'ushanka': { ball(7, '#5e4c3a', { tex: (x, y, k) => ((x * 7 + y * 3) % 5 === 0 ? sh(k, 22) : null) }); disc(hx - 1, hy, 4.4, skin); eyes(); nose(); mouth(); if (pal.beard) for (const y of [-3, -2, 2, 3]) H(-4, y, '#6a645a'); H(5, 0, '#a82020'); break; }
-      case 'sajkaca': { const cc = pal.capc || '#6a6a50'; face(); crown(3, 6.2, cc); for (let y = -5; y <= 5; y++) H(3, y, sh(cc, -34)); for (const [x, y] of [[4, 0], [5, -1], [5, 1], [6, -2], [6, 2]]) H(x, y, sh(cc, -44)); H(4, -1, '#b01c24'); H(4, 1, '#d8b040'); if (pal.stache) for (const y of [-2, -1, 0, 1, 2]) H(-3, y, '#1a100c'); break; }
-      case 'slem': face(); crown(3, 7, '#5c5e48', { tex: (x, y, k) => ((x + y) % 4 === 0 ? sh(k, -14) : null) }); for (let y = -5; y <= 5; y++) H(3, y, '#3c3e2e'); H(5, 0, '#d8b040'); H(5, -1, '#b01c24'); for (const s of [-1, 1]) for (const x of [-4, -3, -2, -1]) H(x, 4 * s, '#2a2418'); break;
-      case 'oficap': { const cc = pal.capc || '#6a6a50'; face(); crown(4, 7.4, cc); for (let y = -5; y <= 5; y++) H(4, y, '#7a1820'); blob(hx + 1, hy - 5, hx + 5, hy + 5, ell(hx + 3, hy, 1.4, 4.4), '#1c1410'); H(5, 0, '#e0b840'); H(6, 0, '#d8b040'); if (pal.stache) for (const y of [-2, -1, 0, 1, 2]) H(-3, y, '#1a100c'); break; }
+      case 'sajkaca': { const cc = pal.capc || '#6a6a50'; face(); crown(3, 6.2, cc); for (let y = -4; y <= 4; y++) H(3, y, sh(cc, -34)); for (const [x, y] of [[4, 0], [5, -1], [5, 1], [6, -2], [6, 2]]) H(x, y, sh(cc, -44)); H(4, -1, '#b01c24'); H(4, 1, '#d8b040'); if (pal.stache) for (const y of [-2, -1, 0, 1, 2]) H(-3, y, '#1a100c'); break; }
+      case 'slem': face(); crown(3, 7, '#5c5e48', { tex: (x, y, k) => ((x + y) % 4 === 0 ? sh(k, -14) : null) }); for (let y = -4; y <= 4; y++) H(3, y, '#3c3e2e'); H(5, 0, '#d8b040'); H(5, -1, '#b01c24'); for (const s of [-1, 1]) for (const x of [-4, -3, -2, -1]) H(x, 4 * s, '#2a2418'); break;
+      case 'oficap': { const cc = pal.capc || '#6a6a50'; face(); crown(4, 7.4, cc); for (let y = -4; y <= 4; y++) H(4, y, '#7a1820'); blob(hx + 1, hy - 5, hx + 5, hy + 5, ell(hx + 3, hy, 1.4, 4.4), '#1c1410'); H(5, 0, '#e0b840'); H(6, 0, '#d8b040'); if (pal.stache) for (const y of [-2, -1, 0, 1, 2]) H(-3, y, '#1a100c'); break; }
       case 'beret': face(); crown(3, 5.9, hair); blob(hx + 1, hy - 7, hx + 9, hy + 4, ell(hx + 5, hy - 1.5, 2.8, 5.2), '#8a1a24'); H(4, -1, '#e0c040'); break;
-      case 'cop': case 'major': { const cc = hd === 'major' ? '#42536e' : '#3a4a60'; face(); crown(4, 7.4, cc); for (let y = -5; y <= 5; y++) H(4, y, '#b02828'); blob(hx + 1, hy - 5, hx + 5, hy + 5, ell(hx + 3, hy, 1.4, 4.4), '#141418'); H(5, 0, '#e0b840'); H(6, 0, '#d8b040'); break; }
+      case 'cop': case 'major': { const cc = hd === 'major' ? '#42536e' : '#3a4a60'; face(); crown(4, 7.4, cc); for (let y = -4; y <= 4; y++) H(4, y, '#b02828'); blob(hx + 1, hy - 5, hx + 5, hy + 5, ell(hx + 3, hy, 1.4, 4.4), '#141418'); H(5, 0, '#e0b840'); H(6, 0, '#d8b040'); break; }
       case 'helmet': ball(7, '#3c483a', { tex: (x, y, k) => ((x * 5 + y * 3) % 9 === 0 ? sh(k, -12) : null) }); blob(hx - 6, hy - 5, hx + 4, hy + 5, ell(hx - 1, hy, 4.4, 4.4), skin); eyes(); nose(); mouth(); for (let y = -4; y <= 4; y++) H(3, y, y & 1 ? '#5a7080' : '#2a3440'); for (const s of [-1, 1]) H(-4, 3 * s, '#17181a'); break;   // visor pushed up
       case 'hardhat': face(); crown(4, 6.6, '#e8b818'); for (let y = -6; y <= 6; y++) H(3, y, '#c89a10'); H(5, 0, '#f8d850'); break;
-      case 'zekcap': face(); crown(3, 6, '#8c98a2', { tex: (x, y) => ((y + 40) % 4 < 2 ? '#2a3344' : null) }); for (let y = -5; y <= 5; y++) H(3, y, '#1e2634'); break;
+      case 'zekcap': face(); crown(3, 6, '#8c98a2', { tex: (x, y) => ((y + 40) % 4 < 2 ? '#2a3344' : null) }); for (let y = -4; y <= 4; y++) H(3, y, '#1e2634'); break;
       case 'dog': for (const s of [-1, 1]) limb(hx + 3, hy + 5 * s, hx + 3, hy + 9 * s, 1.6, sh(hair, -30)); ball(6, hair, { tex: (x, y, k) => ((x * 5 + y * 3) % 7 === 0 ? sh(k, 24) : null) }); blob(hx - 7, hy - 4, hx + 1, hy + 4, ell(hx - 3, hy, 3.6, 2.8), sh(hair, 24)); for (const [x, y] of [[-3, 0], [-2, 0], [-3, 1], [-3, -1], [-2, 1], [-2, -1]]) H(x, y, '#0a0a0a'); H(-5, 0, '#8a2a2a'); hole(1, -3); hole(1, 3); for (let x = 2; x <= 6; x += 2) H(x, 0, '#d8d0b8'); eyeY = 3; break;
       case 'beak': for (let k = 0; k < 9; k++) { const a = -1.5 + k * 0.375; limb(hx + Math.cos(a) * 4, hy + Math.sin(a) * 4, hx + Math.cos(a) * (8 + k % 2), hy + Math.sin(a) * (8 + k % 2), 0.8, k % 3 ? hair : sh(hair, -34)); } ball(5.8, '#4e3826', { tex: (x, y, k) => ((x + y) % 5 === 0 ? sh(k, -16) : null) }); lens(2, -3, '#9ab8a8'); lens(2, 3, '#9ab8a8'); blob(hx - 7, hy - 3, hx + 1, hy + 3, (x, y) => x <= hx + 1 && Math.abs(y - hy) <= 2.8 + (x - hx - 1) * 0.32, '#b89a5c'); for (let x = -5; x <= 0; x++) H(x, 0, '#3a2a1a'); eyeY = 3; break;
       case 'horns': for (const s of [-1, 1]) { limb(hx + 3, hy + 4 * s, hx + 4, hy + 9 * s, 1.3, '#e8e0c8'); limb(hx + 4, hy + 9 * s, hx + 8, hy + 10 * s, 1, '#8a7a5a'); } ball(5.8, hair); blob(hx - 8, hy - 6, hx + 6, hy + 6, (x, y) => x <= hx + 5 && x >= hx - 7 && Math.abs(y - hy) <= 2 + (x - hx + 7) * 0.26, '#d4c8a6', { tex: (x, y) => ((x * 7 + y * 3) % 13 === 0 ? '#a8986e' : null) }); hole(1, -3); hole(1, 3); H(-5, -1, '#3a2a1c'); H(-5, 1, '#3a2a1c'); H(4, 0, '#8a7a5a'); H(3, 0, '#8a7a5a'); eyeY = 3; break;
@@ -2367,17 +2403,17 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
       case 'welder': ball(6, '#4a3626'); blob(hx - 7, hy - 6, hx + 5, hy + 6, (x, y) => x <= hx + 4 && ell(hx - 1, hy, 6, 5.4)(x, y), '#2c2e32'); rect(hx, hy - 3, 3, 7, '#1c4a34'); for (let y = -2; y <= 2; y++) px(hx + 1, hy + y, y % 2 ? '#5ac888' : '#2f7a56'); break;
       case 'oily': ball(6.2, '#141418', { tex: (x, y, k) => ((x * 5 + y * 3) % 11 === 0 ? '#2e2a3a' : null) }); lens(1, -3, '#a89a70'); lens(1, 3, '#a89a70'); filter(); H(4, -2, '#8a86a0'); H(4, -1, '#5a566e'); eyeY = 3; break;
       case 'gasmask': ball(6, '#3a4038'); lens(1, -3, '#8aa8a0', 2.1); lens(1, 3, '#8aa8a0', 2.1); filter(); eyeY = 3; break;
-      case 'surgeon': face(); crown(3, 6, '#5d9484'); for (let y = -5; y <= 5; y++) H(3, y, '#48776a'); blob(hx - 6, hy - 5, hx, hy + 5, (x, y) => x <= hx - 1 && ell(hx, hy, 5.8, 5.2)(x, y), '#e8ece8', { tex: (x, y, k) => (x === hx - 3 ? '#c4ccc6' : null) }); H(-4, 1, '#8a1414'); H(-3, 1, '#a02020'); break;
+      case 'surgeon': face(); crown(3, 6, '#5d9484'); for (let y = -4; y <= 4; y++) H(3, y, '#48776a'); blob(hx - 6, hy - 5, hx, hy + 5, (x, y) => x <= hx - 1 && ell(hx, hy, 5.8, 5.2)(x, y), '#e8ece8', { tex: (x, y, k) => (x === hx - 3 ? '#c4ccc6' : null) }); H(-4, 1, '#8a1414'); H(-3, 1, '#a02020'); break;
       case 'nurse': ball(6.4, hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 ? sh(cc, -16) : null) }); blob(hx - 7, hy - 5, hx + 3, hy + 5, ell(hx - 1, hy, 5, 4.4), skin); eyes(); nose(); mouth(); for (const y of [-1, 0, 1]) H(-4, y, '#b02030'); rect(hx + 3, hy - 4, 4, 9, '#eef0ec'); for (const [x, y] of [[4, 0], [5, 0], [6, 0], [5, 1], [5, -1]]) px(hx + x, hy + y, '#c01818'); break;
       case 'mirror': face(); crown(4, 6, hair); for (let y = -6; y <= 6; y++) H(3, y, '#1c1a1a'); disc(hx + 4, hy, 2.2, '#c8d4d8'); px(hx + 4, hy, '#20282c'); px(hx + 5, hy - 1, '#ffffff'); break;
       case 'chief': face(); for (const s of [-1, 1]) { H(2, 5 * s, '#9a9a94'); H(1, 5 * s, '#9a9a94'); } blob(hx + 2, hy - 6, hx + 9, hy + 6, (x, y) => x >= hx + 3 && x <= hx + 8 && Math.abs(y - hy) <= 5, '#f0f2ee'); for (let y = -5; y <= 5; y++) px(hx + 3, hy + y, '#c8ccc8'); for (const s of [-1, 1]) for (const [a, b] of [[0, 0], [1, 1], [1, 2], [1, 3], [-0, 4], [-1, 3], [-1, 2], [-1, 1]]) H(1 + a, b * s, '#1a1a1c'); H(-3, 1, '#9a9a94'); H(-3, -1, '#9a9a94'); break;
-      case 'prof': face(); for (const s of [-1, 1]) limb(hx - 1, hy + 6 * s, hx + 4, hy + 6 * s, 1.3, '#c8c8c0'); H(4, -1, sh(skin, 34)); for (let y = -5; y <= 5; y++) H(3, y, '#241c16'); lens(1, -3, '#a8d8b0'); lens(1, 3, '#a8d8b0'); for (const y of [-1, 0, 1]) { H(-3, y, '#c8c8c0'); H(-5, y, '#c8c8c0'); } eyeY = 3; break;
+      case 'prof': face(); for (const s of [-1, 1]) limb(hx - 1, hy + 6 * s, hx + 4, hy + 6 * s, 1.3, '#c8c8c0'); H(4, -1, sh(skin, 34)); for (let y = -4; y <= 4; y++) H(3, y, '#241c16'); lens(1, -3, '#a8d8b0'); lens(1, 3, '#a8d8b0'); for (const y of [-1, 0, 1]) { H(-3, y, '#c8c8c0'); H(-5, y, '#c8c8c0'); } eyeY = 3; break;
       case 'halo': face(); H(5, -1, sh(skin, 30)); for (let a = 0; a < TAU; a += 0.09) { const x = Math.cos(a) * 3 + 4.4, y = Math.sin(a) * 8; px(Math.round(hx + x), Math.round(hy + y), Math.sin(a * 3) > 0 ? '#c8d2d8' : '#7e8a90'); } for (const s of [-1, 1]) { px(hx + 3, hy + 5 * s, '#9a1414'); px(hx + 3, hy + 6 * s, '#dfe6ea'); px(hx + 2, hy + 5 * s, '#7a1010'); limb(hx + 4, hy + 8 * s, hx - 8, hy + 7 * s, 0.7, '#8a969c'); } break;
-      case 'stitch': blob(hx - 7, hy - 6, hx + 7, hy + 6, sup(hx, hy, 6.2, 5.8), '#cfae94', { tex: (x, y, k) => (y < hy ? '#b8947c' : null) }); eyes(); nose(); mouth(); for (let x = -5; x <= 5; x++) { if (Math.abs(x) > 5) continue; H(x, 0, '#5a1c1c'); if (x & 1) { H(x, -1, '#17100e'); H(x, 1, '#17100e'); } } for (let y = 1; y <= 4; y++) { H(4, y, '#5a1c1c'); if (y & 1) H(5, y, '#17100e'); } break;
+      case 'stitch': blob(hx - 7, hy - 6, hx + 7, hy + 6, oval, '#b89c88', { tex: (x, y, k) => (y < hy ? '#a08672' : null) }); eyes(); nose(); mouth(); for (let x = -5; x <= 5; x++) { if (Math.abs(x) > 5) continue; H(x, 0, '#5a1c1c'); if (x & 1) { H(x, -1, '#17100e'); H(x, 1, '#17100e'); } } for (let y = 1; y <= 4; y++) { H(4, y, '#5a1c1c'); if (y & 1) H(5, y, '#17100e'); } break;
       case 'blind': face(); for (let y = -5; y <= 5; y++) for (let x = 0; x <= 3; x++) H(x, y, (x + y * 2 + 40) % 5 === 0 ? '#b4b0a4' : '#f2f0e8'); for (const s of [-1, 1]) { H(1, 2 * s, '#7a1414'); H(2, 2 * s, '#8a1818'); H(1, 3 * s, '#a03028'); H(0, 2 * s, '#8a1818'); H(-1, 2 * s, '#8a1010'); } break;
       case 'bandhead': face(); crown(3, 6.2, '#dcd6c2', { tex: (x, y) => ((x * 3 + y + 60) % 7 === 0 ? '#b0a68c' : null) }); H(4, 3, '#8a1c18'); H(5, 3, '#8a1c18'); H(4, 4, '#8a1c18'); break;
       case 'goggles': { const cc = pal.capc || '#2a2a30'; face(); crown(3, 6.4, cc, { tex: (x, y, k) => ((y & 1) ? sh(k, -12) : null) }); lens(1, -3, '#d8903a'); lens(1, 3, '#d8903a'); H(1, 0, '#0f0f12'); blob(hx - 8, hy - 6, hx - 2, hy + 6, (x, y) => x <= hx - 3 && ell(hx, hy, 6.8, 6)(x, y), '#3a3a44'); eyeY = 3; break; }
-      case 'railcap': face(); crown(4, 7, '#22305a'); for (let y = -5; y <= 5; y++) H(4, y, '#c82828'); blob(hx + 1, hy - 5, hx + 5, hy + 5, ell(hx + 3, hy, 1.4, 4.4), '#101014'); H(5, 0, '#e0b840'); H(5, 1, '#e0b840'); H(5, -1, '#e0b840'); break;
+      case 'railcap': face(); crown(4, 7, '#22305a'); for (let y = -4; y <= 4; y++) H(4, y, '#c82828'); blob(hx + 1, hy - 5, hx + 5, hy + 5, ell(hx + 3, hy, 1.4, 4.4), '#101014'); H(5, 0, '#e0b840'); H(5, 1, '#e0b840'); H(5, -1, '#e0b840'); break;
       case 'driver': face(); crown(4, 6.8, '#1e1c1c'); blob(hx + 1, hy - 6, hx + 6, hy + 6, ell(hx + 3.4, hy, 1.6, 5), '#0c0b0c'); H(5, 0, '#c84020'); for (const s of [-1, 1]) { disc(hx + 6, hy + 3 * s, 1.7, '#4a3a20'); px(hx + 6, hy + 3 * s, '#a8c0c0'); } break;
       case 'cook': face(); blob(hx + 2, hy - 8, hx + 12, hy + 8, (x, y) => ell(hx + 7, hy, 4.4, 6.6)(x, y) || (x >= hx + 3 && x <= hx + 6 && Math.abs(y - hy) <= 5), '#f0eee6', { tex: (x, y, k) => (y % 3 === 0 ? sh(k, -16) : null) }); for (let y = -5; y <= 5; y++) px(hx + 3, hy + y, '#c8c4b8'); break;
       default: face(); crown(pal.brows ? 5 : 3, 6, hair, { tex: (x, y, cc) => ((y + 7) % 3 === 0 ? sh(cc, -14) : null) });
@@ -2455,7 +2491,7 @@ function getSprite(pal, wk, bl = 0, wb = 0) {
     if (pal.tag) { for (let y = -8; y <= -4; y++) if (torso(1, y)) { px(1, y, '#d8d4c4'); px(2, y, '#d8d4c4'); } for (let y = -11; y <= 11; y++) if (torso(-7, y)) px(-7, y, sh(pal.j, 34)); }
     if (pal.braces) for (const s of [-1, 1]) for (let x = -9; x <= 3; x++) if (torso(x, 5 * s)) px(x, 5 * s, pal.braces);
     if (pal.apron) for (let y = -8; y <= 8; y++) for (let x = 1; x <= 3; x++) if (torso(x, y)) px(x, y, (x * 5 + y * 3) % 7 === 0 ? '#9a1010' : x === 3 ? '#e0dcd4' : '#f0ece4');
-    if (pal.chain) for (let a = -1.1; a <= 1.1; a += 0.22) px(Math.round(2 + Math.cos(a) * 6.6), Math.round(Math.sin(a) * 6.6), '#f0c830');
+    if (pal.chain) for (const t of [-1, 1]) for (let a = 1.25; a <= 2.7; a += 0.2) px(Math.round(2 + Math.cos(a) * 7.4), Math.round(Math.sin(a) * 6.4) * t, '#c8a030');
     if (pal.glow) for (const [x, y] of [[-6, -6], [-2, 5], [0, -9], [-5, 9], [1, -3], [-8, 1]]) { px(x, y, '#ff9a30'); px(x + 1, y, '#ffd060'); }
     if (pal.camo) camoOn(false, torso); if (pal.vest) vestBody(false); if (pal.scarf) for (let y = -4; y <= 4; y++) if (torso(6, y)) { px(5, y, sh(pal.scarf, -24)); px(6, y, pal.scarf); } if (pal.mech) mechBody();
     // arms + weapon
@@ -4296,7 +4332,7 @@ function* atTheGate() {
     for (const k of ks) { const a = Math.atan2(p.y - gang[k].y, p.x - gang[k].x); bleed(dmg, a); if (Math.random() < 0.5) bleed(dmg * 0.6, a + rand(-1.2, 1.2)); moveActor(p, Math.cos(a) * push, Math.sin(a) * push); gang[k].blood = Math.min(3, (gang[k].blood || 0) + 0.22); if (p.lie) p.ang += rand(0.06, 0.2) * (Math.random() < 0.5 ? -1 : 1); }
     AudioSys.sfx('punch'); AudioSys.sfx('thud'); shake = atk === 'over' ? 6 : 4; redFlash = atk === 'over' ? 0.2 : 0.1; p.blood = Math.min(4, (p.blood || 0) + 0.35); if (!p.lie) p.wound = { t: 0, ang: gang[ks[0]].ang }; yield* hold(gap);
   };
-  closeTo = 0; p.pose = null; p.smoke = 0; dpx(p.x + 5, p.y + 4, '#e8e0d0', 2); for (const n of npcs) if (n.role !== 'cast' && dist(n.x, n.y, p.x, p.y) < 210) { n.state = 'flee'; n.fx = p.x; n.fy = p.y; n.t = 7; }
+  closeTo = 0; p.beaten = true; p.pose = null; p.smoke = 0; dpx(p.x + 5, p.y + 4, '#e8e0d0', 2); for (const n of npcs) if (n.role !== 'cast' && dist(n.x, n.y, p.x, p.y) < 210) { n.state = 'flee'; n.fx = p.x; n.fy = p.y; n.t = 7; }
   yield* blow([0], 'butt', 0.5, 4, 0.22);   // on his feet: thrown from one to the other
   yield* blow([2], 'jab', 0.35, 4, 0.1); yield* blow([1], 'jab', 0.35, 3, 0.1); yield* blow([0], 'jab', 0.4, 4, 0.08); yield* blow([2], 'kick', 0.3, 4, 0.14); yield* blow([1], 'butt', 0.45, 3, 0.1); yield* blow([0], 'jab', 0.4, 3, 0.06); yield* blow([1, 2], 'jab', 0.5, 2, 0.12); yield* blow([0], 'over', 0.8, 5, 0.05);
   p.wound = null; p.lie = 'dead1'; p.ang = 2.7; near[0] = near[1] = near[2] = 11; AudioSys.sfx('thud'); AudioSys.sfx('shout'); shake = 6; for (let k = 0; k < 4; k++) dpx(p.x + rand(-12, 2), p.y + rand(2, 9), '#e8e0c8', 1); emitters.push({ type: 'pool', x: p.x - 4, y: p.y + 2, t: 0, ttl: 7, age: 0, max: 12 });
@@ -4513,7 +4549,6 @@ function strollAI(n, dt) {
   n.y += clamp(n.homeY - n.y, -s * 0.3, s * 0.3); const x = n.x; n.x += n.dir * s; if (hitsWall(n.x, n.y, n.r)) { n.x = x; const y = n.y; n.y += s * (n.flip || 1); if (hitsWall(n.x, n.y, n.r)) { n.y = y; n.flip = -(n.flip || 1); } } n.walk += s * 0.16;
   if (n.x < 26 && n.dir < 0 || n.x > mw * T - 26 && n.dir > 0) { n.dir = -n.dir; n.homeY = n.y; }
 }
-function drawBag(n) { const x = sn(n.x - Math.sin(n.ang) * -7 + Math.cos(n.ang) * 2), y = sn(n.y + Math.cos(n.ang) * 7); ctx.fillStyle = '#0c0a0c'; ctx.fillRect(x - 2.5, y - 2.5, 6, 6); ctx.fillStyle = n.bag; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x, y - 2, 1, 5); }
 const RUGS = { dama: ['#6e5a44', '#5c4a38', '#806a50'], dama2: ['#7a3a34', '#64302c', '#8e4a40'], dama3: ['#4a5a48', '#3e4c3c', '#5a6c56'] };
 function drawSleeper(n) {   // out cold on a mattress, a coat or a blanket thrown over; it rises and falls
   drawActor(n, n.pal, 'dead1s', true); const q = RUGS[n.kind] || RUGS.dama, b = Math.sin(time * 1.3 + n.y) > 0 ? 0.5 : 0; ctx.save(); ctx.translate(sn(n.x), sn(n.y)); ctx.rotate(n.ang);
@@ -4759,7 +4794,7 @@ function drawNpc(n) {
   if (n.caged) { drawActor(n, n.pal, 'none', n.act === 'sit'); return; }
   const seated = (n.role === 'sitter' && n.state !== 'flee') || (n.role === 'act' && /^(tv|eat|toilet|drink)$/.test(n.act));
   drawActor(n, n.pal, n.vip && n.gun ? n.gun : n.role === 'act' && n.act === 'smoke' ? (smokeUp(n) ? 'mouth' : 'rest') : 'none', seated);
-  if (n.role === 'act') drawAct(n); if (n.bag) drawBag(n);
+  if (n.role === 'act') drawAct(n);
   if (n.state === 'flee' && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ff3030'; const X = sn(n.x), Y = sn(n.y) - 11; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
 }
 // changing the magazine: the weapon tilted in front of the chest, the hand goes to the belt and back with a new one
@@ -4931,6 +4966,14 @@ function render() {
     for (const [x, y, c, h] of f.sp.list) if (c < f.r) { const k = c / f.r + (h - 0.5) * 0.35; ctx.fillStyle = k < 0.4 ? 'rgba(255,170,40,0.5)' : k < 0.75 ? 'rgba(200,60,10,0.45)' : 'rgba(70,16,4,0.45)'; ctx.fillRect(x, y, 2, 2); }
   }
   if (L.rats) for (const r of L.rats) if (vis(r)) drawAnimal(r, false);
+  const heroCut = () => !player.fall && wallClip(ctx, player.x, player.y, 20), under = !player.fall && (player.lie || player.beaten);   // who lies, or is being beaten, is under the men who stand over him
+  const drawHero = () => {
+    const cut = heroCut();
+    if (player.fall) drawFall(); else if (player.lie) drawActor(player, heroPal(), player.lie, true); else if (player.alive) drawActor(player, heroPal(), player.tied ? 'tied' : player.pose ? player.pose : player.stomp ? stompLook(player) : (player.weapon || 'none'), false);
+    if (player.smoke && player.alive) drawCig(player);
+    if (cut) ctx.restore();
+  };
+  if (under) drawHero();
   for (const n of npcs) if (n.alive && vis(n)) inRoom(n, 18, () => drawNpc(n));
   for (const e of enemies) if (e.alive && e.down > 0 && vis(e)) {
     if (e.dog) drawAnimal({ kind: 'rott', x: e.x, y: e.y, ang: e.ang, walk: 0 }, true);
@@ -4953,10 +4996,7 @@ function render() {
     if (e.scared > 0 && Math.sin(time * 14) > -0.3) { ctx.fillStyle = '#ffd040'; const X = sn(e.x), Y = sn(e.y) - 12; ctx.fillRect(X, Y, 1, 3); ctx.fillRect(X, Y + 4, 1, 1); }
   }
   drawHazards();
-  const heroCut = !player.fall && wallClip(ctx, player.x, player.y, 20);
-  if (player.fall) drawFall(); else if (player.lie) drawActor(player, heroPal(), player.lie, true); else if (player.alive) drawActor(player, heroPal(), player.tied ? 'tied' : player.pose ? player.pose : player.stomp ? stompLook(player) : (player.weapon || 'none'), false);
-  if (player.smoke && player.alive) drawCig(player);
-  if (heroCut) ctx.restore();
+  if (!under) drawHero();
   for (const it of items) if (it.flying) inRoom(it, 12, () => drawItem(it));
   for (const o of throws) { ctx.save(); ctx.translate(sn(o.x), sn(o.y)); ctx.rotate(o.rot); drawWeaponShape(o.type); ctx.restore(); }
   for (const b of bullets) {
